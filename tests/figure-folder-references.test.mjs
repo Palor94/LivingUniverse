@@ -16,7 +16,7 @@ test('organized figures use only owned-folder pictures, block missing inputs, pr
   await fs.mkdir(path.join(root,'00_SYSTEM','config'),{recursive:true});await fs.mkdir(dataDir);
   await fs.writeFile(path.join(root,'00_SYSTEM','config','storage-layout.json'),JSON.stringify({layout_version:1}));
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),
     assetDownload:async()=>({stream:(async function*(){yield png;})()})});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;

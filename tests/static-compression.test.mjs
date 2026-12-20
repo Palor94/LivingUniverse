@@ -13,7 +13,7 @@ const raw=(port,route,headers={})=>new Promise((resolve,reject)=>{http.get({host
 test('interface files are sent compressed, with a version tag, and a repeat visit gets 304',async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-static-')),root=path.join(temp,'resources');await fs.mkdir(root);let app;
   try{
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const port=app.server.address().port;
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const port=app.server.address().port;
     const original=await fs.readFile(new URL('../app/public/i18n.js',import.meta.url));
     const br=await raw(port,'/i18n.js',{'accept-encoding':'gzip, deflate, br'});
     assert.equal(br.status,200);assert.equal(br.headers['content-encoding'],'br');assert.ok(br.body.length<original.length/3,'much smaller on the wire');assert.deepEqual(brotliDecompressSync(br.body),original);
@@ -25,6 +25,15 @@ test('interface files are sent compressed, with a version tag, and a repeat visi
     const route=home.body.toString().match(/src="(\/client\.js\?v=[a-f0-9]+)"/)[1];
     const versioned=await raw(port,route);assert.equal(versioned.headers['cache-control'],'public, max-age=31536000, immutable');assert.match(versioned.body.toString(),/studio-reads.js\?v=[a-f0-9]+/);
     const stale=await raw(port,'/client.js?v=old');assert.equal(stale.status,307);assert.equal(stale.headers['cache-control'],'no-store');assert.equal(stale.headers.location,route);
+    const query=route.slice(route.indexOf('?'));
+    const renderer=await raw(port,'/vendor/three/three.module.min.js'+query);
+    assert.equal(renderer.status,200);
+    assert.equal(renderer.headers['content-type'],'text/javascript');
+    assert.ok(renderer.body.includes('./three.core.min.js'+query));
+    const core=await raw(port,'/vendor/three/three.core.min.js'+query);
+    assert.equal(core.status,200);
+    assert.equal(core.headers['cache-control'],'public, max-age=31536000, immutable');
+    assert.equal((await raw(port,'/vendor/three/README.md')).status,404);
     assert.equal((await raw(port,'/api/state')).headers['cache-control'],'no-store');
   }finally{await app?.close();await fs.rm(temp,{recursive:true,force:true});}
 });

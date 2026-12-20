@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 rem Already running (e.g. started by the scheduled task)? Open it instead of starting a second copy.
-curl.exe -s -o nul -m 3 http://127.0.0.1:4317/ >nul 2>nul
+curl.exe -fsS -m 3 http://127.0.0.1:4317/ 2>nul | findstr /L /C:"<title>Living Universe" >nul
 if not errorlevel 1 (
   echo Living Universe already runs. Opening it in the browser.
   start "" http://127.0.0.1:4317/

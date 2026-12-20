@@ -6,7 +6,7 @@ Implementation and documentation checked 27 October 2026. This extends the exist
 
 - Existing catalogue: `%LOCALAPPDATA%\LivingUniverse\desktop-catalogue\universe.sqlite`, as selected by the existing `mcp-config.json`. The gateway opens this same file read-only and sends authorized edits to the existing local application.
 - Local app: loopback `127.0.0.1:4317`.
-- Private editor, upload page, verified reference previews and connection approval: `https://laptop.taild897f8.ts.net`, through the existing tailnet-only Serve route to loopback 4318. These pages require the configured Tailscale identity. They are not published by this change.
+- Private approvals, upload page, verified reference previews and connection approval: `https://laptop.taild897f8.ts.net`, through the existing tailnet-only Serve route to loopback 4318. These pages require the configured Tailscale identity. They are not published by this change.
 - Grok endpoint: `https://laptop.taild897f8.ts.net:8443/mcp`, forwarded only to the new loopback gateway on 4320. OAuth is required before tool discovery or calls. Public OAuth metadata contains no catalogue information.
 - ChatGPT: its existing private Secure MCP Tunnel and stdio adapter remain in place. The original ten tools retain their names, schemas, local authorization policy and authorization boundaries. Selected image reads default to high-quality references; exact originals remain opt-in; see [original-image delivery](ORIGINAL_IMAGES.md). Three import tools are added when the local import service is available.
 

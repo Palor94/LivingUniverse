@@ -54,7 +54,9 @@ export function installDuplicatesUI({$,$$,esc,api,action,toast,openDialog,mediaD
       try{
         const result=await api('/api/media/'+encodeURIComponent(b.dataset.duplicateTrash)+'/remove',{mode:'file'});
         for(const entry of comparisonGroups)entry.items=entry.items.filter(item=>item.id!==b.dataset.duplicateTrash);
-        await ctxRefresh();compare(group,offset,Math.min(page,Math.max(0,Math.floor((group.items.length-1)/12)*12)));
+        comparisonGroups=comparisonGroups.filter(entry=>entry.items.length>=2);
+        comparisonIndex=Math.min(comparisonIndex,comparisonGroups.length-1);
+        await ctxRefresh();if(comparisonIndex<0)await results(0);else{const next=comparisonGroups[comparisonIndex];compare(next,offset,next===group?Math.min(page,Math.floor((next.items.length-1)/12)*12):0);}
         toast(result.warning||t('dup.moved'),Boolean(result.warning));
       }catch(err){toast(err.message,true);compare(group,offset,page);}
       finally{group.removing=false;}

@@ -7,6 +7,29 @@ import path from 'node:path';
 import {createApp} from '../app/server.mjs';
 import {createMockProvider} from '../app/world-ai.mjs';
 import {conversationFocus} from '../app/conversation-focus.mjs';
+import {landmarkContext,landmarkIndex} from '../app/play/dialogue-landmarks.mjs';
+
+test('30, 60 and 110 lines retain only attributable, still-active turns outside the recent window',()=>{
+  const examples=[
+    {kind:'open',speaker:'palor',quote:'Milyen volt a találkozó?'},
+    {kind:'fulfilled',speaker:'character',quote:'Elhoztam a kulcsot.'},
+    {kind:'changed',speaker:'palor',quote:'Meggondoltam magam, inkább sétáljunk.'}
+  ];
+  for(const length of [30,60,110]){
+    const history=Array.from({length},(_,i)=>({id:String(i),speaker:i%2?'character':'palor',text:examples[i]?.quote||'Teszt '+i}));
+    const valid=landmarkIndex(history,[...examples,{kind:'open',speaker:'character',quote:'Kitalált sor?'}]);
+    assert.equal(valid.length,3);
+    for(const text of ['Ha elhoztam volna.','Nem igaz, hogy elhoztam.','„Elhoztam a kulcsot.”']){
+      assert.deepEqual(landmarkIndex([{...history[1],text}],[{...examples[1],quote:text}]),[]);
+    }
+    const note=landmarkContext(history,valid,20,'És most?').join('');
+    for(const entry of examples)assert.ok(note.includes(entry.quote));
+    assert.doesNotMatch(note,/Kitalált/);
+    assert.doesNotMatch(landmarkContext(history.slice(1),valid,20,'Most?').join(''),/Milyen volt/);
+    assert.doesNotMatch(landmarkContext(history,valid,20,'Visszavonom.').join(''),/Milyen volt/);
+    assert.deepEqual(landmarkContext([...history,{speaker_id:'guest:a'}],valid,20,'Most?'),[]);
+  }
+});
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'synthetic test',visibility:'creator'});
 const cast=[
@@ -22,9 +45,10 @@ test('long talks retain their own voice and communication scales across repeated
   const provider=createMockProvider(req=>{
     requests.push(req);
     if(/foglalsz össze/.test(req.system))return {title:'Teszt',summary:'Beszélgettek.',level_delta:0};
-    return {reply:'Értem.',beat:'talk',spark:0,photo:'none',choices:[],...(req.system.includes('"memo"')?{memo:memoText}:{})};
+    return {reply:'Értem.',beat:'talk',spark:0,photo:'none',choices:[],...(req.system.includes('"memo"')?
+      {memo:memoText,landmarks:[{speaker:'palor',kind:'open',quote:'És a következő terv? 2'}]}:{})};
   });
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-12T10:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-12T10:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -64,6 +88,7 @@ test('long talks retain their own voice and communication scales across repeated
       assert.ok(prompts.filter(r=>r.system.includes('"memo"')).length>=2,'multiple summary updates were exercised');
       const final=prompts.at(-1).user;
       assert.ok(final.includes('A BESZÉLGETÉS KORÁBBI RÉSZE (összefoglaló): '+memoText));
+      assert.match(final,/korábban nyitva maradt kérdés.*És a következő terv\? 2"/);
       assert.doesNotMatch(final,/KEZDETI-TEMA/,'the opening line really left the history window');
       assert.ok(!memoText.includes(person.values.play_voice),'the summary itself supplies no voice guidance');
       const stored=JSON.parse(app.db.prepare('SELECT memo_json FROM play_conversations WHERE id=?').get(conv.id).memo_json);

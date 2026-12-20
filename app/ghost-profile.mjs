@@ -1,5 +1,7 @@
 import {appearanceFieldGuidance} from './public/profile-appearance-guide.js';
-import {normalizeGhostValues,MANUAL_SOURCE} from './public/ghost-import.js';
+import {depthFields} from './character-depth.mjs';
+import {dispositionLabels,portraitText,parseTastes,preferenceWeights} from './public/ghost-import.js';
+import {normalizeGhostValues,MANUAL_SOURCE,PROFILE_FIELD_LIMIT,profileTextLimit} from './public/ghost-import.js';
 // True when the owner saved this field by hand after the proposal was made.
 export const overridesProposal=(record,id,p)=>(record.manual?.[id]??-1)>(p.base_version??-1);
 export const profileProposalVersion=g=>digest({version:g.version,profile_version:g.profile_version,template:g.template,manual:g.manual||{},proposals:g.proposals.filter(p=>p.status==='pending')});
@@ -11,7 +13,25 @@ const text=(id,label,group,source)=>({id,label,group,type:'text',...(source?{sou
 const scale=(id,label,group,max=10)=>({id,label,group,type:'scale',max});
 const appearanceGuidance=appearanceFieldGuidance();
 export const templateCharacter={id:'system:ghost-profile',name:'Szellemprofil',playable:false,role:'profile_template'};
+const shortField=(id,label,group,guide)=>({...text(id,label,group),
+  guidance:guide+' Legfeljebb '+profileTextLimit(id)+' karakter. Ha nincs róla adat, hagyd üresen.'});
+const shortPreferences=[
+  shortField('sexual_role','Szexuális szerep','Szexuális preferenciák','A párosításhoz írd be az „aktív”, „passzív” vagy „váltós” szót. A hosszabb leírás a párbeszédet segíti, a párosításkor semleges marad.'),
+  shortField('fetishes','Fétisek','Szexuális preferenciák','Mi izgatja különösen? A tételeket vesszővel, pontosvesszővel vagy sortöréssel válaszd el.'),
+  shortField('turn_offs','Tiltólista','Szexuális preferenciák','Mi az, ami számára mindig kizárt? A tételeket vesszővel, pontosvesszővel vagy sortöréssel válaszd el.')
+];
+const shortAnatomy=[
+  shortField('penis_size','Farokméret','Megjelenés','A saját mérete. Add meg a mértékegységet és az állapotot, külön a hosszt és a körfogatot.'),
+  shortField('pubic_hair','Fanszőrzet','Megjelenés','Írd le röviden az ismert színt, sűrűséget, mintázatot és ápolást.')
+];
+export const portraitFields=[
+  ...Object.entries(dispositionLabels).map(([id,label])=>scale(id,label,'Intim személyiség')),
+  ...Object.entries(portraitText).map(([id,[label,hint]])=>shortField(id,label,
+    id==='weighted_tastes'?'Szexuális preferenciák':id.startsWith('palor_')?'Palorhoz kötődő vágyak':'Intim jelzések',
+    id==='weighted_tastes'?hint+' Erősség a következők egyike lehet. '+preferenceWeights.join(', ')+'.':hint))
+];
 export const sexualPreferenceFields=[
+  ...shortPreferences,
   text('sexual_penis_use','Pénisz használatával kapcsolatos preferenciák','Szexuális preferenciák'),
   text('sexual_anal_use','Végbéltájék használatával kapcsolatos preferenciák','Szexuális preferenciák'),
   text('sexual_tongue_use','Nyelv használatával kapcsolatos preferenciák','Szexuális preferenciák'),
@@ -35,6 +55,7 @@ export const cardFields=[
 export const defaultTemplate={version:1,fields:[
   text('birth_date','Születési dátum (ha ismert)','Alapok'),text('gender','Nem / önmeghatározás','Alapok'),text('occupation','Foglalkozás','Alapok'),text('residence','Lakóhely','Alapok'),text('origin','Technikai eredet és proveniencia','Alapok'),
   text('identity','Életrajz és életkörülmények','Alapok','biography'),text('appearance_summary','Rövid megjelenés','Megjelenés','appearance'),text('appearance_detail','Részletes megjelenés','Megjelenés'),text('anatomy','Részletes anatómiai alprofil','Megjelenés'),
+  ...shortAnatomy,
   text('personality','Személyiség összefoglaló','Személyiség','personality'),
   ...cardFields,
   ...[['extraversion','Extraverzió'],['agreeableness','Együttműködés'],['conscientiousness','Lelkiismeretesség'],['emotional_stability','Érzelmi stabilitás'],['openness','Nyitottság']].map(([id,label])=>scale(id,label,'Big Five')),
@@ -45,13 +66,15 @@ export const defaultTemplate={version:1,fields:[
   text('sexuality','Szexualitás és intimitás','Intimitás','sexuality'),
   text('orientation','Orientáció / önmeghatározás','Intimitás'),text('attraction','Megélt vonzalmak és ambivalencia','Intimitás'),text('presented_sexuality','Mások felé mutatott önkép','Intimitás'),text('intimacy','Preferenciák és intimitáshoz való hozzáállás','Intimitás'),
   ...sexualPreferenceFields,
+  ...portraitFields,
+  ...depthFields,
   scale('mood_reactivity','Hangulati reaktivitás','Érzelmi működés'),text('emotional_traits','Érzelmi / viselkedési sajátosságok','Érzelmi működés'),
   scale('emotional_memory','Érzelmi emlékek tartóssága','Memóriahajlam',5),scale('grievances','Sérelmek megőrzése','Memóriahajlam',5),scale('memory_bias','Emlékezeti torzítás','Memóriahajlam',5),
   text('memory_traits','Emlékezeti sajátosságok','Memóriahajlam'),text('weekly_routine','Rugalmas heti rutin','Életvitel'),text('habits','Személyes szokások','Életvitel') ].map(f=>({...f,...(appearanceGuidance[f.id]?{guidance:appearanceGuidance[f.id]}:{})}))};
 const error=(message,status=400)=>Object.assign(new Error(message),{status});
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 export function validateTemplate(t){
-  if(!object(t)||!Array.isArray(t.fields)||!t.fields.length||t.fields.length>100)throw error('A sablon 1–100 mezőt tartalmazhat.');
+  if(!object(t)||!Array.isArray(t.fields)||!t.fields.length||t.fields.length>PROFILE_FIELD_LIMIT)throw error('A sablon 1–'+PROFILE_FIELD_LIMIT+' mezőt tartalmazhat.');
   const ids=new Set();for(const f of t.fields){if(!object(f)||Object.keys(f).some(k=>!['id','label','group','type','max','source','guidance'].includes(k))||!(/^[a-z][a-z0-9_]{0,63}$/).test(f.id)||ids.has(f.id)||!['text','scale'].includes(f.type)||typeof f.label!=='string'||!f.label.trim()||f.label.length>150||typeof f.group!=='string'||f.group.length>100||f.type==='scale'&&![5,10].includes(f.max)||f.source&&!['biography','personality','appearance','speech_style','sexuality'].includes(f.source))throw error('Érvénytelen vagy ismétlődő sablonmező.');if(f.guidance!==undefined&&(typeof f.guidance!=='string'||f.guidance.length>20000))throw error('A kitöltési útmutató legfeljebb 20000 karakteres szöveg lehet.');ids.add(f.id);}
   return t;
 }
@@ -62,7 +85,12 @@ export function validateEntry(e,f){
   if(!['fact','impression','hypothesis'].includes(e.kind))throw error(prefix+'az állítástípus (kind/type) fact, impression vagy hypothesis lehet.');
   if(!['creator','public'].includes(e.visibility))throw error(prefix+'a visibility creator vagy public lehet.');
   for(const key of ['source','interpretation'])if(typeof e[key]!=='string'||e[key].length>4000)throw error(prefix+'a '+key+' mező szövegként szükséges (legfeljebb 4000 karakter).');
-  if(f.type==='scale'?(e.value!==null&&(!Number.isFinite(e.value)||e.value<0||e.value>f.max)):(typeof e.value!=='string'||e.value.length>30000))throw error(prefix+(f.type==='scale'?'a value 0–'+f.max+' közötti szám vagy null lehet.':'a value szöveg lehet (legfeljebb 30000 karakter).'));
+  const limit=profileTextLimit(f.id);
+  if(f.id==='weighted_tastes'&&f.type==='text'&&typeof e.value==='string'&&e.value.length<=limit){
+    const {errors}=parseTastes(e.value);
+    if(errors.length)throw error(prefix+'hibás vagy ismételt tétel a következő sorban: '+errors.join(', ')+'. Példa: masszázs | kedveli | adni.');
+  }
+  if(f.type==='scale'?(e.value!==null&&(!Number.isFinite(e.value)||e.value<0||e.value>f.max)):(typeof e.value!=='string'||e.value.length>limit))throw error(prefix+(f.type==='scale'?'a value 0–'+f.max+' közötti szám vagy null lehet.':'a value szöveg lehet (legfeljebb '+limit+' karakter).'));
   return e;
 }
 // Additive, portable records use the existing backed-up settings table. No character
@@ -88,11 +116,18 @@ export function installGhostProfiles({one,all=()=>[],run,transaction,characterPo
     write('ghost:template-history:'+next.version,{previous:old,next,actor,at:new Date().toISOString()});write('ghost:template',next);return next;
   }
   function saveTemplate(body,actor='local-creator'){return transaction(()=>persistTemplate(body,actor));}
-  // E10 (2026-11-21): a saved template from before the card gets the card fields appended once,
-  // as a normal versioned template change (history kept, existing fields untouched).
-  transaction(()=>{const row=one('SELECT value FROM application_settings WHERE key=?','ghost:template');if(!row)return;
-    const old=JSON.parse(row.value),missing=cardFields.filter(f=>!old.fields.some(x=>x.id===f.id));
-    if(missing.length&&old.fields.length+missing.length<=100)persistTemplate({expected_version:old.version,fields:[...old.fields,...missing]},'code:E10-character-card');});
+  // Append missing definitions once. Preserve all customized fields, their
+  // order, character records and proposals. Only the shared template changes.
+  transaction(()=>{
+    if(!one('SELECT value FROM application_settings WHERE key=?','ghost:template'))return;
+    function appendMissing(fields,actor,limit){
+      const old=template(),missing=fields.filter(f=>!old.fields.some(x=>x.id===f.id));
+      if(missing.length&&old.fields.length+missing.length<=limit)persistTemplate({expected_version:old.version,fields:[...old.fields,...missing]},actor);
+    }
+    appendMissing(cardFields,'code:E10-character-card',100);
+    appendMissing([...shortPreferences,...shortAnatomy],'code:short-intimate-fields',PROFILE_FIELD_LIMIT);
+    appendMissing(portraitFields,'code:intimate-portrait',PROFILE_FIELD_LIMIT);
+  });
   function updateTemplate(args,actor='mcp-trusted'){
     const requestHash=validateTemplatePatch(args);
     return transaction(()=>{
@@ -108,7 +143,7 @@ export function installGhostProfiles({one,all=()=>[],run,transaction,characterPo
   function propose(cid,body){return transaction(()=>{const current=get(cid);if(body.expected_version!==current.version||body.template_version!==current.template.version||body.profile_version!==current.profile_version)throw error('A profil vagy sablon közben megváltozott. Töltsd újra.',409);
     let values=normalizeGhostValues(body.values,current.template.fields);
     if(body.from_legacy===true){values={};for(const f of current.template.fields)if(f.source&&current.legacy[f.source]&&!current.values[f.id])values[f.id]={value:current.legacy[f.source],interpretation:'Változtatás nélkül átvett meglévő munkaszöveg.',kind:'hypothesis',source:'Meglévő profil: '+f.source,visibility:'creator'};}
-    if(!object(values)||!Object.keys(values).length||Object.keys(values).length>100||typeof body.model!=='string'||!body.model.trim()||body.model.length>200)throw error('Adj meg javaslatokat és forrásmodell-nevet.');
+    if(!object(values)||!Object.keys(values).length||Object.keys(values).length>PROFILE_FIELD_LIMIT||typeof body.model!=='string'||!body.model.trim()||body.model.length>200)throw error('Adj meg javaslatokat és forrásmodell-nevet.');
     for(const [id,e] of Object.entries(values)){const f=current.template.fields.find(f=>f.id===id);if(!f)throw error('Ismeretlen sablonmező.');validateEntry(e,f);}
     characterPolicy?.assertValues(values,cid,{requireKnown:body.from_legacy!==true});
     const duplicate=current.proposals.find(p=>p.status==='pending'&&p.base_version===current.version&&p.template_version===current.template.version&&p.profile_version===current.profile_version&&p.model===body.model&&digest(p.values)===digest(values));if(duplicate)return duplicate;
@@ -130,7 +165,7 @@ export function installGhostProfiles({one,all=()=>[],run,transaction,characterPo
   function saveManual(cid,body,actor='local-creator'){return transaction(()=>{
     const current=get(cid);if(body.expected_version!==current.version||body.template_version!==current.template.version)throw error('A profil vagy sablon közben megváltozott. A piszkozat megmaradt.',409);
     const values=normalizeGhostValues(body.values,current.template.fields);
-    if(!object(values)||!Object.keys(values).length||Object.keys(values).length>100)throw error('Válassz legalább egy profilmezőt.');
+    if(!object(values)||!Object.keys(values).length||Object.keys(values).length>PROFILE_FIELD_LIMIT)throw error('Válassz legalább egy profilmezőt.');
     const mirrors=new Map();
     for(const [id,entry] of Object.entries(values)){
       const field=current.template.fields.find(f=>f.id===id);if(!field)throw error('Ismeretlen sablonmező.');validateEntry(entry,field);
@@ -174,11 +209,11 @@ export function installGhostProfiles({one,all=()=>[],run,transaction,characterPo
     const result=record.proposals.find(p=>p.id===proposal.id);result.merge={...provenance,proposal_ids:pending.map(p=>p.id),actor,at};
     write('ghost:character:'+cid,record);return result;
   });}
-  return {get,template,saveTemplate,updateTemplate,propose,decide,saveManual,readiness,acceptAll,mergeProposals,handle({p,req,body,json}){
+  return {get,template,saveTemplate,updateTemplate,propose,decide,saveManual,readiness,acceptAll,mergeProposals,handle({p,req,body,json,preview}){
     const manual=p.match(/^\/api\/characters\/([a-f0-9-]{36})\/ghost\/manual$/i);if(manual){if(req.method!=='POST')throw error('Nem támogatott művelet.',405);json(saveManual(manual[1],body));return true;}
     if(p==='/api/ghost-template'){if(req.method==='GET'){json(template());return true;}if(req.method==='PUT'){json(saveTemplate(body));return true;}}
     const all=p.match(/^\/api\/characters\/([a-f0-9-]{36})\/ghost\/accept-all$/i);if(all){if(req.method!=='POST')throw error('Nem támogatott művelet.',405);json(acceptAll(all[1]));return true;}
     const m=p.match(/^\/api\/characters\/([a-f0-9-]{36})\/ghost(?:\/proposals(?:\/([a-f0-9-]{36})\/decision)?)?$/i);if(!m)return false;
-    if(req.method==='GET'&&!p.endsWith('/proposals')&&!m[2])json(get(m[1]));else if(req.method==='POST'&&m[2])json(decide(m[1],m[2],body));else if(req.method==='POST'&&p.endsWith('/proposals'))json(propose(m[1],body));else throw error('Nem támogatott művelet.',405);return true;
+    if(req.method==='GET'&&!p.endsWith('/proposals')&&!m[2])json({...get(m[1]),...(preview?{intimate_preview:preview(m[1])}:{})});else if(req.method==='POST'&&m[2])json(decide(m[1],m[2],body));else if(req.method==='POST'&&p.endsWith('/proposals'))json(propose(m[1],body));else throw error('Nem támogatott művelet.',405);return true;
   }};
 }

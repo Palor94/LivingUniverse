@@ -17,7 +17,7 @@ test('play mode: map positions, live talk only where the character is, save poin
     if(req.system.includes('foglalsz össze'))return {title:'Kávé',summary:'Megbeszélték a napot.',character_memory:'Palor kedves volt.',palor_memory:'Aladár fáradt.',level_delta:3,reason:'jó beszélgetés'};
     return {reply:'Szia, Palor! *rámosolyog*'};});
   // Tuesday morning 09:00: weekday daytime → characters are at work.
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body,method)=>{const r=await fetch(origin+route,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -35,6 +35,7 @@ test('play mode: map positions, live talk only where the character is, save poin
     const nodes=[node('n-city','Város',null,null),node('n-work','Kórház','n-city',work.id),node('n-home','Aladár háza','n-city',home.id),node('n-flat','Palor lakása','n-city',flat.id)];
     await fs.writeFile(path.join(dataDir,'location-canvas.json'),JSON.stringify({schema:1,head:'r1',approved_head:'r1',revisions:[{id:'r1',parent_id:null,kind:'approved',state:{schema:1,types:[],nodes}}]}));
 
+    assert.equal((await call('/api/play/settings')).data.talk_view,'chat','new Play profiles open the bubble-chat view');
     assert.equal((await call('/api/play/settings')).data.quick_send,false);
     assert.equal((await call('/api/play/settings',{quick_send:true})).data.quick_send,true);
     assert.equal((await call('/api/play/settings',{quick_send:'yes'})).status,400);
@@ -69,6 +70,8 @@ test('play mode: map positions, live talk only where the character is, save poin
     // Knowledge boundary: Palor's private note and explicit fields never reach the character.
     assert.ok(requests.every(r=>!r.user.includes('PALOR-TITKOS-ÉRZÉS')&&!r.user.includes('TITKOS-EXPLICIT')));
     assert.ok(requests.at(-1).user.includes('Kollégák, kedvelik egymást.'));
+    assert.match(requests.at(-1).user,/KÖZELEDÉS A SAJÁT STÍLUSÁBAN/);
+    assert.match(requests.at(-1).user,/A HELYSZÍN A JELENET RÉSZE/);
 
     // Save point: memories for both, level moves by at most one step, world sees the event.
     const ended=(await call(`/api/play/conversations/${conv.id}/end`,{})).data;
@@ -110,7 +113,7 @@ test('play mode: map positions, live talk only where the character is, save poin
     // A picture by phone: the reply asks for one, the media director picks one of his own.
     const sent=(await call('/api/play/talk',{conversation_id:shown.id,text:'Küldesz egy képet magadról?'})).data;
     assert.match(requests.at(-1).system,/"photo"/);assert.equal(sent.lines.at(-1).media.media_id,byName['korhaz.png']);
-    assert.equal(sent.lines.at(-1).media.blur,true,'not confirmed as everyday → starts blurred');
+    assert.equal(sent.lines.at(-1).media.blur,false,'owner core statement 2026-12-01: nothing is blurred');
     // Relationship depth: history, talks, memories; invitations move him at that time.
     const det=(await call('/api/play/relationship/'+a.id)).data;
     assert.ok(det.history.length>=1&&det.talks.length>=1&&det.memories.includes('Palor kedves volt.'));

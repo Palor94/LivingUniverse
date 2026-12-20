@@ -1,4 +1,4 @@
-// Shared constants and small helpers for the living world (engine, Play mode, rewind).
+// Shared constants and small helpers for the living world (engine and Play mode).
 export const LEVELS=Object.freeze({'-2':'ellenséges','-1':'feszült','0':'idegen','1':'ismerős','2':'barátságos','3':'barát','4':'bizalmas','5':'szerető'});
 export const WEEKDAYS=Object.freeze(['vasárnap','hétfő','kedd','szerda','csütörtök','péntek','szombat']);
 // The clock runs 1:1: a day has four parts that become due at these local hours.

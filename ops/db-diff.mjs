@@ -19,7 +19,7 @@ import {resolveDataDir} from '../app/server.mjs';
 
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const snapshotsDir=()=>path.join(process.env.LOCALAPPDATA||path.dirname(resolveDataDir()),'LivingUniverse','db-snapshots');
-const value=v=>v instanceof Uint8Array?'x'+Buffer.from(v).toString('hex'):v;
+const value=v=>v instanceof Uint8Array?{blob:Buffer.from(v).toString('hex')}:v;
 // Only the columns both versions have: a newly added column must not mark every row as changed.
 const hashRow=(row,cols)=>createHash('sha1').update(JSON.stringify(cols.map(c=>value(row[c])))).digest('base64');
 

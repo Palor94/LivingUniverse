@@ -1,4 +1,4 @@
-// N1 (2026-11-22): hidden conditional events – a three-step chain opens in order, one per day part, rewindable.
+// N1 (2026-11-22): hidden conditional events – a three-step chain opens in order, one per day part.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {promises as fs} from 'node:fs';
@@ -9,14 +9,14 @@ import {createMockProvider} from '../app/world-ai.mjs';
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',visibility:'creator'});
 
-test('hidden events: suspicion → two days later it comes out → confrontation; validation; one per day part; rewind closes it',async t=>{
+test('hidden events: suspicion → two days later it comes out → confrontation; validation; one per day part',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-he-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   const requests=[];let now=new Date('2026-11-10T09:00:00');
   const provider=createMockProvider(req=>{requests.push(req);
     if(req.system.includes('Egy beszélgetést foglalsz össze'))return {title:'x',summary:'x',character_memory:'x',level_delta:0,mentioned_places:['Kocsma']};
     if(req.system.includes('Rejtett eseményeket javasolsz'))return {events:[{title:'Levél',brief:'Régi levelet talál.',character_ids:[],condition:{day_gte:'2026-11-20'}},{title:'Rossz',brief:'x',condition:{nope:1}}]};
     return {reply:'Szia!'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>now});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>now});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -53,13 +53,9 @@ test('hidden events: suspicion → two days later it comes out → confrontation
   assert.equal(at('2026-11-11','reggel',a.id),null,'B waits two days');
   assert.equal(at('2026-11-12','reggel',a.id)?.id,B.id);
   assert.equal(at('2026-11-12','delutan',a.id),null,'C belongs to Béla');
-  const saved=new Date('2026-11-11T00:00:00Z').toISOString();now=new Date('2026-11-12T13:00:00');
+  now=new Date('2026-11-12T13:00:00');
   assert.equal(at('2026-11-12','delutan',b.id)?.id,C.id);
   assert.equal((await call('/api/play/hidden-events')).data.events.find(e=>e.id===C.id).revealed.slot,'delutan');
-  // Rewind closes it again; undo reopens.
-  const ids=he.rewindAfter(saved,now.toISOString());assert.equal(ids.length,1);
-  assert.equal((await call('/api/play/hidden-events')).data.events.find(e=>e.id===C.id).revealed,null);
-  he.undoRewind(ids);assert.ok((await call('/api/play/hidden-events')).data.events.find(e=>e.id===C.id).revealed);
   await call('/api/play/hidden-events/'+C.id+'/archive',{});assert.equal((await call('/api/play/hidden-events')).data.events.find(e=>e.id===C.id).status,'archived');
   // The AI planner is off by default; when on, it only makes 'proposed' drafts (invalid ones dropped).
   assert.equal((await call('/api/play/hidden-events/propose',{})).status,409);

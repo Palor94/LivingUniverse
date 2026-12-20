@@ -28,7 +28,7 @@ test('placement: the home task moves files with journal, keeps IDs and links, ne
   const old=path.join(root,'20_SHARED_MEDIA','Scenes','Régi');await fs.mkdir(old,{recursive:true});
   await fs.writeFile(path.join(old,'a.png'),'aaa');await fs.writeFile(path.join(old,'ab.png'),'abab');await fs.writeFile(path.join(old,'clash.png'),'new');
   await fs.mkdir(path.join(root,'10_CHARACTERS','Attila'),{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};

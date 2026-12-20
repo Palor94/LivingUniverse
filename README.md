@@ -19,7 +19,7 @@ relationships, media and visual canon are preserved. The first upgraded startup
 backs up the existing database before migration 017. See
 [operation, AI retrieval, migration and rollback](docs/STORY_EVENTS.md).
 
-Private iPad/iPhone text editing through Tailscale Serve is available as an optional restricted listener. It shares the existing local database, saves browser drafts, checks for cross-device conflicts, and blocks file operations and canonical approvals. See [mobile setup and security](docs/MOBILE_ACCESS.md). Enablement needs an exact Tailscale identity/origin in local configuration; desktop access remains unchanged.
+Play and catalogue editing run exclusively on the owner's Windows laptop in the desktop browser. The [private approval service](docs/PRIVATE_ACCESS.md) handles dedicated review links and authenticated crop approvals.
 
 A personal fictional universe with persistent character identity, visual references, memory, and history.
 
@@ -153,7 +153,7 @@ Scanning does not download image contents intentionally. Opening media may cause
 
 ## Development
 
-Run `node app/server.mjs` to launch and `node --test tests/*.test.mjs` for the focused regression suite. The service listens on the laptop's loopback address only and blocks cross-site browser requests. It has no public hosting or remote access configuration.
+Run `node app/server.mjs` to launch and `npm test` for the regression suite. The test runner limits parallel test files to six and queues overlapping runs. The service listens on the laptop's loopback address only and blocks cross-site browser requests. It has no public hosting or remote access configuration.
 
 Current limitations: no face recognition, world conversations, reliable crop-resistant similarity, or reference-region crops. Cover-region selection, bulk selection, optional duplicate review, and local Hungarian name suggestions are available. A rescan discovers new paths and suggests metadata-matched external moves for manual confirmation. It never automatically merges duplicates or repairs uncertain paths. Approved references receive SHA-256 fingerprints when approved; **Check reference files** detects missing or changed originals on demand. This verifies bytes, not visual correctness. Do not replace approved reference files in place.
 

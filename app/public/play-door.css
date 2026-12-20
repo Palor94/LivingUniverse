@@ -1,0 +1,179 @@
+/* Hallmark review | Play room exits, retaining the existing travel hint. */
+/* A single destination photograph keeps the current room and its controls visible. */
+.play-travel-hint .vn-door-preview {
+  display: block;
+  width: min(248px, 62vw, 52vh);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-block-end: 6px;
+  border-radius: 6px;
+}
+
+
+/* Desktop exploration leaves the exit control clear. A furniture pose
+   remains attached to its authored mark. Dialogue and editing use Play's
+   original stage and labels. */
+@media (min-width:900px) {
+  .play .vn.vn-photo-routes .vn-stage.vn-route-cast:not(.vn-room-stage) {
+    bottom:68px;
+    height:calc(100% - 144px);
+    padding-bottom:0;
+  }
+  .play .vn.vn-photo-routes:not(.vn-closeup) .vn-stage.vn-route-cast .vn-figure[data-play-talk] .vn-name {
+    top:auto;
+    bottom:var(--route-name-y,calc(100% + 6px));
+    opacity:1;
+    padding:4px 8px;
+    border:1px solid var(--photo-focus);
+    border-radius:8px;
+    color:var(--photo-paper);
+    background:var(--photo-glass);
+    box-shadow:0 2px 8px var(--photo-shadow);
+    font-size:14px;
+    font-weight:600;
+    line-height:1.25;
+  }
+  .play .vn.vn-photo-routes:not(.vn-closeup) .vn-stage.vn-route-cast .vn-figure[data-play-talk]:is(:hover,:active,:focus-visible) .vn-name {
+    color:var(--photo-dark);
+    background:var(--photo-focus);
+  }
+}
+
+/* 2026-12-07: One optional exit grid keeps unmarked routes accessible. */
+.vn-photo-routes .vn-doors :is(.vn-route-picker,.walk-tools){pointer-events:auto}
+.vn-route-picker{position:absolute;right:16px;bottom:16px;z-index:5;color:var(--photo-paper)}
+.vn-route-picker summary{
+  padding:12px 16px;border:1px solid var(--photo-line);border-radius:12px;
+  background:var(--photo-glass);cursor:pointer;font-weight:600;list-style:none
+}
+.vn-route-picker summary::after{content:"▴";margin-left:8px}
+.vn-route-picker[open] summary::after{content:"▾"}
+.vn-route-picker summary:is(:hover,:focus-visible){border-color:var(--photo-focus)}
+.vn-route-grid{
+  position:absolute;bottom:calc(100% + 8px);right:0;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  width:min(640px,74vw);max-height:min(48vh,calc(var(--route-height,420px) - 160px));
+  overflow:auto;overscroll-behavior:contain;padding:8px;
+  background:var(--photo-glass);border:1px solid var(--photo-line);border-radius:12px
+}
+.vn-route-grid:has(> :only-child){grid-template-columns:1fr;width:212px}
+.vn-route-grid:has(> :nth-child(2):last-child){grid-template-columns:1fr 1fr;width:428px}
+.vn-photo-routes .vn-route-grid .walk-tile{width:100%;min-width:0}
+.vn-photo-routes .walk-tile{color:var(--photo-paper);border:1px solid var(--photo-line);cursor:pointer}
+.vn-photo-routes .walk-tile:is(:hover,:focus-visible){border-color:var(--photo-focus)}
+.vn-photo-routes .walk-tools summary{width:auto;padding:0 16px;border-radius:12px;letter-spacing:normal;font-weight:600}
+.vn-photo-routes .walk-menu button{background:transparent;color:var(--photo-paper);padding:12px;cursor:pointer}
+.vn-photo-routes .walk-menu button:is(:hover,:focus-visible){color:var(--photo-focus)}
+.vn-photo-routes .walk-menu small{margin-left:8px;opacity:.8}
+.vn-photo-routes .vn-info{right:auto;max-width:64%}
+.vn-photo-routes .vn-info details:has(#vn-calibration){display:none}
+.vn-photo-routes .vn-arrival-min{display:none}
+.vn-photo-routes .vn-dialog:has(.vn-arrival-min):not(:has(.vn-arrival-gesture)){display:none}
+.vn-photo-routes .vn-dialog:has(.vn-arrival){bottom:68px}
+
+/* A gesture is part of the scene even if the arrival details are folded. */
+.play #vn-dialog:has(>.vn-arrival-gesture){
+  bottom:78px;max-width:min(420px,calc(100% - 24px));max-height:calc(100% - 112px);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+.play .vn:not(.vn-photo-routes) #vn-dialog:has(>.vn-arrival-gesture){
+  max-width:min(calc(100% - 24px),clamp(316px,36%,420px));
+  bottom:calc(78px + var(--gesture-rail,0px));max-height:calc(100% - 112px - var(--gesture-rail,0px))
+}
+.vn-arrival-gesture{
+  padding:12px 14px;color:var(--photo-paper);background:var(--photo-glass);
+  border:1px solid var(--photo-line);border-radius:14px;overflow-wrap:anywhere
+}
+.vn-arrival-gesture p{color:inherit;font-size:15px;line-height:1.45;margin:0;text-wrap:pretty}
+.vn-arrival-gesture strong{display:block;color:var(--photo-focus);margin-bottom:3px}
+.vn-arrival-gesture>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.vn-arrival-gesture button{
+  background:transparent;color:inherit;border:1px solid var(--photo-line);
+  padding:7px 10px;border-radius:9px;font-size:14px;cursor:pointer
+}
+.vn-arrival-gesture button[data-arrival-action="accept"]{background:var(--photo-focus);color:var(--photo-dark)}
+.vn-arrival-gesture button:is(:hover,:focus-visible){outline:2px solid var(--photo-focus);outline-offset:1px}
+.vn-arrival-gesture button:disabled{opacity:.6;cursor:progress}
+.vn-arrival-gesture+.vn-arrival{margin-top:6px}
+@media(max-width:899px){.vn-arrival-gesture button{padding-inline:7px}}
+/* In a short portrait viewport the bottom of the stage is below the fold.
+   Anchor the question near the top, still clear of the separate door rail. */
+@media(max-width:600px) and (max-height:650px) and (orientation:portrait){
+  .play .vn:not(.vn-photo-routes) #vn-dialog:has(>.vn-arrival-gesture){
+    top:34px;bottom:auto;width:calc(100% - 16px);max-width:calc(100% - 16px)
+  }
+  .vn-arrival-gesture{padding:8px 10px}
+  .vn-arrival-gesture p{font-size:14px;line-height:1.32}
+  .vn-arrival-gesture>div{gap:4px;margin-top:6px}
+  .vn-arrival-gesture button{padding:6px 7px;font-size:13px;min-height:32px}
+}
+
+.play .vn.vn-photo-routes{height:var(--route-height,calc(100vh - 92px));min-height:320px}
+
+/* 2026-12-07: Keep the target on the doorway and its name beside the pointer. */
+.vn-photo-routes .vn-photo-door{
+  position:absolute;
+  left:0;top:0;
+  width:44px;height:44px;
+  padding:0;border:0;border-radius:50%;
+  background:transparent;box-shadow:none;
+  cursor:pointer;pointer-events:auto;
+}
+.vn-photo-routes .vn-photo-door::before{
+  content:"";position:absolute;inset:15px;
+  border:2px solid var(--photo-paper);border-radius:50%;
+  background:var(--photo-focus);
+  box-shadow:0 0 0 4px var(--photo-shadow),0 2px 6px var(--photo-dark);
+}
+.vn-photo-door:is(:hover,:focus-visible,.vn-route-highlight)::after{
+  content:attr(data-label);
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:240px;pointer-events:none;
+  padding:4px 8px;border-radius:8px;
+  color:var(--photo-paper);background:var(--photo-glass);
+}
+.vn-photo-door:is(:hover,:focus-visible,.vn-route-highlight){z-index:2;outline:2px solid var(--photo-focus)}
+.vn-photo-routes .walk-tile.vn-route-highlight{border-color:var(--photo-focus)}
+@media(prefers-reduced-motion:no-preference){
+  .vn-room-camera .vn-photo-door{transition:transform .35s ease}
+}
+
+/* 2026-12-07: Keep exits without visible marks at the frame edges. */
+.vn-edge{
+  position:absolute;top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:8px;max-width:192px;
+  max-height:calc(100% - 176px);overflow:auto;overscroll-behavior:contain;
+  padding:4px;scrollbar-width:thin;pointer-events:auto
+}
+.vn-edge:empty{display:none}
+.vn-edge-left{left:12px;align-items:flex-start}
+.vn-edge-right{right:12px;align-items:flex-end}
+.vn-edge-back{
+  top:auto;bottom:12px;left:12px;transform:none;
+  flex-direction:row;max-width:calc(100% - 176px)
+}
+.vn-edge button{
+  flex:none;max-width:100%;min-height:40px;padding:8px 12px;
+  border:1px solid var(--photo-line);border-radius:8px;
+  color:var(--photo-paper);background:var(--photo-glass);
+  font:600 14px/1.25 system-ui;overflow-wrap:anywhere;cursor:pointer
+}
+.vn-edge button:is(:hover,:focus-visible,.vn-route-highlight){
+  color:var(--photo-focus);border-color:var(--photo-focus)
+}
+/* Keep the invitation and its actions in one short row, below the group. */
+.play .vn.vn-group-shot #vn-dialog:has(>.vn-arrival-gesture){
+  max-width:min(840px,calc(100% - 32px));bottom:66px
+}
+.vn-group-shot .vn-arrival-gesture{
+  display:flex;align-items:center;gap:12px;padding:8px 12px;width:fit-content
+}
+.vn-group-shot .vn-arrival-gesture>div{flex:0 0 auto;max-width:48%;margin-top:0}
+.vn-group-shot .vn-arrival-gesture p{margin:0}
+.vn-group-shot .vn-edge:is(.vn-edge-left,.vn-edge-right).vn-edge-crowded{
+  top:4px;bottom:auto;transform:none;max-width:28%;
+  flex-direction:row;align-items:center;max-height:52px;overflow-x:auto
+}
+.vn-group-shot .vn-edge-left.vn-edge-crowded{left:23%}
+.vn-group-shot .vn-edge-right.vn-edge-crowded{right:18%}
+.vn-group-shot .vn-edge-crowded button{max-width:168px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

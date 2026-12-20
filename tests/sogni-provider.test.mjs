@@ -9,6 +9,7 @@ import {configuredImageProviders,generateProviderImage,generateSogniText,configu
 import {safeUpload} from '../app/safe-download.mjs';
 import {imageCredentialEnvironment} from '../app/sogni-credentials.mjs';
 import {generationTools} from '../mcp/generation.mjs';
+import {seedreamImage,seedreamModel} from '../app/seedream-provider.mjs';
 import {estimateSogniImage} from '../app/sogni-provider.mjs';
 
 const bytes=Buffer.from('synthetic PNG payload');
@@ -24,9 +25,63 @@ function harness({states=['queued','running','completed'],artifact='https://stor
   };
   const upload=async(url,body,opts)=>{uploads.push({url,body,opts});if(uploadError)throw uploadError;};
   const download=async(url,opts)=>{calls.push({download:url,opts});return {contentType:'image/png',stream:Readable.from([downloadBytes])};};
-  const args={manifest:{provider:'sogni',model:'krea-identity-edit',provider_prompt:'Exact approved identity and body prompt',size:'1536x1024'},references:[{bytes,contentType:'image/png'},{bytes:Buffer.from('second identity reference'),contentType:'image/jpeg'}],config:{providers:{sogni:{enabled:true,model:'krea-identity-edit'}}},env:{SOGNI_API_KEY:'fixture-bearer-secret'},fetchImpl,requestKey:'lu_fixture_one_attempt',onProviderJob:id=>jobs.push(id),sogniOptions:{upload,download,sleep:async ms=>{time+=ms;},clock:()=>time,timeoutMs:10000,pollMs:10}};
+  const args={manifest:{provider:'sogni',model:'krea-identity-edit',safe_content_filter:false,provider_prompt:'Exact approved identity and body prompt',size:'1536x1024'},references:[{bytes,contentType:'image/png'},{bytes:Buffer.from('second identity reference'),contentType:'image/jpeg'}],config:{providers:{sogni:{enabled:true,model:'krea-identity-edit'}}},env:{SOGNI_API_KEY:'fixture-bearer-secret'},fetchImpl,requestKey:'lu_fixture_one_attempt',onProviderJob:id=>jobs.push(id),sogniOptions:{upload,download,sleep:async ms=>{time+=ms;},clock:()=>time,timeoutMs:10000,pollMs:10}};
   return {args,calls,uploads,jobs};
 }
+
+test('Seedream checks the live Spark and USD price before submitting an ordered transparent edit',async()=>{
+  const calls=[],quotes=[],png=Buffer.alloc(40);
+  Buffer.from('89504e470d0a1a0a','hex').copy(png);
+  const client={dispose(){},projects:{
+    estimateCost:async args=>{quotes.push(args);return {spark:'8.4',usd:'0.042'};},
+    create:async args=>{calls.push(args);return {id:'seedream-fixture',waitForCompletion:async()=>['https://example.test/image']};}
+  }};
+  const manifest={provider:'sogni',model:seedreamModel,provider_prompt:'Adult fictional figure',size:'1024x1536',n:1,
+    background:'transparent',safe_content_filter:false,max_estimated_capacity_units:8.4};
+  const args={manifest,references:[{bytes:png}],connect:async()=>client,download:async()=>({stream:Readable.from([png])})};
+  const quote=await seedreamImage({...args,estimate:true});
+  assert.equal(quote.spark,8.4);assert.equal(quote.usd,0.042);assert.equal(calls.length,0);
+  assert.equal(quotes[0].contextImages,1);
+  // Only the capacity ceiling stops a run; a rise since the quote still starts (owner 2026-11-30).
+  manifest.sogni_estimate=quote;manifest.max_estimated_capacity_units=8;
+  await assert.rejects(seedreamImage(args),{code:'COST_LIMIT'});assert.equal(calls.length,0);
+  manifest.max_estimated_capacity_units=8.4;manifest.sogni_estimate={...quote,spark:8,usd:0.04};
+  const result=await seedreamImage(args);
+  assert.equal(result.request_id,'seedream-fixture');assert.deepEqual(result.bytes,png);
+  assert.equal(calls.length,1);assert.equal(calls[0].seedreamBackground,'transparent');assert.equal(calls[0].disableNSFWFilter,true);
+  assert.equal(calls[0].modelId,seedreamModel);assert.equal(calls[0].tokenType,'spark');
+  assert.deepEqual(Buffer.from(calls[0].contextImages[0]),png);
+  // A declined project that Sogni says cost nothing is a refusal with its reason; anything else stays unknown.
+  client.projects.create=async()=>({id:'declined',waitForCompletion:async()=>{throw new Error("Sorry, we couldn't create this one. Nothing was charged.");}});
+  await assert.rejects(seedreamImage(args),error=>error.code==='PROVIDER_REJECTED'&&/Nothing was charged/.test(error.message));
+  client.projects.create=async()=>({id:'lost',waitForCompletion:async()=>{throw new Error('socket closed');}});
+  await assert.rejects(seedreamImage(args),error=>error.code==='PROVIDER_OUTCOME_UNKNOWN'&&/socket closed/.test(error.message));
+});
+
+test('Seedream marks submission after the quote and readiness once before downloading any variant',async()=>{
+  const events=[],png=Buffer.alloc(40);
+  Buffer.from('89504e470d0a1a0a','hex').copy(png);
+  let urls=['first','second'];
+  const client={dispose(){},projects:{
+    estimateCost:async()=>{events.push('quote');return {spark:4,usd:0.02};},
+    create:async()=>{events.push('create');return {id:'project',waitForCompletion:async()=>{events.push('wait');return urls;}};}
+  }};
+  const args={manifest:{size:'1536x1024',n:2,max_estimated_capacity_units:4,sogni_estimate:{spark:4}},
+    references:[{bytes:png}],connect:async()=>client,
+    onProviderSubmit:(...args)=>{events.push(['submit',...args]);throw Error('observer failed');},
+    onProviderReady:async(...args)=>{events.push(['ready',...args]);throw Error('observer failed');},
+    onProviderJob:id=>events.push(id),
+    download:async url=>{events.push(url);return {stream:Readable.from([png])};}};
+  await seedreamImage({...args,estimate:true});
+  await assert.rejects(seedreamImage({...args,manifest:{...args.manifest,max_estimated_capacity_units:3}}),{code:'COST_LIMIT'});
+  assert.deepEqual(events.splice(0),['quote','quote']);
+  const result=await seedreamImage(args);
+  assert.equal(result.outputs.length,2);
+  assert.deepEqual(events.splice(0),['quote',['submit'],'create','project','wait',['ready'],'first','second']);
+  urls=['incomplete'];
+  await assert.rejects(seedreamImage(args),{code:'PROVIDER_RESULT_INVALID'});
+  assert.deepEqual(events,['quote',['submit'],'create','project','wait']);
+});
 
 test('Sogni uploads ordered approved bytes, starts exactly one explicit edit, polls and returns a portable receipt',async()=>{
   const f=harness(),result=await generateProviderImage(f.args);
@@ -34,7 +89,7 @@ test('Sogni uploads ordered approved bytes, starts exactly one explicit edit, po
   assert.deepEqual(f.uploads[1].body,f.args.references[1].bytes);assert.equal(f.uploads[0].opts.Authorization,undefined);
   const starts=f.calls.filter(c=>c.options?.method==='POST');assert.equal(starts.length,1);const sent=JSON.parse(starts[0].options.body);
   assert.equal(starts[0].url,'https://api.sogni.ai/v1/creative-agent/workflows');assert.equal(starts[0].options.redirect,'error');assert.equal(starts[0].options.headers['Idempotency-Key'],'lu_fixture_one_attempt');
-  assert.equal(sent.input.steps[0].toolName,'edit_image');assert.equal(sent.input.steps[0].arguments.sourceImageIndex,-1);assert.equal(sent.input.steps[0].arguments.prompt,f.args.manifest.provider_prompt);assert.equal(sent.input.steps[0].arguments.numberOfVariations,1);assert.equal(sent.input.steps[0].arguments.width,1536);assert.equal(sent.media_references.length,2);assert.equal(sent.safe_content_filter,true);
+  assert.equal(sent.input.steps[0].toolName,'edit_image');assert.equal(sent.input.steps[0].arguments.sourceImageIndex,-1);assert.equal(sent.input.steps[0].arguments.prompt,f.args.manifest.provider_prompt);assert.equal(sent.input.steps[0].arguments.numberOfVariations,1);assert.equal(sent.input.steps[0].arguments.width,1536);assert.equal(sent.media_references.length,2);assert.equal(sent.safe_content_filter,false);
   for(const secret of ['fixture-bearer-secret','signature','https:'])assert.equal(JSON.stringify(result).includes(secret),false);
 });
 
@@ -51,7 +106,7 @@ test('B17 estimate uploads only authorized bytes and accepts only a bounded non-
  const f=harness(),posts=[];const fetchImpl=async(url,options)=>{if(options.method==='POST'){posts.push(options);return Response.json({details:{estimatedCapacity:{totalEstimatedCapacityUnits:2.4,tokenType:'spark'},confirmationRequired:true}},{status:400});}return f.args.fetchImpl(url,options);};
  const estimate=await estimateSogniImage({...f.args,apiKey:'fixture',fetchImpl,upload:f.args.sogniOptions.upload});
  assert.equal(estimate.capacity_units,2.4);assert.equal(estimate.usd,null);assert.equal(estimate.spark,null);assert.equal(posts.length,1);assert.equal(f.uploads.length,2);
- const body=JSON.parse(posts[0].body);assert.equal(body.confirm_cost,false);assert.equal(body.max_estimated_capacity_units,0);assert.equal(body.safe_content_filter,true);assert.ok(posts[0].headers['Idempotency-Key'].endsWith('_estimate'));assert.deepEqual(f.jobs,[]);
+ const body=JSON.parse(posts[0].body);assert.equal(body.confirm_cost,false);assert.equal(body.max_estimated_capacity_units,0);assert.equal(body.safe_content_filter,false);assert.ok(posts[0].headers['Idempotency-Key'].endsWith('_estimate'));assert.deepEqual(f.jobs,[]);
  for(const [status,body] of [[200,{data:{workflow:{workflowId:'unexpected'}}}],[400,{details:{estimatedCapacity:-1}}],[402,{details:{estimatedCapacity:2}}]]){
    let submits=0;await assert.rejects(estimateSogniImage({...f.args,apiKey:'fixture',upload:f.args.sogniOptions.upload,fetchImpl:async(url,options)=>{if(options.method==='POST'){submits++;return Response.json(body,{status});}return f.args.fetchImpl(url,options);}}),{code:'ESTIMATE_UNAVAILABLE'});assert.equal(submits,1);
  }

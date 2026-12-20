@@ -1,0 +1,92 @@
+/* The decoded location sets the exposure for every cutout. The contrast
+   changes on speech and focus, never the actor's position on the floor. */
+@property --lu-edge-strength {
+  syntax:"<percentage>";
+  inherits:false;
+  initial-value:65%;
+}
+.play .vn .vn-stage [data-light],
+.room-calibration-preview .room-calibration-figure[data-light] {
+  --lu-edge: #fff1d923;
+  --lu-night: brightness(1);
+  --lu-voice: brightness(1);
+}
+.play .vn .vn-stage [data-light="cool"],
+.room-calibration-preview .room-calibration-figure[data-light="cool"] {
+  --lu-edge: #c9e6ff2b;
+}
+.play .vn.vn-sky-3 .vn-stage [data-light] {
+  --lu-night: brightness(.9) saturate(.92);
+}
+.play .vn.vn-night-art .vn-stage [data-light] {
+  --lu-night: brightness(.83) saturate(.88);
+}
+.play .vn .vn-stage .vn-figure.vn-speaking[data-light] {
+  filter:none;
+  --lu-voice:brightness(1.035);
+}
+.play .vn .vn-stage .vn-figure.vn-dim[data-light] {
+  filter:brightness(.72) saturate(.86);
+}
+.play .vn .vn-stage .vn-figure[data-light]:is(:focus-visible,:hover) {
+  --lu-voice:brightness(1.045);
+}
+.play .vn:not(.vn-photo-mode) .vn-stage :is(.vn-figure,.vn-palor-figure)[data-light] > .vn-sprite,
+.room-calibration-preview .room-calibration-figure[data-light] > img {
+  filter:var(--lu-grade) var(--lu-night) var(--lu-voice)
+    drop-shadow(calc(var(--lu-shadow-x) * -.5) 0 1px color-mix(in srgb,var(--lu-edge) var(--lu-edge-strength,65%),transparent))
+    drop-shadow(var(--lu-shadow-x) 2px 3px #1008144d);
+  transition:filter .38s ease;
+  translate:none;
+}
+.play .vn .vn-stage.vn-room-stage .vn-figure[data-light] {
+  transition:filter .28s ease,left .35s ease,top .35s ease,width .35s ease,height .35s ease;
+}
+/* The foreground mask is cut from the next camera frame. In these rooms
+   cut straight to that frame so it never slides over an actor or a door. */
+.play .vn.vn-room-camera:has(.vn-foreground):has([data-light]) > img.vn-bg,
+.play .vn.vn-room-camera:has(.vn-foreground):has([data-light]) .vn-doors > button,
+.play .vn.vn-room-camera:has(.vn-foreground):has([data-light]) .vn-room-stage .vn-figure {
+  transition:none;
+}
+.play .vn:not(.vn-closeup) .vn-stage .vn-figure[data-light][data-contact="floor"]::after,
+.play .vn:not(.vn-closeup) .vn-stage .vn-figure[data-light][data-contact="bed"]::after {
+  display:block;
+  left:var(--lu-contact-x);
+  bottom:-1.35%;
+  width:min(73%,calc(var(--room-actor-height,58vh) * .37));
+  height:clamp(7px,4%,26px);
+  opacity:var(--lu-contact-alpha);
+  background:radial-gradient(ellipse at center,#1d1313 0%,#1d1313c7 28%,transparent 71%);
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+.play .vn:not(.vn-closeup) .vn-stage .vn-figure[data-light][data-contact="bed"]::after {
+  bottom:-1%;
+  left:50%;
+  height:12%;
+  width:88%;
+}
+.play .vn .vn-stage .vn-figure[data-light][data-contact="none"]::after,
+.play .vn .vn-stage .vn-furniture-pose[data-light] > .vn-path-shadow {
+  display:none;
+}
+.play .vn .vn-stage .vn-figure[data-light][data-contact="floor"] > .vn-path-shadow {
+  opacity:.16;
+}
+/* A reply settles in two beats. Keep the outline, joints and contact points
+   stationary. This cue only affects light, never stretches the source art. */
+@media (prefers-reduced-motion:no-preference) {
+  .play .vn .vn-stage .vn-speaking[data-light] > .vn-sprite {
+    animation:lu-reply-light 3.8s ease-in-out 1;
+  }
+  @keyframes lu-reply-light {
+    0%,100% { --lu-edge-strength:65% }
+    33% { --lu-edge-strength:100% }
+    70% { --lu-edge-strength:57% }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .play .vn .vn-stage.vn-room-stage .vn-figure[data-light],
+  .play .vn:not(.vn-photo-mode) .vn-stage :is(.vn-figure,.vn-palor-figure)[data-light] > .vn-sprite { transition:none }
+}

@@ -44,9 +44,9 @@ their art, characters or interface look.
   only). Provider: Grok first, swappable adapter (local model later). Paid calls
   only after local configuration, with cost display and a daily cap.
 - **Memories (decided 2026-11-09):** saved automatically during play, no
-  approval step. Each conversation ends in a save point; **rewind** restores
-  memories, relationships, clock and positions to a save point via compensating
-  revisions (undoable). See DECISIONS.md 2026-11-09.
+  approval step. Since 2026-12-15 there are no world save points or timeline
+  controls. The journal, correction of the last eligible turn, manual corrections
+  and backups remain available. See [the current Play guide](MEGVALOSITAS_2026-12-15.md).
 - **Autonomous world (decided 2026-11-09):** Concordia-style game master +
   character agents, built in Node. 1:1 clock with dramatic compression and a
   quiet/eventful pacing rhythm; off-screen summaries, catch-up after the app
@@ -74,5 +74,5 @@ their art, characters or interface look.
 
 ## Status 2026-11-10
 
-Built: full-screen Play (map → town → place scene), VN figures, photo scenes with bubbles, phone, journal, relationships with history and invitations, rewind, intimacy protocol, image protocol (docs/IMAGE_PROTOCOL.md), world engine with tempo and run log. See DECISIONS.md 2026-11-09/10.
+Built: full-screen Play (map → town → place scene), VN figures, photo scenes with bubbles, phone, journal, relationships with history and invitations, intimacy protocol, image protocol (docs/IMAGE_PROTOCOL.md), world engine with tempo and run log. See DECISIONS.md 2026-11-09/10.
 

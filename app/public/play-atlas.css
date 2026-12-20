@@ -1,0 +1,158 @@
+/* Hallmark review • Living Universe atlas • retained Play typography and map controls. */
+/* Keep the artwork unobscured until a destination has the player's attention. */
+:root {
+  --atlas-paper: #fff6e3;
+  --atlas-ink: #191d1b;
+  --atlas-soft: #e4d8be;
+  --atlas-edge: #fceacb75;
+  --atlas-shadow: #0007;
+  --atlas-glass: #18201df5;
+  --atlas-sun: #ffce76;
+}
+.atlas-preview {
+  position:absolute; z-index:10; pointer-events:none;
+  width:min(264px,calc(100% - 16px)); max-height:calc(100% - 16px); overflow:hidden;
+  background:var(--atlas-glass); color:var(--atlas-paper);
+  border:0; border-radius:12px;
+  box-shadow:0 10px 32px var(--atlas-shadow); padding:0 0 12px;
+}
+.atlas-view { display:block; width:100%; height:clamp(76px,19vh,148px); object-fit:cover; }
+.atlas-caption,.atlas-visitors { display:flex; align-items:center; gap:8px; margin:12px 16px 0; }
+.atlas-caption strong { min-width:0; overflow-wrap:anywhere; font-size:17px; }
+.atlas-caption span { margin-left:auto; white-space:nowrap; color:var(--atlas-sun); font-size:13px; }
+.atlas-preview small { display:block; margin:4px 16px 0; color:var(--atlas-soft); }
+.atlas-visitors { font-size:13px; overflow-wrap:anywhere; }
+.atlas-face { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:50%; object-fit:cover; object-position:50% 15%; background:var(--atlas-ink); border:1px solid var(--atlas-edge); }
+.atlas-face+.atlas-face { margin-left:-12px; }
+.map-navigable .tm-pin:is(:hover,:focus-visible) .tm-label-bg { fill:var(--atlas-paper); }
+.map-navigable .tm-pin:is(:hover,:focus-visible) .tm-label { fill:var(--atlas-ink); }
+.map-navigable .tm-pin:focus-visible .tm-dot { stroke:var(--atlas-sun); }
+.map-navigable .tm-pin-label { filter:drop-shadow(0 2px 2px var(--atlas-shadow)); }
+.map-navigable .tm-ring { stroke:var(--atlas-sun); stroke-dasharray:none; }
+.map-navigable .tm-pin[aria-pressed=true] .tm-dot { stroke:var(--atlas-sun); stroke-width:4; }
+.map-navigable .tm-pin[aria-pressed=true] .tm-label-bg { fill:var(--atlas-sun); }
+.map-navigable .tm-pin[aria-pressed=true] .tm-label { fill:var(--atlas-ink); }
+.tm-stops {
+  position:absolute; z-index:7; left:74px; bottom:12px; right:74px;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  pointer-events:none; container-type:inline-size;
+}
+.tm-stops button,.tm-sections summary,.play .vn-town-plan {
+  display:flex; align-items:center; gap:12px; padding:8px 12px;
+  color:var(--atlas-paper); background:var(--atlas-glass); box-shadow:0 4px 20px var(--atlas-shadow);
+  border:1px solid var(--atlas-edge); border-radius:14px; cursor:pointer; pointer-events:auto;
+}
+.tm-stops .tm-stop { text-align:left; min-width:0; max-width:440px; min-height:62px; }
+.tm-stop img { width:80px; height:46px; border-radius:8px; object-fit:cover; }
+.tm-stop>span { min-width:0; flex:1; }
+.tm-stop strong { display:block; font-size:16px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.tm-stop small { display:block; color:var(--atlas-soft); font-size:13px; }
+.tm-stop b { color:var(--atlas-sun); font-size:14px; }
+.tm-stops :is(button,summary):is(:hover,:focus-visible),.play .vn-town-plan:is(:hover,:focus-visible) {
+  border-color:var(--atlas-sun); outline:2px solid var(--atlas-sun); outline-offset:1px;
+}
+.tm-stop[aria-current] { border-color:var(--atlas-sun); }
+.tm-sections { pointer-events:auto; flex:none; }
+.tm-sections summary { min-height:62px; font-weight:600; }
+.tm-sections summary b { color:var(--atlas-sun); }
+.tm-sections summary::after { content:'⌃'; }
+.tm-sections[open] summary::after { transform:rotate(180deg); }
+.tm-section-list {
+  position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  display:grid; gap:4px; padding:6px; width:min(440px,100%); max-height:56dvh; overflow:auto;
+  background:var(--atlas-glass); border:1px solid var(--atlas-edge); border-radius:16px;
+  box-shadow:0 10px 32px var(--atlas-shadow); overscroll-behavior:contain;
+}
+.tm-section-list .tm-stop { box-shadow:none; border-color:transparent; min-height:52px; width:100%; }
+.tm-section-list .tm-stop[aria-current] { border-color:var(--atlas-sun); }
+.tm-section-list .tm-stop strong { white-space:normal; }
+.tm-full .tm-wrap { container-type:inline-size; }
+.play-clock .play-weather {
+  display:inline-flex; gap:4px; align-items:center; margin-left:8px; padding-left:8px;
+  font-size:.9em; font-weight:500; border-left:1px solid var(--atlas-edge);
+}
+.tm-full .tm-corner-note { top:64px; }
+@container (max-width:740px) {
+  .tm-stops { right:10px; }
+}
+@container (max-width:430px) {
+  .tm-stops .tm-stop { gap:8px; padding:8px; }
+  .tm-sections summary { font-size:13px; padding:6px 8px; gap:6px; max-width:110px; }
+  .tm-stops:has(.tm-sections)>.tm-stop b { display:none; }
+  .tm-stop img { display:none; }
+  .tm-stop strong { font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+  .tm-stop b { font-size:13px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .atlas-preview { animation:atlas-rise .18s ease-out; }
+}
+@keyframes atlas-rise { from { opacity:0; transform:translateY(5px); } }
+.map-navigable .tm-symbols { transform:scale(var(--atlas-symbol-scale,1)); }
+.map-navigable .lu-map .lm-terrain-name { font-size:calc(19px * var(--atlas-text-scale,1)); }
+.map-navigable .lu-map .lm-landmark { font-size:calc(12px * var(--atlas-text-scale,1)); }
+.map-navigable .lu-map :is(.lm-terrain-name,.lm-landmark) { vector-effect:non-scaling-stroke; }
+.map-navigable .tm-map,.map-navigable .lu-map { -webkit-user-select:none; -webkit-touch-callout:none; }
+.map-navigable.atlas-moving>svg { cursor:grabbing; }
+
+/* 2026-12-07: Keep the last rendered landscape visible during street decoding. */
+body.play-loading #play-body:has(.world-spatial){opacity:1}
+.world-arrival{position:fixed;z-index:17;overflow:hidden}
+.world-arrival canvas{display:block;width:100%;height:100%;transform-origin:50% 54%}
+body:has(.world-arrival) .walk-arrive{animation:none}
+
+/* Keep the same point of interest through a change of scale. */
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-atlas-direction="in"]::view-transition-group(play-map-surface),
+  :root[data-atlas-direction="out"]::view-transition-group(play-map-surface) { animation-duration:520ms; }
+  :root[data-atlas-direction="in"]::view-transition-old(play-map-surface),
+  :root[data-atlas-direction="out"]::view-transition-new(play-map-surface) {
+    mix-blend-mode:normal; transform-origin:var(--atlas-origin-x,50%) var(--atlas-origin-y,50%);
+    animation:atlas-approach 520ms cubic-bezier(.26,.05,.21,1) both;
+  }
+  :root[data-atlas-direction="in"]::view-transition-new(play-map-surface),
+  :root[data-atlas-direction="out"]::view-transition-old(play-map-surface) {
+    z-index:1; mix-blend-mode:normal; transform-origin:var(--atlas-origin-x,50%) var(--atlas-origin-y,50%);
+    animation:atlas-reveal 520ms cubic-bezier(.35,.06,.18,1) both;
+  }
+  :root[data-atlas-direction="out"]::view-transition-old(play-map-surface),
+  :root[data-atlas-direction="out"]::view-transition-new(play-map-surface) { animation-direction:reverse; }
+}
+@keyframes atlas-approach { to { transform:scale(1.18); filter:blur(3px); } }
+@keyframes atlas-reveal {
+  from { opacity:0; transform:scale(.93); }
+  to { opacity:1; transform:scale(1); }
+}
+
+/* Keep destination tags legible over both aerial plates. */
+:root{
+  --valley-ink:#101812;
+  --valley-cream:#fff9ec;
+  --valley-gold:#ffdb84;
+  --valley-shadow:#10140fdd;
+  --valley-halo:#fff5d8ba;
+}
+.lu-map-wrap .play-svg.lu-map .lm-name{
+  font:600 17px Georgia,serif;letter-spacing:.015em;fill:var(--valley-cream)
+}
+.lu-map-wrap .lm-count{cursor:pointer}
+.lu-map-wrap .lm-count-bg{fill:var(--valley-ink);stroke:var(--valley-halo);stroke-width:1.4}
+.lu-map-wrap .play-svg.lu-map .lm-count text{font:650 14px system-ui,sans-serif}
+.lu-map-wrap .lm-count:is(:hover,:focus-visible) .lm-count-bg,.lu-map-wrap .lm-selected .lm-plate{stroke:var(--valley-gold);stroke-width:2.5}
+.lu-map-wrap .lu-map .lm-here .lm-name,.lu-map-wrap .lu-map .lm-selected .lm-name{fill:var(--valley-gold)}
+.lu-map-wrap .lu-map .lm-halo{stroke:var(--valley-halo);stroke-width:1.5;filter:drop-shadow(0 1px 2px var(--valley-ink))}
+.lu-map-wrap .lu-map .lm-ground{fill:var(--valley-cream);stroke:var(--valley-ink);stroke-width:2}
+.lu-map-wrap .lu-map .lm-here .lm-ground{fill:var(--valley-gold)}
+
+.lu-map-wrap .lu-map :is(.lm-detail,.lm-sub){
+  font:600 13px system-ui,sans-serif;fill:var(--valley-cream);
+  paint-order:stroke;stroke:var(--valley-shadow);stroke-width:3px;stroke-linejoin:round
+}
+.lu-map-wrap .lu-map .lm-detail{opacity:0;pointer-events:none}
+.lu-map-wrap .lu-map .lm-selected .lm-detail{opacity:1}
+.lu-map-wrap .lu-map .lm-selected .lm-halo{stroke:var(--valley-gold);stroke-width:2;transform:scale(1.45)}
+.lu-map-wrap .atlas-preview{display:none}
+.lu-map-wrap .lu-map .lm-terrain-name{opacity:.78}
+@media(prefers-reduced-motion:no-preference){
+  .lu-map-wrap :is(.lm-callout,.lm-terrain-name,.lm-landmark,.lm-detail){transition:opacity .28s ease}
+  .lu-map-wrap .lm-halo{transition:transform .32s ease}
+}

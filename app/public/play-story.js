@@ -3,6 +3,7 @@
 //    the road between the two towns on a small map, with a dot gliding along it.
 //  - playStory: an interactive story (text blocks, choices A–D) shown before the destination
 //    loads. Nothing is saved but the run itself (path and ending), through /finish.
+import {streetStage} from './play-journey.js';
 import {PLACES} from './play-map.js';
 
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('hu').trim();
@@ -21,7 +22,8 @@ export function roadTransition({from,to,minutes,vehicle,mode=null,line=null,esc,
       const minX=Math.min(x1,x2,mx)-60,minY=Math.min(y1,y2,my)-60,w=Math.max(x1,x2,mx)-minX+60,h=Math.max(y1,y2,my)-minY+60;
       return `<svg class="ps-road-map" viewBox="${minX} ${minY} ${w} ${h}" aria-hidden="true"><path id="ps-road-path" d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" class="ps-road-line"/><circle cx="${x1}" cy="${y1}" r="9" class="ps-road-town"/><circle cx="${x2}" cy="${y2}" r="9" class="ps-road-town"/><circle r="7" class="ps-road-dot"><animateMotion dur="1.4s" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .2 1"><mpath href="#ps-road-path"/></animateMotion></circle></svg>`;})():'<div class="ps-road-plain">🛣</div>';
     el.innerHTML=`<div class="ps-road-card">${map}<p class="ps-road-text"><b>${esc(from)}</b> → <b>${esc(to)}</b></p><small>${esc(mode&&mode!=='foot'?t('play.roadBy.'+mode,{minutes,line:line||'',vehicle:vehicle||''}):t(vehicle?'play.roadByCar':'play.roadOnFoot',{minutes,vehicle:vehicle||''}))}</small></div>`;
-    let done=false;const close=()=>{if(done)return;done=true;el.classList.add('ps-out');setTimeout(()=>{el.remove();resolve();},reduced()?0:220);};
+    if(reduced())el.querySelector('.ps-road-dot')?.remove();
+    let done=false;const close=e=>{if(done)return;done=true;if(e?.type==='keydown')e.preventDefault();document.removeEventListener('keydown',close);el.classList.add('ps-out');setTimeout(()=>{el.remove();resolve();},reduced()?0:220);};
     el.onclick=close;document.addEventListener('keydown',close,{once:true});
     setTimeout(close,reduced()?400:1700);
   });
@@ -31,17 +33,18 @@ export function roadTransition({from,to,minutes,vehicle,mode=null,line=null,esc,
 // on); keys A/B or 1/2, Escape drives on. Resolves true when Palor stops.
 // Someone stops Palor on a town street (owner, 2026-11-23): talk to him there, or walk on.
 // Resolves 'talk' or 'go'.
-export function streetMeetChoice({text,name,destination,esc,t}){
+export function streetMeetChoice({text,name,destination,esc,t,view,actor}){
   return new Promise(resolve=>{
-    const el=overlay('ps-story ps-roadside');
+    const el=document.createElement('dialog');el.className='journey-meeting';el.setAttribute('aria-labelledby','journey-greeting');
     const opt=(key,v,label)=>`<button type="button" class="ps-choice" data-v="${v}"><span class="ps-key">${key}</span><span>${esc(label)}</span></button>`;
-    el.innerHTML=`<div class="ps-card"><header class="ps-head"><span class="ps-icon" aria-hidden="true">🤝</span><b>${esc(t('play.streetMeetAsk',{name}))}</b></header>
+    el.innerHTML=`<div class="ps-card"><header class="ps-head"><b id="journey-greeting">${esc(t('play.streetMeetAsk',{name}))}</b></header>
       <div class="ps-main"><div class="ps-body"><p class="ps-text">${esc(text)}</p></div></div>
       <div class="ps-choices">${opt('A','talk',t('play.streetMeetTalk',{name}))}${opt('B','go',t('play.streetMeetGo',{place:destination}))}</div></div>`;
-    let gone=false;const done=v=>{if(gone)return;gone=true;document.removeEventListener('keydown',keys);el.remove();resolve(v);};
+    let gone=false;const done=v=>{if(gone)return;gone=true;document.removeEventListener('keydown',keys);el.close();resolve(v);};
     const keys=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toUpperCase();
       if(k==='A'||k==='1'){e.preventDefault();done('talk');}else if(k==='B'||k==='2'||k==='ESCAPE'){e.preventDefault();done('go');}};
     for(const b of el.querySelectorAll('[data-v]'))b.onclick=()=>done(b.dataset.v);
+    document.body.append(el);streetStage(el,view,actor);el.oncancel=e=>{e.preventDefault();done('go');};el.showModal();
     document.addEventListener('keydown',keys);el.querySelector('.ps-choice')?.focus();
   });
 }

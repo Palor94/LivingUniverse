@@ -1,6 +1,9 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {spriteReferences,spriteBinding} from './sprite-references.mjs';
 import path from 'node:path';
 import {GenerationError} from './image-providers.mjs';
+import {visualProfile} from './visual-profile.mjs';
+import {referenceHistory} from './reference-history.mjs';
 
 // Desktop-only creator controls. MCP callers retain their separate bearer routes.
 export function installDesktopGeneration({imageGeneration,assetGeneration=null,generationSessions,one,all}){
@@ -19,7 +22,9 @@ export function installDesktopGeneration({imageGeneration,assetGeneration=null,g
     const runs=(capabilities.enabled?all("SELECT r.id FROM image_generation_runs r WHERE json_extract(r.manifest_json,'$.provider')='sogni' AND EXISTS(SELECT 1 FROM json_each(json_extract(r.manifest_json,'$.characters')) c WHERE json_extract(c.value,'$.character_id')=?) ORDER BY r.rowid DESC LIMIT 30",cid):[]).map(row=>{
       const plan=view(cid,row.id);return {run_id:plan.run_id,status:plan.status,created_at:plan.created_at,prompt:plan.manifest.prompt,provider:plan.manifest.provider,model:plan.manifest.model,output:plan.output};
     });
-    return {csrf,...capabilities,canon:canon?{revision_id:canon.id,appearance:canon.appearance,references}:null,runs};
+    const sprites=spriteReferences(all,cid),provider=capabilities.providers.find(p=>p.provider==='sogni');
+    return {csrf,...capabilities,sprite_references:sprites,canon:canon?{revision_id:canon.id,appearance:canon.appearance,references}:null,runs,
+      visual_profile:visualProfile(one,cid),reference_history:referenceHistory(one,all,cid,canon?.id,provider,[...references,...sprites])};
   }
   return {async handle({p,body,req,json}){
     const sessionRoute=p.match(/^\/api\/generation-sessions(?:\/([a-f0-9-]{36})(?:\/(approve|revoke|execute))?)?$/i);
@@ -43,7 +48,13 @@ export function installDesktopGeneration({imageGeneration,assetGeneration=null,g
       if(req.headers.origin!=='http://'+req.headers.host||typeof supplied!=='string'||!/^[a-f0-9]{64}$/.test(supplied)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(csrf)))fail('FORBIDDEN','Reload the generation panel before making this change.',403);
       if(!rid){
         shape(body,['request_key','prompt','size','revision_id','reference_ids','max_estimated_capacity_units','output_count']);
-        json(await imageGeneration.prepare({request_key:body.request_key,provider:'sogni',prompt:body.prompt,size:body.size,...(body.output_count===undefined?{}:{output_count:body.output_count}),...(body.max_estimated_capacity_units===undefined?{}:{max_estimated_capacity_units:body.max_estimated_capacity_units}),characters:[{character_id:cid,revision_id:body.revision_id,reference_ids:body.reference_ids}]}));return true;
+        if(!Array.isArray(body.reference_ids))fail('INVALID_ARGUMENT','Select references.');
+        const pool=new Map(spriteReferences(all,cid).map(s=>[s.reference_id,s]));
+        const sprites=body.reference_ids.filter(k=>String(k).startsWith('sprite:')).map(k=>{
+          if(!pool.has(k))fail('STALE_REFERENCE','A kiválasztott alak megváltozott vagy már nem elérhető.',409);
+          return spriteBinding(pool.get(k));
+        });
+        json(await imageGeneration.prepare({request_key:body.request_key,provider:'sogni',prompt:body.prompt,size:body.size,...(body.output_count===undefined?{}:{output_count:body.output_count}),...(body.max_estimated_capacity_units===undefined?{}:{max_estimated_capacity_units:body.max_estimated_capacity_units}),characters:[{character_id:cid,revision_id:body.revision_id??null,reference_ids:body.reference_ids.filter(k=>!pool.has(k)),...(sprites.length?{sprite_references:sprites}:{})}]},null,null,true));return true;
       }
       const plan=view(cid,rid);
       if(operation==='estimate'){json(await imageGeneration.estimateRun(rid,body,'local-creator'));return true;}

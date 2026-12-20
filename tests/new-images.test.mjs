@@ -36,7 +36,7 @@ test('Új képek: one click links people and moves files by the placement rule, 
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-new-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(path.join(root,'00_SYSTEM','config'),{recursive:true});await fs.writeFile(path.join(root,'00_SYSTEM','config','storage-layout.json'),JSON.stringify({layout_version:1}));
   const inbox=path.join(root,'20_SHARED_MEDIA','Új képek');
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -76,7 +76,7 @@ test('ChatGPT "picture" target: saved into Új képek under a readable name, the
   await fs.mkdir(path.join(root,'00_SYSTEM','config'),{recursive:true});await fs.mkdir(dataDir);await fs.writeFile(path.join(root,'00_SYSTEM','config','storage-layout.json'),JSON.stringify({layout_version:1}));
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
   const assetDownload=async()=>({stream:(async function*(){yield png();})()});
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,assetDownload});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,assetDownload});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

@@ -1,7 +1,7 @@
 // Game clock (owner decision D1, 2026-11-12): the world's time runs with real time, so the
 // characters live and act while nobody plays, and Palor's actions move it on further: a trip
 // takes its travel minutes, each spoken line a few minutes, waiting jumps to the next day part,
-// sleeping to the next morning. Actions grow the offset; an explicit owner rewind may reset it.
+// sleeping to the next morning. Game actions advance the offset.
 //
 // Break cap (owner decision C, 2026-11-23): unless the world engine runs all the time, game time
 // goes on during a break only until the next morning (07:00) after the last play activity, then
@@ -68,6 +68,5 @@ export function createGameClock({one,run,realNow=()=>new Date(),capBreaks=()=>tr
   const info=()=>{const s=read();return {now:new Date(valueOf(s)).toISOString(),offset_minutes:Math.round(s.offset_ms/60_000),last:s.last,away:s.away||null,held:capped(s)&&valueOf(s)<realNow().getTime()+s.offset_ms};};
   const snapshot=()=>one('SELECT value FROM application_settings WHERE key=?',KEY)?.value??null;
   const restore=raw=>raw===null?run('DELETE FROM application_settings WHERE key=?',KEY):run('INSERT INTO application_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',KEY,raw);
-  function rewindTo(time){const target=Date.parse(time);if(!Number.isFinite(target))throw Error('INVALID_CLOCK_TARGET');const real=realNow().getTime();restore(JSON.stringify({offset_ms:target-real,seen_ms:real,action_revision:randomUUID(),last:{reason:'owner-rewind',at:new Date(real).toISOString()}}));}
-  return {now,realNow,advance,notePlay,toNextSlot,toMorning,info,reload:()=>{},snapshot,restore,rewindTo};
+  return {now,realNow,advance,notePlay,toNextSlot,toMorning,info,reload:()=>{},snapshot,restore};
 }

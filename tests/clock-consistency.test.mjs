@@ -14,16 +14,6 @@ test('clock reads committed state after rollback and refuses corrupt persisted d
   }finally{db.close();}
 });
 
-test('rewind moves the actual clock, undo restores it, and earlier-timestamp branch writes block undo',async t=>{
-  const w=await livingWorld(t);w.setNow('2026-11-12T10:30:00');
-  await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});assert.equal((await w.call('/api/play')).clock.time,'10:15');
-  w.setNow('2026-11-12T10:30:16');await w.call('/api/play');
-  await w.call('/api/play/rewind/undo',{});assert.equal((await w.call('/api/play')).clock.time,'10:30');
-  await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});w.setNow('2026-11-12T10:31:16');assert.equal((await w.call('/api/play')).clock.time,'10:16');
-  w.app.db.prepare('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(randomUUID(),'2026-11-12','everyday','applied','Új ág','Új esemény','{"character_ids":[]}','mock',new Date('2026-11-12T10:16:00').toISOString());
-  await assert.rejects(w.call('/api/play/rewind/undo',{}));
-});
-
 test('restoring after a clock read immediately uses the imported clock, without restarting',async t=>{
   const w=await livingWorld(t);await w.call('/api/play/wait',{until:'minutes',minutes:60});const snapshot=await w.call('/api/export'),restored=await createApp({...w.opts,dataDir:path.join(w.dataDir,'clock-restore')});
   try{await new Promise(r=>restored.server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+restored.server.address().port;

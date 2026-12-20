@@ -13,7 +13,7 @@ import {thumbnail,dimensions,MAX_IMAGE_BYTES} from '../mcp/images.mjs';
 function bmp(w=1600,h=900){const row=Math.ceil(w*3/4)*4,b=Buffer.alloc(54+row*h,137);b.fill(0,0,54);b.write('BM');b.writeUInt32LE(b.length,2);b.writeUInt32LE(54,10);b.writeUInt32LE(40,14);b.writeInt32LE(w,18);b.writeInt32LE(h,22);b.writeUInt16LE(1,26);b.writeUInt16LE(24,28);return b;}
 test('MCP catalogue is read-only, ID-bound, canon-aware, path-safe, bounded and stdio-only',async t=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'living-universe-test-')),root=path.join(temp,'resources');await fs.mkdir(root);
-  const app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false}}),database=path.join(temp,'data','universe.sqlite');
+  const app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false}}),database=path.join(temp,'data','universe.sqlite');
   const cid=randomUUID(),other=randomUUID(),mid=randomUUID(),video=randomUUID(),revision=randomUUID(),older=randomUUID();
   const bytes=bmp();await fs.writeFile(path.join(root,'reference.bmp'),bytes);await fs.writeFile(path.join(root,'clip.mp4'),'video never downloaded');
   const hash=createHash('sha256').update(bytes).digest('hex');

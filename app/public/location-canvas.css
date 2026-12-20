@@ -21,3 +21,5 @@ body.lu-location-focus{overflow:hidden}
 .lc-focus-mode .lc-inspector{display:none;position:absolute;bottom:12px;right:12px;left:auto;width:min(420px,calc(100% - 24px));max-height:40dvh;min-height:0;overflow:auto;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 15px #0005}
 .lc-focus-mode.lc-show-inspector .lc-inspector{display:block}
 @media(max-width:650px){.lc-focus-mode .lc-tools{top:6px;left:6px;right:6px;gap:4px}.lc-focus-mode .lc-palette{top:145px;max-width:calc(100% - 24px)}.lc-focus-mode .lc-palette .lc-source-list{display:block}.lc-focus-mode .lc-palette button{width:100%;margin:3px 0}.lc-focus-mode .lc-palette>details:not([open]){display:block}.lc-focus-mode .lc-board{height:auto;min-height:0}}
+
+@media(max-width:650px){.lc-node-actions button{min-height:34px;min-width:34px}.lc-node-title{min-height:34px}.lc-port{width:34px;height:34px;left:calc(50% - 17px)}.lc-port-in{top:-18px}.lc-port-out{bottom:-18px}}

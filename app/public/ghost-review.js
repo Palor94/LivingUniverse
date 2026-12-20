@@ -9,7 +9,8 @@ async function api(url,body,method=body?'POST':'GET'){
 const action=fn=>async event=>{try{await fn(event);}catch(error){status.textContent=error.message;status.scrollIntoView({block:'nearest'});}};
 try{
   const id=location.pathname.split('/').at(-1);csrf=(await api('/api/session')).csrf;
-  const c=await api('/api/characters/'+id);
-  await installGhostProfile({$,esc,api,action,toast:message=>{status.textContent=message;}}).render(c,new URLSearchParams(location.search).get('proposal'));
+  const c={id};
+  const request=async(url,...args)=>{const data=await api(url,...args);if(url==='/api/characters/'+id+'/ghost')c.name=data.character_name;return data;};
+  await installGhostProfile({$,esc,api:request,action,toast:message=>{status.textContent=message;}}).render(c,new URLSearchParams(location.search).get('proposal'));
   status.textContent=c.name+' · a javaslatok csak a kijelölt mezők külön jóváhagyásával kerülnek a profilba.';
 }catch(error){status.textContent=error.message;}

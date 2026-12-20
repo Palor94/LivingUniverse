@@ -79,7 +79,8 @@ Grok HTTP dispatcher ugyanahhoz a szolgáltatáshoz csatlakozik. Az új writer c
 v2 backend esetén hirdeti a képességet. Régi általános név-PUT és név-autosave
 nem kerülheti meg a teljes műveletet; a névjavaslat is az integrált előnézetre visz.
 
-Az aktuális éles forrás a média gyökér `00_SYSTEM/project` könyvtára. A korábbi
+Az aktuális telepítés forrása a média gyökérben van, az `app`, `mcp` és `ops`
+mappákkal együtt; a `00_SYSTEM/project` nem az aktuális forrás helye. A korábbi
 fejlesztési checkout önmagában nem frissíti a futó csatlakozót. Kiadáskor a meglévő
 helyi módosításokat meg kell őrizni, célzott forrásmentést kell készíteni, majd
 az alkalmazást és a két MCP adaptert újra kell indítani. Titok, jogosultság és

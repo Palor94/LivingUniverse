@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "Közös tevékenységek (NEXT_GEN 3.7, tulajdonosi D2/E1, 2026-11-24). Szerkeszthető: kinds = helyfajták (home, room, leisure, nature, work, shop, public, transit), names = névrészletek (kisbetűvel is jó); bármelyik egyezés elég. minutes 15–180. slots: reggel, delutan, este, ejszaka. min_level: legalább ilyen szint Palorral. work: csak a szereplő munkahelyén. Intim tevékenység nem kerülhet ide.",
+  "activities": [
+    {"id":"kavezas","label":"Kávézzunk / igyunk egyet","kinds":["leisure"],"names":["kávézó","presszó","kocsma","bár","büfé","csárda"],"minutes":45,"slots":["reggel","delutan","este","ejszaka"],"min_level":0,"hint":"leülnek egy italra; beszélgetés, apró megfigyelések a helyről és egymásról"},
+    {"id":"edzes","label":"Edzünk együtt","kinds":[],"names":["edzőterem","fitness","konditerem"],"minutes":60,"slots":["reggel","delutan","este"],"min_level":0,"hint":"közös edzés; ki hogyan bírja, segítenek vagy ugratják egymást"},
+    {"id":"uszas","label":"Ússzunk egyet","kinds":[],"names":["strand","uszoda","tó","tópart","balaton","beach","nudi"],"minutes":60,"slots":["reggel","delutan"],"min_level":0,"hint":"úszás, lubickolás, pihenés a parton vagy a medence szélén"},
+    {"id":"seta","label":"Sétáljunk egyet","kinds":["nature"],"names":["park","liget","erdő","tópart","határa"],"minutes":45,"slots":["reggel","delutan","este"],"min_level":0,"hint":"nyugodt séta; a környék, egy-egy apró esemény útközben"},
+    {"id":"futas","label":"Fussunk egy kört","kinds":["nature"],"names":["park","liget","erdő"],"minutes":40,"slots":["reggel","delutan"],"min_level":1,"hint":"közös futás; tempó, kifulladás, egy rövid pihenő"},
+    {"id":"fozes","label":"Főzzünk valamit","kinds":[],"names":["konyha"],"minutes":60,"slots":["delutan","este"],"min_level":1,"hint":"közös főzés abból, ami otthon van; ki mihez ért, aztán esznek"},
+    {"id":"filmnezes","label":"Nézzünk egy filmet","kinds":[],"names":["nappali","nagyszoba","közösségi tér"],"minutes":120,"slots":["este","ejszaka"],"min_level":1,"hint":"filmnézés a kanapén; megjegyzések, nevetés, közben eszegetnek"},
+    {"id":"hazimunka","label":"Segítek a házimunkában","kinds":["home"],"names":["konyha","nappali","udvar","kert","garázs"],"minutes":60,"slots":["reggel","delutan","este"],"min_level":1,"hint":"Palor segít a házimunkában (rendrakás, javítás, kert); közben beszélgetnek"},
+    {"id":"munka","label":"Segítek a munkádban","kinds":["work"],"names":[],"work":true,"minutes":90,"slots":["reggel","delutan","este"],"min_level":1,"hint":"Palor besegít a szereplő munkájába; a szereplő megmutatja, hogyan csinálja"},
+    {"id":"bevasarlas","label":"Vásároljunk be együtt","kinds":["shop"],"names":[],"minutes":40,"slots":["reggel","delutan","este"],"min_level":0,"hint":"közös bevásárlás; mit vesznek, min vitatkoznak, mit kóstolnak meg"},
+    {"id":"eves","label":"Együnk valamit","kinds":[],"names":["étterem","büfé","csárda","pizzéria","gyorsétterem"],"minutes":60,"slots":["delutan","este"],"min_level":0,"hint":"közös evés; ízek, történetek az asztalnál"},
+    {"id":"meccs","label":"Nézzük meg együtt (meccs / koncert)","kinds":[],"names":["stadion","koncert","színpad","nézőtér"],"minutes":120,"slots":["delutan","este"],"min_level":0,"hint":"közös meccs- vagy koncertélmény; hangulat, szurkolás, tömeg"}
+  ]
+}

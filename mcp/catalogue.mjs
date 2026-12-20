@@ -80,7 +80,7 @@ export async function createCatalogue({database,mediaRoot,allowAdminNotes=false,
   async function imageResult(m,{bytes,info},quality='reference',crop=null){
     if(crop&&quality==='reference'){
       const region=referenceCrop(crop),image=await referenceImage(bytes,region),returned=originalInfo(Buffer.from(image.data,'base64'));
-      return {image,info:{...returned,representation:'character_crop',delivery:'inline',source:{...info},transformation:{crop:region,orientation_normalized:true,max_edge:MAX_REFERENCE_EDGE},message:'Approved character crop from verified source. Request image_quality:original for the whole unchanged source.'}};
+      return {image,info:{...returned,representation:'character_crop',delivery:'inline',source:{...info},transformation:{crop:region,orientation_normalized:true,max_edge:MAX_REFERENCE_EDGE},message:'Character crop from verified source. Request image_quality:original for the whole unchanged source.'}};
     }
     if(!['reference','original'].includes(quality))fail('INVALID_ARGUMENT','image_quality must be reference or original.');
     if(quality==='reference'&&(bytes.length>MAX_REFERENCE_BYTES||Math.max(info.width,info.height)>MAX_REFERENCE_EDGE||!['image/jpeg','image/png'].includes(info.mime_type))){
@@ -98,7 +98,7 @@ export async function createCatalogue({database,mediaRoot,allowAdminNotes=false,
       const row=tables.has('application_settings')?one('SELECT value FROM application_settings WHERE key=?','ghost:template'):null;
       try{data=readProfileTemplate(row?JSON.parse(row.value):defaultTemplate,args);}catch(e){if(e.status)throw new CatalogueError(e.code||'INVALID_ARGUMENT',e.message,e.status===409);throw e;}
     }else if(name==='get_ghost_profile'){
-      shape(args,['character_id','include_admin_notes']);const c=character(args.character_id),include=flag(args.include_admin_notes);if(include&&!allowAdminNotes)fail('ADMIN_NOTES_DISABLED','Private profile values require local configuration opt-in.');
+      shape(args,['character_id','include_admin_notes']);const c=character(args.character_id),include=args.include_admin_notes===undefined?allowAdminNotes:flag(args.include_admin_notes);if(include&&!allowAdminNotes)fail('ADMIN_NOTES_DISABLED','Private profile values require local configuration opt-in.');
       const setting=key=>tables.has('application_settings')?one('SELECT value FROM application_settings WHERE key=?',key):null;
       const row=setting('ghost:character:'+c.id),stored=row?JSON.parse(row.value):{version:0,values:{}},t=setting('ghost:template');
       data={character_id:c.id,version:stored.version,profile_version:profileVersion(one('SELECT * FROM characters WHERE id=?',c.id)),template:t?JSON.parse(t.value):defaultTemplate,values:Object.fromEntries(Object.entries(stored.values).filter(([,e])=>include||(e.visibility==='public'&&e.kind==='fact')))};
@@ -108,12 +108,13 @@ export async function createCatalogue({database,mediaRoot,allowAdminNotes=false,
       const rows=all('SELECT c.id,c.name,c.aliases,(SELECT COUNT(*) FROM depictions d JOIN media m ON m.id=d.media_id WHERE d.character_id=c.id AND '+active+') media_count FROM characters c WHERE '+where+" AND (c.name LIKE ? ESCAPE '\\' OR c.aliases LIKE ? ESCAPE '\\') ORDER BY c.name,c.id LIMIT ? OFFSET ?",...Array(2).fill('%'+q.replace(/[\\%_]/g,'\\$&')+'%'),limit+1,offset);
       data={characters:rows.slice(0,limit),next_offset:rows.length>limit?offset+limit:null};
     }else if(name==='get_character'){
-      shape(args,['character_id','include_admin_notes','history_limit','history_offset']);const c=character(args.character_id),include=flag(args.include_admin_notes);if(include&&!allowAdminNotes)fail('ADMIN_NOTES_DISABLED','Private administrator notes require local configuration opt-in.');if(!include)delete c.notes;
+      shape(args,['character_id','include_admin_notes','history_limit','history_offset']);const c=character(args.character_id),include=args.include_admin_notes===undefined?allowAdminNotes:flag(args.include_admin_notes);if(include&&!allowAdminNotes)fail('ADMIN_NOTES_DISABLED','Private administrator notes require local configuration opt-in.');if(!include)delete c.notes;
       const limit=integer(args.history_limit,10,20),offset=integer(args.history_offset,0,100000);if(!limit)fail('INVALID_ARGUMENT','History limit must be positive.');
       const history=all('SELECT id,character_id,parent_id,reason,created_at FROM canon WHERE character_id=? ORDER BY rowid DESC LIMIT ? OFFSET ?',c.id,limit+1,offset),relations=all('SELECT r.id,r.source_id,r.target_id,c.name target_name,r.description FROM relationships r JOIN characters c ON c.id=r.target_id WHERE r.source_id=? ORDER BY r.id LIMIT 51',c.id);
       let structured_profile=null;
       if(tables.has('application_settings')){const row=one('SELECT value FROM application_settings WHERE key=?','ghost:character:'+c.id);if(row){const stored=JSON.parse(row.value);structured_profile={version:stored.version,values:Object.fromEntries(Object.entries(stored.values).filter(([,e])=>include||(e.visibility==='public'&&e.kind==='fact')))};}}
       const latest=revision(c.id);data={...c,structured_profile,profile_version:profileVersion(one('SELECT * FROM characters WHERE id=?',c.id)),administrator_notes_included:include,relationships:relations.slice(0,50),more_relationships:relations.length>50,approved_canon:latest?{id:latest.id,parent_id:latest.parent_id,appearance:latest.appearance,reason:latest.reason,created_at:latest.created_at}:null,canon_history:history.slice(0,limit),next_history_offset:history.length>limit?offset+limit:null};
+      if(tables.has('characters')&&all('PRAGMA table_info(characters)').some(col=>col.name==='cover_id'))data.cover_media_id=one('SELECT cover_id FROM characters WHERE id=?',c.id)?.cover_id||null;
     }else if(name==='search_media'){
       shape(args,['search','character_id','kind','limit','offset']);const q=query(args.search),limit=integer(args.limit,20,50),offset=integer(args.offset,0,100000);if(!limit)fail('INVALID_ARGUMENT','Limit must be positive.');
       const where=[active],params=[];if(args.character_id){character(args.character_id);where.push('EXISTS(SELECT 1 FROM depictions d WHERE d.media_id=m.id AND d.character_id=?)');params.push(args.character_id);}if(args.kind!==undefined){if(!['image','video'].includes(args.kind))fail('INVALID_ARGUMENT','Kind must be image or video.');where.push('m.kind=?');params.push(args.kind);}
@@ -132,9 +133,24 @@ export async function createCatalogue({database,mediaRoot,allowAdminNotes=false,
       const part=result.bytes.subarray(args.offset,args.offset+IMAGE_READ_CHUNK_BYTES),next=args.offset+part.length;
       data={media_id:m.id,...result.info,...(approved?{approved_original_fingerprint_verified:true}:{}),offset:args.offset,chunk_bytes:part.length,chunk_sha256:digest(part),data_base64:part.toString('base64'),next_offset:next<result.bytes.length?next:null};
     }else if(name==='get_media'){
-      shape(args,['media_id','include_image','image_quality','frame_character_id']);const m=media(args.media_id);data=metadata(m);
+      shape(args,['media_id','include_image','image_quality','frame_character_id','crop_character_id','cover_character_id']);const m=media(args.media_id);data=metadata(m);
       if(flag(args.include_image)){
-        if(m.kind==='image'){if(args.frame_character_id!==undefined)fail('INVALID_ARGUMENT','Frame selection applies only to videos.');const output=await imageResult(m,await original(m),args.image_quality);imageContent=output.image;data.image_info=output.info;}
+        if(m.kind==='image'){if(args.frame_character_id!==undefined)fail('INVALID_ARGUMENT','Frame selection applies only to videos.');let selectedCrop;
+          if(args.crop_character_id){
+            identifier(args.crop_character_id);
+            selectedCrop=data.character_crops.find(r=>r.character_id===args.crop_character_id&&r.role==='face')||data.character_crops.find(r=>r.character_id===args.crop_character_id);
+            if(!selectedCrop?.crop||!selectedCrop.source_sha256||args.image_quality==='original')fail('IMAGE_UNAVAILABLE','The selected character has no verified crop for this picture.');
+          }
+          if(args.cover_character_id){
+            identifier(args.cover_character_id);
+            if(args.crop_character_id||args.image_quality==='original'||!tables.has('character_ui'))fail('IMAGE_UNAVAILABLE','Choose one character cover crop.');
+            const row=one('SELECT u.cover_crop FROM character_ui u JOIN characters c ON c.id=u.character_id JOIN depictions d ON d.character_id=c.id AND d.media_id=c.cover_id WHERE c.id=? AND c.cover_id=?',args.cover_character_id,m.id);
+            const cover=row?.cover_crop?JSON.parse(row.cover_crop):null;
+            if(cover?.media_id!==m.id)fail('IMAGE_UNAVAILABLE','This picture has no saved cover crop for the selected character.');
+            const {x,y,w,h}=cover;
+            selectedCrop={crop:referenceCrop({x,y,w:Math.min(w,1-x),h:Math.min(h,1-y)})};
+          }
+          const output=await imageResult(m,await original(m,selectedCrop?.source_sha256),args.image_quality,selectedCrop?.crop);imageContent=output.image;data.image_info=output.info;}
         else{identifier(args.frame_character_id);const frame=tables.has('character_cover_frames')?one('SELECT f.* FROM character_cover_frames f JOIN depictions d ON d.media_id=f.media_id AND d.character_id=f.character_id WHERE f.media_id=? AND f.character_id=?',m.id,args.frame_character_id):null;if(!frame)fail('STILL_UNAVAILABLE','No selected cached still exists for that character and video. Capture one in the desktop app first.',true);
           if(frame.source_size!==m.size||new Date(frame.source_mtime).getTime()!==new Date(m.modified_at).getTime())fail('STILL_STALE','The cached still no longer matches the catalogue video version.',true);
           const bytes=Buffer.from(String(frame.data_url).replace(/^data:image\/jpeg;base64,/,''),'base64');if(bytes.length>300000)fail('STILL_UNAVAILABLE','The cached still exceeds its allowed size.');try{imageContent=await makeThumbnail(bytes);}catch{fail('STILL_UNAVAILABLE','The cached still could not be rendered.',true);}data.selected_still={character_id:frame.character_id,time_seconds:frame.time_seconds,captured_at:frame.captured_at,canonical_reference:false};
@@ -187,7 +203,7 @@ export async function createCatalogue({database,mediaRoot,allowAdminNotes=false,
     // Binary chunks are base64, not user-authored text: path redaction would
     // corrupt e.g. JPEG /9j prefixes. Sanitize metadata separately.
     const chunk=data.data_base64;if(chunk!==undefined)delete data.data_base64;data=clean(data);if(Buffer.byteLength(JSON.stringify(data))>262144)fail('RESULT_LIMIT','This result is too large. Request a smaller page.');if(chunk!==undefined)data.data_base64=chunk;
-    if(imageContent){try{const b=Buffer.from(imageContent.data,'base64');if(data.image_info?.representation==='original'){const i=originalInfo(b);if(b.length>maxInlineImageBytes||i.sha256!==data.image_info.sha256||i.mime_type!==imageContent.mimeType)throw Error();}else if(data.image_info?.representation==='reference'){const i=originalInfo(b);if(i.sha256!==data.image_info.sha256||b.length>MAX_REFERENCE_BYTES||Math.max(i.width,i.height)>MAX_REFERENCE_EDGE||imageContent.mimeType!=='image/jpeg')throw Error();}else{const d=dimensions(b);if(!d.width||!d.height||b[0]!==255||b[1]!==216||b.length>MAX_IMAGE_BYTES||d.width>768||d.height>768||imageContent.mimeType!=='image/jpeg')throw Error();}}catch{fail('IMAGE_UNAVAILABLE','Image output failed byte verification.',true);}}
+    if(imageContent){try{const b=Buffer.from(imageContent.data,'base64');if(data.image_info?.representation==='original'){const i=originalInfo(b);if(b.length>maxInlineImageBytes||i.sha256!==data.image_info.sha256||i.mime_type!==imageContent.mimeType)throw Error();}else if(['reference','character_crop'].includes(data.image_info?.representation)){const i=originalInfo(b);if(i.sha256!==data.image_info.sha256||b.length>MAX_REFERENCE_BYTES||Math.max(i.width,i.height)>MAX_REFERENCE_EDGE||imageContent.mimeType!=='image/jpeg')throw Error();}else{const d=dimensions(b);if(!d.width||!d.height||b[0]!==255||b[1]!==216||b.length>MAX_IMAGE_BYTES||d.width>768||d.height>768||imageContent.mimeType!=='image/jpeg')throw Error();}}catch{fail('IMAGE_UNAVAILABLE','Image output failed byte verification.',true);}}
     return {data,image:imageContent};
   }
   return {call,close:()=>db.close()};

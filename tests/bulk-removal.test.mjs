@@ -32,7 +32,7 @@ test('selected file removal reuses recoverable trash, protects canon and leaves 
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-bulk-remove-')),root=path.join(temp,'resources');await fs.mkdir(root);let app;
   try{
     for(const name of ['spare.png','reference.png','unselected.png'])await fs.writeFile(path.join(root,name),'fixture '+name);
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;
     const api=async(route,body,method)=>{const r=await fetch(base+route,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),value=await r.json();if(!r.ok)throw Error(value.error);return value;};
     await api('/api/scan',{});const items=(await api('/api/media')).items,find=name=>items.find(m=>m.relative_path===name),spare=find('spare.png'),reference=find('reference.png'),character=await api('/api/characters',{name:'Dezső'});
     for(const m of [spare,reference])await api('/api/media/'+m.id,{character_ids:[character.id],tags:'retain',notes:'Keep this note'},'PUT');await approveCanon(api,character.id,{appearance:'Keep canon',references:[{media_id:reference.id,role:'face'}]});const before=await api('/api/export');

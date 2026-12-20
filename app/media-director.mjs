@@ -20,9 +20,15 @@
 // Only the creator's catalogue is read; nothing is uploaded, generated or changed except
 // the director's own bookkeeping tables (feedback, shown, sizes, journal picks).
 import {promises as fs} from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {SIGNALS_SQL} from './media-signals.mjs';
 import {LEVELS,RANK,aiLevelSql} from './content-levels.mjs';
+import {matchMediaContext,observationText,sceneRequirements} from './media-context.mjs';
+import {CAPTION_SQL,bindCaptionFigures,captionRoles,captionDescription} from './scene-caption-store.mjs';
+import {OBSERVATION_SQL,readSceneObservation} from './scene-observations.mjs';
+import {notPlanningSQL,figureSimilarityFilter} from './media-purpose.mjs';
+import {photoRoleFit} from './public/play-photo-loader.js';
 
 export {LEVELS};
 const MOOD_MAX={everyday:'non_intimate',flirt:'nudity',intimate:'sexual_activity'};
@@ -31,11 +37,12 @@ const MOOD_WANT={everyday:'non_intimate',flirt:'shirtless',intimate:'sexual_acti
 // cast: exact = all of them and nobody else known; focus = the first one must be in it;
 // solo = only that one person; together = all of them (others allowed).
 export const PANELS={
-  journal:{kinds:['image','video'],shape:'wide',cast:'exact',blur:true},
+  // Owner core statement 2026-12-01: nothing is blurred or hidden; explicit pictures show as they are.
+  journal:{kinds:['image','video'],shape:'wide',cast:'exact',blur:false},
   scene:{kinds:['image','video'],shape:'wide',cast:'focus',blur:false},
-  phone:{kinds:['image','video'],shape:'tall',cast:'solo',blur:true},
+  phone:{kinds:['image','video'],shape:'tall',cast:'solo',blur:false},
   portrait:{kinds:['image'],shape:'tall',cast:'solo',blur:false,max:'non_intimate'},
-  memory:{kinds:['image'],shape:'any',cast:'together',blur:true}
+  memory:{kinds:['image'],shape:'any',cast:'together',blur:false}
 };
 // How well the camera framing (world-v1 camera.framing) suits each panel.
 const FRAMING={
@@ -52,6 +59,22 @@ const NIGHT=/éjszak|éjjel|este|sötét|lámpafény|neon|holdfény|gyertya|nigh
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('hu');
 const words=s=>new Set(fold(s).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>3).map(w=>w.slice(0,7)));
 const castKey=ids=>[...new Set(ids)].sort().join(',');
+// Only eligible media reach this point. Compact scene-fit points keep freshness,
+// framing and presentation preferences from replacing a better continuing action.
+function sceneFit({atPlace,complete,review,gap,requirements,turnFit,roleFit,acts,dayMismatch}){
+  const missing=[];
+  let grade=100;
+  const less=(points,reason)=>{grade-=points;missing.push(reason);};
+  if(!atPlace)less(12,'helyszín nincs igazolva');
+  if(!complete)less(10,'szűkebb szereplőkör');
+  if(!review)grade-=4;
+  if(gap)less(10,'öltözet részben látható');
+  if(dayMismatch)less(5,'eltérő napszak');
+  if(acts.length&&!roleFit)less(9,'a szerepek nincsenek jelölve');
+  if(requirements.poses.length&&!requirements.poses.some(p=>turnFit.concepts.includes(p)))less(6,'a póz nincs jelölve');
+  if(requirements.required.some(c=>!turnFit.concepts.includes(c)))less(8,'részleges cselekvés');
+  return {match_grade:grade,match_reason:missing.length?missing.join(', '):'Egyező szereplők, hely és jelenet'};
+}
 const seqOf=p=>{const m=path.basename(String(p||'')).match(/(\d{3,})(?!.*\d{3,})/);return m?Number(m[1]):null;};
 const levelOf=(owner,ai,video)=>LEVELS.includes(owner)?owner:LEVELS.includes(ai)?ai:video;
 
@@ -79,8 +102,18 @@ export function sameSeries(a,b){
   const x=seqOf(a.relative_path),y=seqOf(b.relative_path);return x!==null&&y!==null&&Math.abs(x-y)<=10;
 }
 
-export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=()=>null,now=()=>new Date()}){
+export function createMediaDirector({db,one,all,run,root,safeFile=null,adult=()=>true,palorId=()=>null,now=()=>new Date()}){
   db.exec(SIGNALS_SQL);
+  db.exec(CAPTION_SQL);
+  db.exec(OBSERVATION_SQL);
+  const mediaColumns=new Set(db.prepare('PRAGMA table_info(media)').all().map(c=>c.name));
+  const hasFingerprint=db.prepare('PRAGMA table_info(media_fingerprints)').all().some(c=>c.name==='sha256');
+  const reviewedHasHash=db.prepare('PRAGMA table_info(world_review_sources)').all().some(c=>c.name==='source_sha256');
+  const figureFilter=figureSimilarityFilter(one);
+  const placedSceneSql=one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_inserts'")
+    ?"EXISTS(SELECT 1 FROM play_inserts i WHERE i.media_id=m.id AND i.kind='scene')"
+    :'0';
+  const captionCurrent=" AND json_extract(c.raw_json,'$.world_details.content.uncertain')=0 AND json_extract(c.raw_json,'$.world_details.content.level') IN ('non_intimate','shirtless','nudity','sexual_activity')"+(mediaColumns.has('size')?' AND (c.source_size IS NULL OR c.source_size=m.size)':'')+(mediaColumns.has('modified_at')?' AND (c.source_modified_at IS NULL OR c.source_modified_at=m.modified_at)':'');
   db.exec(`CREATE TABLE IF NOT EXISTS play_media_feedback(media_id TEXT NOT NULL,panel TEXT NOT NULL,cast_key TEXT NOT NULL,verdict INTEGER NOT NULL,at TEXT NOT NULL,PRIMARY KEY(media_id,panel,cast_key));
     CREATE TABLE IF NOT EXISTS play_media_shown(media_id TEXT NOT NULL,panel TEXT NOT NULL,cast_key TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(media_id,panel,cast_key));
     CREATE TABLE IF NOT EXISTS play_media_sizes(media_id TEXT PRIMARY KEY,width INTEGER,height INTEGER);
@@ -88,12 +121,44 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
     CREATE INDEX IF NOT EXISTS play_media_shown_cast ON play_media_shown(cast_key);`);
   const iso=()=>now().toISOString();
   const eventCache=new Map();// journal: event id|adult → verified stored pick
+  // Keep the original and placed IDs together even after the history attachment
+  // is superseded. No review is inferred from generated captions or prompts.
+  const hasColumn=(table,column)=>db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name===column);
+  const hasOrders=hasColumn('application_settings','value'),hasLines=hasColumn('play_line_scene','display_json');
+  let reviewVersion,reviewLimits=new Map();
+  function outputReviews(){
+    if(!hasOrders&&!hasLines)return reviewLimits;
+    const version=one('SELECT total_changes() n').n+':'+one('PRAGMA data_version').data_version;
+    if(version===reviewVersion)return reviewLimits;
+    const limits=new Map();
+    const record=(id,verdict)=>{
+      if(id&&['conflict','partial'].includes(verdict)&&limits.get(id)!=='conflict')limits.set(id,verdict);
+    };
+    if(hasLines)for(const r of all(`SELECT media_id,json_extract(display_json,'$.output_review.verdict') verdict
+      FROM play_line_scene WHERE instr(display_json,'"output_review"') AND json_valid(display_json)`))record(r.media_id,r.verdict);
+    if(hasOrders)for(const r of all(`SELECT json_extract(value,'$.output_review.verdict') verdict,
+      coalesce(json_extract(value,'$.output_review.media_id'),json_extract(value,'$.selected.media_id')) original,
+      json_extract(value,'$.selected.placed.placed_media_id') placed FROM application_settings
+      WHERE key GLOB 'play-image-order:*' AND instr(value,'"output_review"') AND json_valid(value)`)){
+      record(r.original,r.verdict);record(r.placed,r.verdict);
+    }
+    reviewVersion=version;reviewLimits=limits;
+    return limits;
+  }
+  async function available(m){
+    if(!safeFile)return true;
+    try{
+      const file=await safeFile(m),stat=await fs.stat(file);
+      return stat.isFile()&&stat.size>0&&(!m.observation_json||
+        stat.size===m.observation_size&&stat.mtime.toISOString()===m.observation_mtime);
+    }catch{return false;}
+  }
 
   async function sizeOf(m){
     if(m.sig_w&&m.sig_h)return {w:m.sig_w,h:m.sig_h};
     const cached=one('SELECT width,height FROM play_media_sizes WHERE media_id=?',m.id);if(cached)return cached.width?{w:cached.width,h:cached.height}:null;
     let size=null;
-    if(m.kind==='image'&&root){let handle;try{handle=await fs.open(path.join(root,m.relative_path),'r');const buf=Buffer.alloc(262144);const {bytesRead}=await handle.read(buf,0,buf.length,0);size=imageSize(buf.subarray(0,bytesRead));}catch{}finally{await handle?.close();}}
+    if(m.kind==='image'&&root){let handle;try{handle=await fs.open(safeFile?await safeFile(m):path.join(root,m.relative_path),'r');const buf=Buffer.alloc(262144);const {bytesRead}=await handle.read(buf,0,buf.length,0);size=imageSize(buf.subarray(0,bytesRead));}catch{}finally{await handle?.close();}}
     run('INSERT OR REPLACE INTO play_media_sizes VALUES(?,?,?)',m.id,size?.w||null,size?.h||null);return size;
   }
   // The places that count as "here": the location and everything named under it.
@@ -104,13 +169,36 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
     if(!locationId)return empty;
     const loc=one('SELECT name FROM locations WHERE id=?',locationId);if(!loc)return empty;
     const all_=all('SELECT id,name,tag_id FROM locations'),townName=loc.name.split(' - ')[0];
-    const here=new Set(all_.filter(l=>l.name===loc.name||l.name.startsWith(loc.name+' - ')).map(l=>l.tag_id));
-    const town=new Set(all_.filter(l=>l.name===townName||l.name.startsWith(townName+' - ')).map(l=>l.tag_id));
-    const around=new Set([...here,...all_.filter(l=>loc.name.startsWith(l.name+' - ')).map(l=>l.tag_id)]);
-    return {here,town,around,any:new Set(all_.map(l=>l.tag_id))};
+    const keys=l=>['loc:'+l.id,...(l.tag_id?[l.tag_id]:[])];
+    const here=new Set(all_.filter(l=>l.name===loc.name||l.name.startsWith(loc.name+' - ')).flatMap(keys));
+    const town=new Set(all_.filter(l=>l.name===townName||l.name.startsWith(townName+' - ')).flatMap(keys));
+    const around=new Set([...here,...all_.filter(l=>loc.name.startsWith(l.name+' - ')).flatMap(keys)]);
+    return {here,town,around,any:new Set(all_.flatMap(keys))};
   }
   // A shown picture is fresh again slowly: just now −4, today −2, earlier −1.
   const freshness=at=>{if(!at)return 0;const h=(now()-Date.parse(at))/36e5;return h<2?-4:h<24?-2:-1;};
+
+  // A continuation can span several turns without running the whole search.
+  // Invalidate it on edits to the source, caption, participants, labels or feedback.
+  function sceneEvidence(mediaId,characters){
+    const row=one(`SELECT m.kind,m.relative_path,
+      ${mediaColumns.has('size')?'m.size,':''}${mediaColumns.has('modified_at')?'m.modified_at,':''}
+      ${hasFingerprint?'(SELECT sha256 FROM media_fingerprints WHERE media_id=m.id) fingerprint,':''}
+      (SELECT group_concat(character_id) FROM depictions WHERE media_id=m.id) people,
+      (SELECT group_concat(tag_id) FROM media_tags WHERE media_id=m.id) tags,
+      (SELECT group_concat(location_id) FROM media_locations WHERE media_id=m.id) places,
+      (SELECT group_concat(location_id) FROM media_location_links WHERE media_id=m.id) links,
+      (SELECT level FROM play_content WHERE media_id=m.id) level,
+      (SELECT verdict FROM play_media_feedback WHERE media_id=m.id AND panel='scene' AND cast_key=?) feedback,
+      (SELECT raw_json FROM media_scene_captions WHERE media_id=m.id ORDER BY rowid DESC LIMIT 1) caption,
+      (SELECT raw_json FROM world_review_sources WHERE media_id=m.id ORDER BY rowid DESC LIMIT 1) review,
+      (SELECT document_json FROM world_review_documents WHERE source_id=(SELECT id FROM world_review_sources WHERE media_id=m.id ORDER BY rowid DESC LIMIT 1)) document,
+      (SELECT group_concat(json_array(t,level,description)) FROM media_video_frames WHERE media_id=m.id) frames,
+      (SELECT observation_json FROM play_scene_observations WHERE media_id=m.id ORDER BY created_at DESC,rowid DESC LIMIT 1) observation
+      FROM active_media m WHERE m.id=? AND NOT EXISTS(SELECT 1 FROM play_asset_sources a WHERE a.media_id=m.id)`,castKey(characters),mediaId);
+    const verdict=outputReviews().get(mediaId);
+    return row&&row.feedback!==-1&&verdict!=='conflict'?createHash('sha256').update(JSON.stringify([row,verdict])).digest('hex'):null;
+  }
 
   // characters: ids (first = focus); location_id; mood: everyday|flirt|intimate (what fits
   // best); allow: highest level that may appear (default: what the mood implies); progress:
@@ -119,10 +207,11 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
   // onlyCast: nobody else known may be on it (a talk with Dezső never shows Pákozdi, even when
   // Pákozdi is in the room); samePlace: a picture tagged with a place must be from here or a
   // place around it (untagged pictures stay possible). Both are owner rules (2026-11-13).
-  async function pick({panel='scene',characters=[],location_id=null,mood='everyday',allow=null,progress=null,want:wanted=null,context='',daypart=null,after=null,exclude=[],limit=6,diverse=true,onlyCast=false,samePlace=false}={}){
+  async function pick({panel='scene',characters=[],location_id=null,mood='everyday',allow=null,progress=null,want:wanted=null,visibleLevel=0,context='',currentTurn='',acts=[],requireSceneMatch=false,improveOnCurrent=false,previousStart=null,availableOnly=false,daypart=null,after=null,exclude=[],limit=6,diverse=true,onlyCast=false,samePlace=false,onlyAtPlace=false,forAlbum=false}={}){
     const rule=PANELS[panel];if(!rule)throw Object.assign(Error('Unknown panel.'),{status:400});
     const ids=[...new Set(characters)].filter(id=>one('SELECT 1 FROM characters WHERE id=?',id));if(!ids.length)return {panel,items:[],max_level:null,hidden:0};
     const key=castKey(ids);
+    const requirements=requireSceneMatch?sceneRequirements(currentTurn,acts):null;
     // The ceiling: allow (or the mood), the panel and the adult switch, whichever is lowest.
     let max=LEVELS.includes(allow)?allow:MOOD_MAX[mood]||'non_intimate';if(rule.max&&RANK[rule.max]<RANK[max])max=rule.max;if(!adult())max='non_intimate';
     // What fits best: an intimate scene starts with nudity and becomes explicit as it goes on.
@@ -132,12 +221,25 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
     if(typeof wanted==='string'&&LEVELS.includes(wanted))wanted=RANK[wanted];
     if(Number.isInteger(wanted)&&wanted>=0&&wanted<LEVELS.length)want=wanted;want=Math.min(want,RANK[max]);
     const notMoments=all(`SELECT st.id FROM structured_tags st JOIN tag_groups g ON g.id=st.group_id WHERE g.name='Kép típusa' AND st.name IN (${NOT_MOMENTS.map(()=>'?').join(',')})`,...NOT_MOMENTS).map(r=>r.id);
+    const useObservations=requireSceneMatch&&panel==='scene'&&mediaColumns.has('size')&&mediaColumns.has('modified_at');
     const rows=all(`SELECT m.id,m.kind,m.relative_path,sg.group_id,sg.captured_at,sg.width sig_w,sg.height sig_h,
+        ${useObservations?`so.observation_json,so.source_size observation_size,so.source_modified_at observation_mtime,
+          (so.source_size=m.size AND so.source_modified_at=m.modified_at
+           ${hasFingerprint?'AND NOT EXISTS(SELECT 1 FROM media_fingerprints fp WHERE fp.media_id=m.id AND fp.sha256<>so.source_sha256)':''}) observation_current,`:''}
+        ${requireSceneMatch?placedSceneSql:'0'} placed_scene,
         (SELECT group_concat(d.character_id) FROM depictions d WHERE d.media_id=m.id) cast_ids,
         (SELECT group_concat(t.tag_id) FROM media_tags t WHERE t.media_id=m.id) tag_ids,
+        (SELECT group_concat('loc:'||location_id) FROM (
+          SELECT location_id FROM media_locations WHERE media_id=m.id
+          UNION SELECT location_id FROM media_location_links WHERE media_id=m.id
+        )) place_ids,
+        (SELECT group_concat(st.name,'. ') FROM media_tags t JOIN structured_tags st ON st.id=t.tag_id WHERE t.media_id=m.id AND st.group_id='group-pose') activity_tags,
         (SELECT level FROM play_content pc WHERE pc.media_id=m.id) owner_level,
-        ws.ai_level,coalesce(ws.description,(SELECT group_concat(f.description,' ') FROM media_video_frames f WHERE f.media_id=m.id AND f.description IS NOT NULL)) description,ws.framing,
+        coalesce(${aiLevelSql('cc.raw_json')},ws.ai_level) ai_level,coalesce(nullif(json_extract(cc.raw_json,'$.description.hu'),''),nullif(ws.description,'')) description,
+        (SELECT group_concat(f.description,'. ') FROM media_video_frames f WHERE f.media_id=m.id AND f.description IS NOT NULL) frame_description,
+        coalesce(json_extract(cc.raw_json,'$.world_details.camera.framing'),ws.framing) framing,ws.raw_json,cc.raw_json caption_raw_json,cc.source_sha256 caption_sha256,ws.source_sha256 reviewed_sha256,
         (SELECT json_array_length(d.document_json,'$.participants') FROM world_review_documents d WHERE d.source_id=ws.source_id) people,
+        (SELECT d.document_json FROM world_review_documents d WHERE d.source_id=ws.source_id) review_document,
         (SELECT count(*) FROM media_video_frames f WHERE f.media_id=m.id) frames,
         (SELECT count(*) FROM media_video_frames f WHERE f.media_id=m.id AND f.level IS NOT NULL) frames_done,
         (SELECT max(CASE f.level ${LEVELS.map((l,i)=>`WHEN '${l}' THEN ${i}`).join(' ')} END) FROM media_video_frames f WHERE f.media_id=m.id) frame_rank,
@@ -145,11 +247,17 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
         (SELECT sum(verdict) FROM play_media_feedback f WHERE f.media_id=m.id AND f.cast_key=? AND f.panel<>?) other_verdict,
         (SELECT at FROM play_media_shown sh WHERE sh.media_id=m.id AND sh.panel=? AND sh.cast_key=?) shown_at
       FROM active_media m
+        ${useObservations?`LEFT JOIN play_scene_observations so ON so.rowid=(
+          SELECT o.rowid FROM play_scene_observations o WHERE o.media_id=m.id ORDER BY o.created_at DESC,o.rowid DESC LIMIT 1
+        )`:''}
+        LEFT JOIN media_scene_captions cc ON cc.rowid=(SELECT max(c.rowid) FROM media_scene_captions c WHERE c.media_id=m.id${captionCurrent})
         LEFT JOIN media_signals sg ON sg.media_id=m.id
-        LEFT JOIN (SELECT s.media_id,s.id source_id,${aiLevelSql('s.raw_json')} ai_level,json_extract(s.raw_json,'$.description.hu') description,json_extract(s.raw_json,'$.world_details.camera.framing') framing
+        LEFT JOIN (SELECT s.media_id,s.id source_id,s.raw_json,${reviewedHasHash?'s.source_sha256':'NULL'} source_sha256,${aiLevelSql('s.raw_json')} ai_level,json_extract(s.raw_json,'$.description.hu') description,json_extract(s.raw_json,'$.world_details.camera.framing') framing
           FROM world_review_sources s WHERE s.rowid IN (SELECT max(rowid) FROM world_review_sources GROUP BY media_id)) ws ON ws.media_id=m.id
       WHERE m.id IN (SELECT media_id FROM depictions WHERE character_id IN (SELECT value FROM json_each(?)))
         AND m.kind IN (SELECT value FROM json_each(?))
+        AND ${notPlanningSQL}
+        AND ${figureFilter}
         AND NOT EXISTS(SELECT 1 FROM media_tags x WHERE x.media_id=m.id AND x.tag_id IN (SELECT value FROM json_each(?)))
         AND NOT EXISTS(SELECT 1 FROM play_asset_sources pa WHERE pa.media_id=m.id)`,
       panel,key,key,panel,panel,key,JSON.stringify(ids),JSON.stringify(rule.kinds),JSON.stringify(notMoments));
@@ -158,66 +266,126 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
     const groupShown=new Map(all(`SELECT sg.group_id,max(sh.at) at FROM play_media_shown sh JOIN media_signals sg ON sg.media_id=sh.media_id WHERE sh.cast_key=? AND sg.group_id IS NOT NULL GROUP BY sg.group_id`,key).map(r=>[r.group_id,r.at]));
     const prev=after?one(`SELECT m.id,m.relative_path,sg.group_id,sg.captured_at FROM media m LEFT JOIN media_signals sg ON sg.media_id=m.id WHERE m.id=?`,after):null;
     const {here,town,around,any}=placeSets(location_id),ctx=words(context),skip=new Set(exclude);
+    const reviews=forAlbum&&panel==='scene'&&!requireSceneMatch?new Map():outputReviews();
     const scored=[];let hidden=0;
+    let previousMatch=null;
+    // A previous clip may be the best fit at a different analysed time.
+    const startOf=s=>{if(s.r.kind!=='video')return null;if(s.review)return s.review.start_at;
+      if(!s.r.frames_done)return null;const f=all('SELECT t,level,description FROM media_video_frames WHERE media_id=? AND level IS NOT NULL ORDER BY t',s.r.id);
+      const fit=x=>{
+        const match=currentTurn||requirements?matchMediaContext(currentTurn,x.description,'',requirements):null;
+        return -3*Math.abs(RANK[x.level]-want)+(match?.matchesAction?10:0)+(match?.score??Math.min(3,[...words(x.description)].filter(w=>ctx.has(w)).length));
+      };
+      const best=f.reduce((b,x)=>fit(x)>fit(b)?x:b,f[0]);return best?best.t:null;};
     for(const r of rows){
-      if(skip.has(r.id)||r.verdict===-1)continue;
+      const verdict=reviews.get(r.id),partial=verdict==='partial'&&r.verdict!==1;
+      if(verdict==='conflict'||partial&&!requirements)continue;
+      if(r.caption_raw_json)try{r.description=captionDescription(JSON.parse(r.caption_raw_json))||r.description;}catch{}
+      r.description||=r.frame_description;
+      if((skip.has(r.id)&&!(improveOnCurrent&&r.id===after))||r.verdict===-1)continue;
+      const review=readSceneObservation(r);
+      if(r.observation_json!=null&&!review)continue;
+      if(review)r.description=review.description;
       // Level: the creator's label wins, then the AI analysis of the picture or of the video's
       // stills (the most intimate still counts). Unknown or unclear counts as intimate, so
       // nothing explicit is ever shown by accident; an unanalysed video counts as explicit.
       const videoLevel=r.kind==='video'?(r.frames_done?LEVELS[r.frame_rank]:'sexual_activity'):'nudity';
-      const level=levelOf(r.owner_level,r.ai_level,videoLevel);
+      const level=levelOf(r.owner_level,review?.level||r.ai_level,videoLevel);
+      // Outside the current situation is a mismatch, never a relationship lock.
+      if(requirements&&(RANK[level]>want||RANK[level]<visibleLevel))continue;
       if(RANK[level]>RANK[max]){hidden++;continue;}
-      const known=LEVELS.includes(r.owner_level)||LEVELS.includes(r.ai_level)||(r.kind==='video'&&r.frames_done>0);
+      const known=!!review||LEVELS.includes(r.owner_level)||LEVELS.includes(r.ai_level)||(r.kind==='video'&&r.frames_done>0);
       const cast=(r.cast_ids||'').split(',').filter(Boolean),inCast=ids.filter(id=>cast.includes(id)),extras=cast.filter(id=>!ids.includes(id)&&!groups.has(id));
-      const total=Math.max(cast.length,r.people||0);
+      const total=review?.people??Math.max(cast.length,r.people||0);
       // Cast rules per panel; failing the strict rule drops the picture, a weaker match ranks lower.
       if((rule.cast==='focus'||rule.cast==='solo')&&!cast.includes(ids[0]))continue;
       if(rule.cast==='together'&&inCast.length<ids.length)continue;
       if(onlyCast&&extras.length)continue;
-      const tags=new Set((r.tag_ids||'').split(',').filter(Boolean));
-      if(samePlace&&around.size&&[...tags].some(t=>any.has(t))&&![...tags].some(t=>around.has(t)))continue;
+      if(requirements&&(total>ids.length||requirements.paired&&inCast.length<2||requirements.participants.some(id=>!cast.includes(id))))continue;
+      const tags=[r.tag_ids,r.place_ids].filter(Boolean).join(',').split(',').filter(Boolean);
+      if(samePlace&&around.size&&tags.some(t=>any.has(t))&&!tags.some(t=>around.has(t)))continue;
       const reasons=[];let score=0;
       if(inCast.length===ids.length){score+=8;reasons.push(ids.length>1?'mind szerepelnek':'ő szerepel');}else{score+=3*inCast.length;reasons.push(`${inCast.length}/${ids.length} szereplő`);}
       if(rule.cast==='exact'||rule.cast==='solo'){score-=3*extras.length;if(total>ids.length)score-=2*(total-Math.max(ids.length,cast.length));if(inCast.length===ids.length&&!extras.length&&total<=ids.length){score+=3;reasons.push(rule.cast==='solo'||ids.length===1?'egyedül van a képen':'csak ők vannak a képen');}}
-      const atPlace=[...tags].some(t=>here.has(t));
-      if(atPlace){score+=5;reasons.push('ezen a helyen');}else if([...tags].some(t=>town.has(t))){score+=2;reasons.push('ugyanebben a városban');}
+      const atPlace=tags.some(t=>here.has(t));
+      if(onlyAtPlace&&!atPlace)continue;
+      if(atPlace){score+=5;reasons.push('ezen a helyen');}else if(tags.some(t=>town.has(t))){score+=2;reasons.push('ugyanebben a városban');}
       // The mood: the closer the level to what the moment wants, the better.
       const gap=Math.abs(want-RANK[level]);score+=4-3*gap;
       if(!gap&&known)reasons.push(mood==='intimate'&&want<RANK.sexual_activity?'a jelenet elejéhez illik':'illik a hangulathoz');
       // "Unknown counts as intimate" is a safety rule, not evidence: a confirmed level ranks higher.
       else if(!known&&level!=='non_intimate'){score-=5;reasons.push('tartalma nincs megállapítva');}
       const fr=FRAMING[panel]?.[r.framing]||0;if(fr){score+=fr;if(fr>0)reasons.push('jó képkivágás');}
-      const overlap=[...words(r.description)].filter(w=>ctx.has(w)).length;if(overlap){score+=Math.min(6,overlap*2);reasons.push('a leírása illik a történethez');}
+      let observed='';try{observed=observationText(JSON.parse(r.raw_json||'null'),JSON.parse(r.review_document||'null'));if(r.caption_raw_json)observed+=' '+observationText(JSON.parse(r.caption_raw_json));}catch{}
+      if(r.activity_tags)observed+=' '+r.activity_tags;
+      if(r.frame_description&&r.frame_description!==r.description)observed+=' '+r.frame_description;
+      // Earlier frame captions can describe a different action in the same clip.
+      // Keep the original role bindings, but use the reviewed moment for action matching.
+      if(review)observed='';
+      const turnFit=matchMediaContext(currentTurn,r.description,observed,requirements,review?.actions);
+      const contextual=turnFit.concepts.length>0;
+      // A deliberately placed picture can establish the clothing change at this place.
+      // The room alone never proves a specific action or a generic line of dialogue.
+      const placedMatch=!review&&r.placed_scene&&atPlace&&inCast.length===ids.length&&known&&!gap&&[RANK.shirtless,RANK.nudity].includes(want);
+      if(requirements&&(!known||(want>=RANK.nudity&&gap)||!turnFit.matchesAction||
+        !(contextual||placedMatch&&!requirements.hasContext)))continue;
+      const fit=matchMediaContext(context,r.description,observed);
+      if(review)reasons.push('a látott cselekvés egyezik');
+      if(turnFit.score||fit.score){score+=currentTurn?turnFit.score*2+Math.min(2,fit.score):fit.score;reasons.push('a leírása illik a történethez');}
+      let dayMismatch=false;
       if(daypart&&r.description){const night=NIGHT.test(r.description),day=DAY.test(r.description);
-        if(daypart==='night'&&night||daypart==='day'&&day){score+=1;reasons.push('illik a napszakhoz');}else if(daypart==='night'&&day||daypart==='day'&&night)score-=1;}
+        if(daypart==='night'&&night||daypart==='day'&&day){score+=1;reasons.push('illik a napszakhoz');}else if(daypart==='night'&&day||daypart==='day'&&night){score-=1;dayMismatch=true;}}
       if(r.verdict===1){score+=6;reasons.push('korábban jónak jelölted');}
       else if(r.other_verdict>0){score+=2;reasons.push('máshol jónak jelölted');}else if(r.other_verdict<0)score-=3;
       score+=freshness(r.shown_at);
       if(!r.shown_at&&r.group_id&&groupShown.has(r.group_id)){score+=Math.max(-2,freshness(groupShown.get(r.group_id)));reasons.push('hasonlót már láttál');}
       if(prev){if(prev.group_id&&r.group_id===prev.group_id){score-=4;reasons.push('majdnem ugyanaz, mint az előző');}
         else if(sameSeries(prev,r)){score+=3;reasons.push('ugyanabból a sorozatból');}}
-      scored.push({r,level,known,gap,score,reasons,atPlace,complete:inCast.length===ids.length});
+      let participantRoles=[];try{if(r.caption_raw_json){const raw=JSON.parse(r.caption_raw_json),doc=JSON.parse(r.review_document||'null');participantRoles=captionRoles(raw,bindCaptionFigures(raw,r.caption_sha256,{source_sha256:r.reviewed_sha256},doc));}}catch{}
+      const roleFit=photoRoleFit(acts,participantRoles);
+      if(roleFit<0)continue;
+      if(roleFit){score+=Math.min(roleFit,2)*5;reasons.push('a szerepek is egyeznek');}
+      const item={r,review,level,known,gap,score,reasons,atPlace,complete:inCast.length===ids.length,participantRoles,contextual,turnMatches:turnFit.concepts.length};
+      if(requirements){
+        item.sceneFit=sceneFit({...item,requirements,turnFit,roleFit,acts,dayMismatch});
+        if(partial){
+          item.sceneFit.match_grade=Math.min(70,item.sceneFit.match_grade);
+          item.sceneFit.match_reason='A kép ellenőrzése részleges egyezést talált';
+        }
+        if(item.sceneFit.match_grade<60)continue;
+      }
+      if(improveOnCurrent&&r.id===after&&!(r.kind==='video'&&previousStart!=null&&startOf(item)!==previousStart)){
+        if(!availableOnly||await available(r))previousMatch=item;
+        continue;
+      }
+      scored.push(item);
     }
-    const order=(a,b)=>b.score-a.score||a.r.relative_path.localeCompare(b.r.relative_path);
-    scored.sort(order);
+    const order=(a,b)=>(requireSceneMatch?b.sceneFit.match_grade-a.sceneFit.match_grade||Number(b.contextual)-Number(a.contextual):0)||b.score-a.score||a.r.relative_path.localeCompare(b.r.relative_path);
+    const eligible=scored.filter(s=>!previousMatch||((s.sceneFit?.match_grade>previousMatch.sceneFit?.match_grade||
+      s.sceneFit?.match_grade===previousMatch.sceneFit?.match_grade&&s.turnMatches>previousMatch.turnMatches)&&
+      (!prev?.group_id||s.r.group_id!==prev.group_id)));
+    eligible.sort(order);
     // Shape is checked only for the best few (reading file headers costs a little).
-    const top=scored.slice(0,Math.max(limit*3,30));
+    const poolSize=Math.max(limit*3,30);
+    const top=eligible.slice(0,poolSize);
     for(const s of top.slice(0,30)){const size=await sizeOf(s.r);s.size=size;if(!size||rule.shape==='any')continue;const wide=size.w/size.h>=1.15,tall=size.h/size.w>=1.15;
       if(rule.shape==='wide'&&wide||rule.shape==='tall'&&tall){s.score+=2;s.reasons.push('jó formátum');}else if(rule.shape==='wide'&&tall||rule.shape==='tall'&&wide)s.score-=1;}
     top.sort(order);
     // Variety: one picture per near-duplicate group.
     const seenGroups=new Set(),list=[];
-    for(const s of top){if(diverse&&s.r.group_id){if(seenGroups.has(s.r.group_id))continue;seenGroups.add(s.r.group_id);}list.push(s);if(list.length>=limit)break;}
-    // A video starts at the analysed still that fits the moment best.
-    const startOf=s=>{if(s.r.kind!=='video'||!s.r.frames_done)return null;const f=all('SELECT t,level,description FROM media_video_frames WHERE media_id=? AND level IS NOT NULL ORDER BY t',s.r.id);
-      const fit=x=>-3*Math.abs(RANK[x.level]-want)+Math.min(3,[...words(x.description)].filter(w=>ctx.has(w)).length);
-      const best=f.reduce((b,x)=>fit(x)>fit(b)?x:b,f[0]);return best?best.t:null;};
-    return {panel,max_level:max,want_level:LEVELS[want],cast_key:key,total:scored.length,hidden,items:list.map(s=>({media_id:s.r.id,kind:s.r.kind,level:s.level,score:s.score,reasons:s.reasons,complete:s.complete,at_place:s.atPlace,
+    const candidates=availableOnly?top.concat(eligible.slice(poolSize)):top;
+    for(const s of candidates){
+      if(diverse&&s.r.group_id&&seenGroups.has(s.r.group_id))continue;
+      if(availableOnly&&!await available(s.r))continue;
+      if(s.r.group_id)seenGroups.add(s.r.group_id);
+      list.push(s);if(list.length>=limit)break;
+    }
+    return {panel,max_level:max,want_level:LEVELS[want],cast_key:key,total:eligible.length,hidden,items:list.map(s=>({media_id:s.r.id,kind:s.r.kind,level:s.level,score:s.score,...s.sceneFit,reasons:s.reasons,complete:s.complete,at_place:s.atPlace,contextual:s.contextual,
       confidence:s.complete&&s.known&&!s.gap&&s.score>=12?'high':!s.complete||!s.known?'low':'medium',group_id:s.r.group_id||null,start_at:startOf(s),framing:s.r.framing||null,
       // Display: intimate media start blurred in shared-looking panels; wide panels crop to fill,
       // pictures of the other orientation are shown whole.
       blur:rule.blur&&s.level!=='non_intimate',fit:!s.size||rule.shape==='any'?'cover':rule.shape==='wide'?(s.size.w>=s.size.h?'cover':'contain'):(s.size.h>=s.size.w?'cover':'contain'),
-      width:s.size?.w||null,height:s.size?.h||null,description:s.r.description||null}))};
+      width:s.size?.w||null,height:s.size?.h||null,description:s.r.description||null,participant_roles:s.participantRoles}))};
   }
 
   function feedback({media_id,panel,characters,verdict}){
@@ -245,7 +413,7 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
       // Keep the earlier pick while it is still allowed (the adult switch or feedback may have
       // changed). The check is a full ranking pass, so its result is cached until something
       // that could change it happens (feedback, a content label, the adult switch).
-      const hit=eventCache.get(cacheKey);if(hit&&hit.media_id===stored&&now()-hit.at<600e3&&one('SELECT 1 FROM active_media WHERE id=?',stored))return hit.item;
+      const hit=eventCache.get(cacheKey);if(hit&&hit.media_id===stored&&now()-hit.at<600e3&&!outputReviews().has(stored)&&one('SELECT 1 FROM active_media WHERE id=?',stored))return hit.item;
       const item=(await pick({...request,limit:200,diverse:false})).items.find(i=>i.media_id===stored);
       if(item){eventCache.set(cacheKey,{media_id:stored,item,at:now()});return item;}
     }
@@ -276,11 +444,11 @@ export function createMediaDirector({db,one,all,run,root,adult=()=>true,palorId=
   // Cached for 10 minutes (a place view asks for every person present); feedback clears it.
   const standIns=new Map();
   async function standIn(cid){
-    const key=cid+'|'+adult(),hit=standIns.get(key);if(hit&&now()-hit.at<600e3)return hit.value;
+    const key=cid+'|'+adult(),hit=standIns.get(key);if(hit&&now()-hit.at<600e3&&!outputReviews().has(hit.value?.media_id))return hit.value;
     const item=(await pick({panel:'portrait',characters:[cid],mood:'everyday',limit:4})).items.find(i=>i.complete);
     const value=item?{media_id:item.media_id,region:regionOf(item.media_id,cid),width:item.width,height:item.height}:null;
     standIns.set(key,{at:now(),value});return value;
   }
   // A content label or new picture can change what fits: forget cached stand-ins.
-  return {pick,feedback,markShown,forEvent,standIn,regionOf,clearCache:()=>{standIns.clear();eventCache.clear();}};
+  return {pick,sceneEvidence,feedback,markShown,forEvent,standIn,regionOf,clearCache:()=>{standIns.clear();eventCache.clear();}};
 }

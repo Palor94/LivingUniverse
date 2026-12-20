@@ -63,7 +63,8 @@ export function installIdeaBox({root,db,one,all,run,fail,mover,isBusy=()=>false,
     if(typeof media_id!=='string'||!uuid.test(media_id))throw fail('Media not found',404);
     if(!Object.hasOwn(IDEA_KINDS,kind))throw fail('Choose comic crop or inspiration.');
     const m=one('SELECT id,relative_path FROM active_media WHERE id=?',media_id);if(!m)throw fail('Media not found',404);
-    if(ideaKindOf(m.relative_path)===kind)return {media_id,kind,relative_path:m.relative_path,unchanged:true};
+    if(note!==undefined&&(typeof note!=='string'||note.length>1000))throw fail('The note can be at most 1000 characters.');
+    if(ideaKindOf(m.relative_path)===kind){if(note!==undefined)setNote({media_id,note});return {media_id,kind,relative_path:m.relative_path,unchanged:true};}
     const rel=await moveTo(media_id,base+'\\'+IDEA_KINDS[kind]);
     if(typeof note==='string'&&note.trim())setNote({media_id,note});
     return {media_id,kind,relative_path:rel};

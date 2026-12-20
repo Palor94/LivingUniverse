@@ -14,17 +14,25 @@ import {cloudAvailabilityMany} from './duplicates.mjs';
 import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {backup,DatabaseSync} from 'node:sqlite';
+import {fileURLToPath} from 'node:url';
 import {isPlanningSource,planningSQL} from './media-purpose.mjs';
 import {estimateIdentityCostUsd} from './vision-identity.mjs';
+import {VISION_PICTURE_MODEL,tagSettings} from './vision-engine.mjs';
+import {CAPTION_VERSION} from './vision-caption-contract.mjs';
 import {LEVELS,videoFrameLevelSql,aiLevelSql} from './content-levels.mjs';
+import {localMediaStatus,LOCAL_MEDIA_METHOD,recordsFromLocalReport} from './local-media-analysis.mjs';
+import {prepareLocalPlan} from './run-local-media-analysis.mjs';
 
 const STEPS=['signals','duplicate','people','content','tagged'];
 const VERDICTS=['accept','reject','regenerate'],FACE=['match','mismatch','unsure','none'];
 const NOT_MOMENTS=['Kollázs','Generálási terv','Referenciakép','Helyszín háttér'];
-// Measured world-v1 prices (USD per 1M tokens): input, cached input, output.
-const PRICE={input:2,cached:0.1,output:10};
+const pictureCost=tagSettings(VISION_PICTURE_MODEL).cost;
+const PRICE={input:pictureCost.input_usd_per_million,cached:0.01,output:pictureCost.output_usd_per_million};
 
-export function installImageWorkshop({db,root,one,all,run,fail,dataDir,playAssets,sprites,worldEngine,origin}){
+export function installImageWorkshop({db,root,one,all,run,fail,dataDir,playAssets,sprites,worldEngine,origin,worldReview}){
+  let localJob=null,localPending=null,localStarting=false;
   db.exec(`CREATE TABLE IF NOT EXISTS workshop_checks(item_key TEXT PRIMARY KEY,target TEXT NOT NULL,character_id TEXT,location_id TEXT,verdict TEXT NOT NULL,face TEXT NOT NULL,body TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',job_id TEXT,created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS workshop_checks_who ON workshop_checks(character_id,target,created_at);
     CREATE TABLE IF NOT EXISTS workshop_media_flags(media_id TEXT PRIMARY KEY,no_characters INTEGER NOT NULL DEFAULT 0,set_at TEXT NOT NULL);
@@ -185,16 +193,16 @@ export function installImageWorkshop({db,root,one,all,run,fail,dataDir,playAsset
 
   // Paid tagging priority: untagged pictures of the characters with the fewest usable ones
   // first. Measured cost per picture from earlier runs. Nothing is sent from here.
-  function taggingPlan({limit=25}={}){
+  function taggingPlan({limit=25,local=false}={}){
     const usable=new Map(all(`SELECT d.character_id,count(*) n FROM depictions d JOIN active_media m ON m.id=d.media_id WHERE ${level} IS NOT NULL GROUP BY d.character_id`).map(r=>[r.character_id,r.n]));
     const n=names(),rows=all(`SELECT m.id,m.relative_path,(SELECT group_concat(character_id) FROM depictions d WHERE d.media_id=m.id) cast_ids FROM active_media m
-      WHERE m.kind='image' AND NOT EXISTS(SELECT 1 FROM world_review_sources w WHERE w.media_id=m.id) AND NOT EXISTS(SELECT 1 FROM play_asset_sources a WHERE a.media_id=m.id)`).filter(r=>/\.(jpe?g|png)$/i.test(r.relative_path)&&!isPlanningSource(r.relative_path));
+      WHERE m.kind='image' AND NOT EXISTS(SELECT 1 FROM world_review_sources w WHERE w.media_id=m.id) AND NOT EXISTS(SELECT 1 FROM media_scene_captions cc WHERE cc.media_id=m.id AND ${local?`json_extract(cc.provenance_json,'$.method')='${LOCAL_MEDIA_METHOD}'`:`COALESCE(json_extract(cc.provenance_json,'$.method'),'')<>'${LOCAL_MEDIA_METHOD}'`}) AND NOT EXISTS(SELECT 1 FROM play_asset_sources a WHERE a.media_id=m.id)`).filter(r=>/\.(jpe?g|png)$/i.test(r.relative_path)&&!isPlanningSource(r.relative_path));
     const score=r=>{const ids=(r.cast_ids||'').split(',').filter(Boolean);return ids.length?Math.min(...ids.map(id=>usable.get(id)||0)):1e6;};
     rows.sort((a,b)=>score(a)-score(b)||a.relative_path.localeCompare(b.relative_path));
-    const u=one(`SELECT count(*) n,avg(json_extract(raw_json,'$.usage.input_tokens')) i,avg(json_extract(raw_json,'$.usage.cached_input_tokens')) c,avg(json_extract(raw_json,'$.usage.output_tokens')) o FROM world_review_sources WHERE json_extract(raw_json,'$.usage.input_tokens') IS NOT NULL`);
+    const u=one(`SELECT count(*) n,avg(json_extract(raw_json,'$.usage.input_tokens')) i,avg(json_extract(raw_json,'$.usage.cached_input_tokens')) c,avg(json_extract(raw_json,'$.usage.output_tokens')) o FROM (SELECT raw_json,provenance_json FROM world_review_sources UNION ALL SELECT raw_json,provenance_json FROM media_scene_captions) WHERE json_extract(raw_json,'$.usage.input_tokens') IS NOT NULL AND json_extract(provenance_json,'$.model')=? AND json_extract(provenance_json,'$.prompt_version')=?`,VISION_PICTURE_MODEL,CAPTION_VERSION);
     const per=u.n?((Math.max(0,u.i-(u.c||0))*PRICE.input+(u.c||0)*PRICE.cached+u.o*PRICE.output)/1e6):null;
     const lim=Math.max(1,Math.min(25,Number(limit)||25));
-    return {untagged:rows.length,per_image_usd:per===null?null:Number(per.toFixed(4)),measured_calls:u.n,total_usd:per===null?null:Number((per*rows.length).toFixed(2)),
+    return {model:VISION_PICTURE_MODEL,untagged:rows.length,per_image_usd:per===null?null:Number(per.toFixed(4)),measured_calls:u.n,total_usd:per===null?null:Number((per*rows.length).toFixed(2)),
       next:rows.slice(0,lim).map(r=>({media_id:r.id,file:path.basename(r.relative_path),people:(r.cast_ids||'').split(',').filter(Boolean).map(id=>n.get(id)||'?'),usable:score(r)===1e6?null:score(r)})),limit:lim};
   }
   async function writeTaggingPlan(body){
@@ -204,6 +212,64 @@ export function installImageWorkshop({db,root,one,all,run,fail,dataDir,playAsset
     const report=path.join(dataDir,'reports','vision-tag-'+Date.now()+'.json'),db_=path.join(dataDir,'universe.sqlite');
     const base=`node app/run-vision-tag.mjs --database "${db_}" --media-root "${root}" --ids-file "${file}" --limit ${plan.next.length} --report "${report}"`;
     return {file,count:plan.next.length,usd:plan.per_image_usd===null?null:Number((plan.per_image_usd*plan.next.length).toFixed(2)),estimate_command:base+' --estimate',trial_command:base+` --trial --ack-upload --ack-cost --ack-adult --max-usd ${Math.max(1,Math.ceil((plan.per_image_usd||0.03)*plan.next.length*1.5))}`};
+  }
+
+  // A finite local plan is explicit; no model process is started by viewing this page.
+  async function localAnalysis(){
+    const rows=hasTable('media_scene_captions')?all(`SELECT c.id,c.media_id,c.raw_json,c.provenance_json,c.created_at,m.relative_path,
+      (c.source_size IS NOT NULL AND c.source_size<>m.size OR c.source_modified_at IS NOT NULL AND c.source_modified_at<>m.modified_at) stale
+      FROM media_scene_captions c JOIN active_media m ON m.id=c.media_id
+      WHERE json_extract(c.provenance_json,'$.method')=? ORDER BY c.rowid DESC LIMIT 12`,LOCAL_MEDIA_METHOD):[];
+    let job=localJob;if(!job)try{job=JSON.parse(await fs.readFile(path.join(dataDir,'local-media-job.json'),'utf8'));if(job.status==='running')job={...job,status:'interrupted',error:'Previous application process ended; no automatic retry.'};}catch{}
+    return {...await localMediaStatus(),job,next:taggingPlan({limit:3,local:true}).next,items:rows.map(r=>{const p=JSON.parse(r.provenance_json);return {id:r.id,media_id:r.media_id,file:path.basename(r.relative_path),created_at:r.created_at,stale:!!r.stale,caption:p.local_analysis?.caption||null,tagger:p.local_analysis?.tagger||null,error:p.local_analysis?.error||null,review_required:true};})};
+  }
+  async function writeLocalPlan(body){
+    const limit=Number(body?.limit??3);if(!Number.isInteger(limit)||limit<1||limit>25)throw fail('Válassz 1–25 helyi képet.');
+    const ids=body?.media_ids??taggingPlan({limit,local:true}).next.map(x=>x.media_id);
+    if(!Array.isArray(ids)||!ids.length||ids.length>25||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'))throw fail('Válassz érvényes, különböző képazonosítókat.');
+    let plan;try{plan=await prepareLocalPlan({database:path.join(dataDir,'universe.sqlite'),mediaRoot:root,mediaIds:ids,limit});}
+    catch(e){if(['ENOENT','FINITE_IMAGE_SELECTION_REQUIRED','IMAGE_SELECTION_UNAVAILABLE','IMAGE_NOT_LOCAL','IMAGE_SIZE_LIMIT','SOURCE_CHANGED','UNSAFE_IMAGE_PATH','UNSAFE_IMAGE_SYMLINK'].includes(e.code||e.message))throw fail('A kiválasztott képek nem érhetők el helyben, vagy megváltoztak. Ellenőrizd a listát.',409);throw e;}
+    const directory=path.join(dataDir,'reports');await fs.mkdir(directory,{recursive:true});
+    const key=Date.now()+'-'+plan.selection_sha256.slice(0,8),file=path.join(directory,'local-media-plan-'+key+'.json'),report=path.join(directory,'local-media-result-'+key+'.json');
+    await fs.writeFile(file,JSON.stringify(plan,null,2),{flag:'wx'});
+    const command=`node app/run-local-media-analysis.mjs --run --plan "${file}" --report "${report}"`;
+    const base=`node app/import-vision-tag.mjs --report "${report}" --database "${path.join(dataDir,'universe.sqlite')}" --media-root "${root}"`;
+    return {file,report,count:plan.items.length,provider_usd:0,uploads:0,run_command:command,preview_command:base+' --preview',import_command:base+' --apply'};
+  }
+  async function startLocalAnalysis(body){
+    if(localPending||localStarting)throw fail('Már fut helyi képelemzés.',409);
+    localStarting=true;
+    try{
+    // The desktop button runs at most three explicitly selected pictures.
+    if(body?.limit!==undefined&&(!Number.isInteger(body.limit)||body.limit<1||body.limit>3))throw fail('Válassz 1–3 helyi képet.');
+    if(!Array.isArray(body?.media_ids)||!body.media_ids.length||body.media_ids.length>3||new Set(body.media_ids).size!==body.media_ids.length||body.media_ids.some(id=>typeof id!=='string'))throw fail('A helyi futáshoz add meg a felsorolt képek azonosítóit.');
+    if(!worldReview||!(await localMediaStatus()).installed)throw fail('A helyi modellek még nincsenek telepítve.',409);
+    const prepared=await writeLocalPlan({...body,limit:body?.limit??3});
+    localJob={status:'running',count:prepared.count,completed:0,stage:'starting',started_at:iso(),report:prepared.report};
+    let writes=Promise.resolve();const persist=()=>{const text=JSON.stringify(localJob,null,2);writes=writes.catch(()=>{}).then(()=>fs.writeFile(path.join(dataDir,'local-media-job.json'),text));return writes;};await persist();
+    localPending=(async()=>{
+      try{
+        const script=fileURLToPath(new URL('./run-local-media-analysis.mjs',import.meta.url));
+        await new Promise((resolve,reject)=>{
+          const child=spawn(process.execPath,[script,'--run','--plan',prepared.file,'--report',prepared.report],{windowsHide:true,stdio:['ignore','pipe','pipe']});let tail='',error='';
+          child.stdout.on('data',chunk=>{tail+=chunk.toString();const lines=tail.split('\n');tail=lines.pop();for(const line of lines)try{const event=JSON.parse(line);if(event.stage){localJob.stage=event.stage;if(event.stage==='joycaption')localJob.completed++;void persist().catch(()=>{});}}catch{}});
+          child.stderr.on('data',c=>{error=(error+c.toString()).slice(-2000);});
+          child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error(error.trim()||'LOCAL_ANALYSIS_PROCESS_FAILED')));
+        });
+        const report=JSON.parse(await fs.readFile(prepared.report,'utf8'));
+        const {manifest,records}=recordsFromLocalReport(report,id=>one('SELECT relative_path FROM media WHERE id=?',id)?.relative_path||null);
+        if(!records.length)throw Error('NO_SUCCESSFUL_LOCAL_OBSERVATIONS');
+        const preview=await worldReview.previewImport(records);
+        const backupFile=path.join(dataDir,'backups','before-local-media-'+Date.now()+'.sqlite');await fs.mkdir(path.dirname(backupFile),{recursive:true});await backup(db,backupFile);
+        const check=new DatabaseSync(backupFile,{readOnly:true});try{if(check.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('BACKUP_INTEGRITY_FAILED');}finally{check.close();}
+        worldReview.registerManifest(manifest);await worldReview.importCaptions(records,preview.preview_hash);
+        const successful=report.results.filter(r=>r.status==='ok').length;
+        localJob={...localJob,status:successful===prepared.count?'done':'partial',successful,imported:preview.summary.eligible||0,finished_at:iso()};
+      }catch(e){localJob={...localJob,status:'failed',error:String(e.code||e.message).slice(0,2000),finished_at:iso()};}
+      finally{try{await persist();}catch{localJob={...localJob,status:'failed',error:'LOCAL_JOB_STATUS_WRITE_FAILED'};}localPending=null;}
+    })();
+    return {...localJob};
+    }finally{localStarting=false;}
   }
 
   // ---- 5. readiness and benchmark -------------------------------------------------------------
@@ -273,10 +339,13 @@ export function installImageWorkshop({db,root,one,all,run,fail,dataDir,playAsset
     if(p==='/api/workshop/suggestions/dismiss'&&req.method==='POST')return json(dismiss(body?.key)),true;
     if(p==='/api/workshop/tagging'&&req.method==='GET')return json(taggingPlan({limit:q?.get('limit')})),true;
     if(p==='/api/workshop/tagging/plan'&&req.method==='POST')return json(await writeTaggingPlan(body)),true;
+    if(p==='/api/workshop/local-analysis'&&req.method==='GET')return json(await localAnalysis()),true;
+    if(p==='/api/workshop/local-analysis/plan'&&req.method==='POST')return json(await writeLocalPlan(body)),true;
+    if(p==='/api/workshop/local-analysis/run'&&req.method==='POST')return json(await startLocalAnalysis(body),202),true;
     if(p==='/api/workshop/readiness'&&req.method==='GET')return json(readiness()),true;
     if(p==='/api/workshop/benchmark'&&req.method==='GET')return json(benchmarkCandidates()),true;
     if(p==='/api/workshop/benchmark'&&req.method==='POST')return json(await writeBenchmarkSet()),true;
     return false;
   }
-  return {handle,inbox,flagNoCharacters,checkItems,saveCheck,feedbackFor,suggestions,dismiss,taggingPlan,writeTaggingPlan,readiness,benchmarkCandidates,writeBenchmarkSet};
+  return {handle,inbox,flagNoCharacters,checkItems,saveCheck,feedbackFor,suggestions,dismiss,taggingPlan,writeTaggingPlan,localAnalysis,writeLocalPlan,startLocalAnalysis,isLocalBusy:()=>localStarting||!!localPending,settle:async()=>{while(localStarting)await new Promise(r=>setTimeout(r,50));await localPending;},readiness,benchmarkCandidates,writeBenchmarkSet};
 }

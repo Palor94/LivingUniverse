@@ -44,24 +44,36 @@ export async function readXaiKey(dataDir,env=process.env,{platform=process.platf
   }catch{console.error('xAI key unavailable: run Connect Grok again under the Windows account that saved it.');return null;}
 }
 
-export function createXaiProvider({key,model=DEFAULT_MODEL,fetchImpl=fetch,timeoutMs=60000}){
+export const OPENAI_CHAT_MODEL='gpt-5.4-mini-2026-03-17';
+export const OPENAI_CHAT_PRICES=Object.freeze({input:0.75,cached_input:0.075,output:4.50});
+
+export function createXaiProvider(options){
+  return createChatProvider({...options,name:'xai',model:options.model||DEFAULT_MODEL});
+}
+export function createOpenAiPlayProvider(options){
+  return createChatProvider({...options,name:'openai',model:OPENAI_CHAT_MODEL});
+}
+function createChatProvider({key,model,name,fetchImpl=fetch,timeoutMs=60000}){
+  const openai=name==='openai';
+  const service=openai?'OpenAI':'Grok';
+  const endpoint=openai?'https://api.openai.com/v1/chat/completions':'https://api.x.ai/v1/chat/completions';
   if(!key)return null;
   return {
-    name:'xai',model,
+    name,model,
     // onDelta (2026-11-11): stream the answer and report the text received so far, so the
     // player sees the reply being written instead of waiting up to a minute.
     async complete({system,user,maxTokens=600,onDelta=null}){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
-      const uncertain=()=>Object.assign(new Error('The Grok request did not complete; it may still be billed. Not retried automatically.'),{code:'AI_UNCERTAIN'});
+      const uncertain=()=>Object.assign(new Error(service+' request did not complete; it may still be billed. Not retried automatically.'),{code:'AI_UNCERTAIN'});
       const usageOf=u=>({input:u?.prompt_tokens||0,cached:u?.prompt_tokens_details?.cached_tokens||0,output:u?.completion_tokens||0});
       let response;
       try{
-        response=await fetchImpl('https://api.x.ai/v1/chat/completions',{method:'POST',signal:controller.signal,
+        response=await fetchImpl(endpoint,{method:'POST',signal:controller.signal,
           headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
-          body:JSON.stringify({model,max_tokens:maxTokens,temperature:0.9,response_format:{type:'json_object'},
+          body:JSON.stringify({model,...(openai?{max_completion_tokens:maxTokens,reasoning_effort:'none',store:false}:{max_tokens:maxTokens,temperature:0.9}),response_format:{type:'json_object'},
             ...(TEXT_MODELS[model]?.reasoning?{reasoning_effort:TEXT_MODELS[model].reasoning}:{}),
             messages:[{role:'system',content:system},{role:'user',content:user}],...(onDelta?{stream:true,stream_options:{include_usage:true}}:{})})});
-        if(!response.ok){const data=await response.json().catch(()=>null);throw Object.assign(new Error('Grok refused the request ('+response.status+'): '+String(data?.error?.message||data?.error||'').slice(0,200)),{code:response.status===401||response.status===403?'AI_KEY':'AI_FAILED'});}
+        if(!response.ok){const data=await response.json().catch(()=>null);throw Object.assign(new Error(service+' refused the request ('+response.status+'): '+String(data?.error?.message||data?.error||'').slice(0,200)),{code:response.status===401||response.status===403?'AI_KEY':'AI_FAILED'});}
         // finish: 'length' when the answer hit maxTokens (its JSON is then cut short).
         if(!onDelta){const data=await response.json().catch(()=>null);return {text:String(data?.choices?.[0]?.message?.content||''),usage:usageOf(data?.usage),finish:data?.choices?.[0]?.finish_reason||null};}
         // Server-sent events: "data: {...}" lines, ending with "data: [DONE]".
@@ -87,7 +99,7 @@ export function createXaiProvider({key,model=DEFAULT_MODEL,fetchImpl=fetch,timeo
       }catch(e){if(e.code==='AI_KEY'||e.code==='AI_FAILED')throw e;
         // No connection was ever made (offline, DNS, refused): nothing reached Grok, so it is a
         // plain failure, not a possibly billed one counted against the cap (2026-11-12).
-        if(!response&&['ENOTFOUND','EAI_AGAIN','ECONNREFUSED'].includes(e?.cause?.code))throw Object.assign(new Error('Grok could not be reached (no connection).'),{code:'AI_FAILED'});
+        if(!response&&['ENOTFOUND','EAI_AGAIN','ECONNREFUSED'].includes(e?.cause?.code))throw Object.assign(new Error(service+' could not be reached (no connection).'),{code:'AI_FAILED'});
         throw uncertain();}
       finally{clearTimeout(timer);}
     }

@@ -18,7 +18,7 @@ test('bm25: a rare shared term outweighs a common one; no shared term scores 0',
 test('recall: importance and reinforcement, earlier behaviour without them',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-recall-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   let clock=new Date('2026-11-12T10:00:00');
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>clock});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>clock});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const a=await (await fetch('http://127.0.0.1:'+app.server.address().port+'/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Teszt Aladár',gender:'férfi'})})).json();
@@ -40,4 +40,19 @@ test('recall: importance and reinforcement, earlier behaviour without them',asyn
   for(let n=0;n<5;n++)i.remember(a.id,`Újabb hétköznap ${n}.`,'u-'+n);
   const now=i.recallMemories(a.id,{text:'Kávézás közben eszembe jutott az adósság.',limit:5});
   assert.ok(now.includes('Kávé mellett szóba került Sanyi adóssága.'),now.join(' | '));
+});
+
+test('E7b recall: a turning point older than the newest 300 memories still comes back when the talk is about that person',async t=>{
+  const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-recall-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-12T10:00:00')});
+  t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
+  await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+  const a=await (await fetch('http://127.0.0.1:'+app.server.address().port+'/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Teszt Aladár',gender:'férfi'})})).json();
+  const i=app.worldEngine.internals;
+  i.remember(a.id,'Katával nagy veszekedésünk volt a hagyatékról.','old-0',{importance:5});
+  i.remember(a.id,'Ittunk egy teát a sarkon.','old-1',{importance:1});
+  for(let n=0;n<310;n++)i.remember(a.id,`Hétköznapi dolog ${n}.`,'x'+n);
+  const got=i.recallMemories(a.id,{about:['Kata'],limit:6});
+  assert.ok(got.includes('Katával nagy veszekedésünk volt a hagyatékról.'),got.join(' | '));
+  assert.ok(!got.includes('Ittunk egy teát a sarkon.'),'a trivial old one stays out');
 });

@@ -21,7 +21,7 @@ test('rides and roadside stops: a friend\'s car between towns, validated; one st
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-rides-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
   let r=0.99;
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>r});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>r});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(res=>app.server.listen(0,'127.0.0.1',res));
   const origin='http://127.0.0.1:'+app.server.address().port;

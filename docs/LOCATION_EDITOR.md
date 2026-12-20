@@ -1,6 +1,6 @@
 # Helyszínszerkesztő
 
-A laptop oldalsávjában a **Helyszínek** gomb, telefonon a **Helyszínek** fül nyitja meg. A lista tartalmazza a konkrét helyszíneket és a még önálló helyszíncímkéket is. A név, típus és az opcionális angol név alapján lehet keresni.
+A laptopon az oldalsáv **Helyszínek** gombjával nyithatod meg a szerkesztőt. A lista tartalmazza a konkrét helyszíneket és a még önálló helyszíncímkéket is. A név, típus és az opcionális angol név alapján lehet keresni.
 
 Szerkeszthető: magyar megjelenített név, típus, opcionális angol keresési név, leírás, valamint a nagyobb helyszín, amelyhez tartozik. Például Strand / strand / Beach, egy konkrét településhez kapcsolva. Az üres adatokat a program nem találja ki. A kapcsolat nem alkothat kört. Ez a későbbi térkép alapadatait tárolja; nem valósít meg térképet vagy világ-szimulációt.
 

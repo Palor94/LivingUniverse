@@ -2,9 +2,10 @@ import {organized} from './storage-layout.mjs';
 import {promises as fs,constants,readFileSync} from 'node:fs';
 import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
+import {Readable} from 'node:stream';
 import {digest} from './character-edit.mjs';
 import {safeDownload,ImportError} from './safe-download.mjs';
-import {dimensions,thumbnail} from '../mcp/images.mjs';
+import {createImageDecoder,dimensions,thumbnail} from '../mcp/images.mjs';
 import {cloudAvailability} from './duplicates.mjs';
 import {installMediaUploads,UPLOAD_IMAGE_BYTES} from './media-uploads.mjs';
 import {installImportManagement} from './media-import-management.mjs';
@@ -40,20 +41,27 @@ function videoContainer(bytes){
   if(!hasFtyp||!hasData||!hasMovie||!hasVideo)throw problem('INVALID_MEDIA','A complete MP4/MOV container with a video track is required.');
   return {kind:'video',contentType:quickTime?'video/quicktime':'video/mp4',extension:quickTime?'mov':'mp4',validation:'video_container_structure'};
 }
-export async function validateMedia(bytes,{decodeImage=thumbnail}={}){
+export async function validateMedia(bytes,{decodeImage=thumbnail,generated=false}={}){
   if(!bytes.length)throw problem('INVALID_MEDIA','The selected file is empty.');
   let contentType,extension;
   if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))){contentType='image/png';extension='png';if(bytes.length<45||bytes.toString('ascii',bytes.length-8,bytes.length-4)!=='IEND')throw problem('INVALID_MEDIA','The PNG is incomplete.');}
   else if(bytes[0]===255&&bytes[1]===216){contentType='image/jpeg';extension='jpg';if(bytes.at(-2)!==255||bytes.at(-1)!==217)throw problem('INVALID_MEDIA','The JPEG is incomplete.');}
   if(contentType){
     if(bytes.length>20*1024*1024)throw problem('MEDIA_LIMIT','Images must be at most 20 MiB.',413);
-    let d,preview;try{d=dimensions(bytes);if(!d.width||!d.height||d.width*d.height>40000000)throw Error();preview=await decodeImage(bytes);}catch{throw problem('INVALID_MEDIA','The image could not be decoded safely; JPEG or PNG up to 40 megapixels is required.');}
+    let d,preview;
+    try{d=dimensions(bytes);if(!d.width||!d.height||d.width*d.height>40000000)throw Error();}
+    catch{throw problem('INVALID_MEDIA','The image could not be decoded safely; JPEG or PNG up to 40 megapixels is required.');}
+    try{preview=await decodeImage(bytes);}
+    catch{
+      if(generated)throw problem('OUTPUT_DECODE_FAILED','The staged image could not be decoded.',503);
+      throw problem('INVALID_MEDIA','The image could not be decoded safely; JPEG or PNG up to 40 megapixels is required.');
+    }
     return {kind:'image',contentType,extension,width:d.width,height:d.height,validation:'decoded_image',preview};
   }
   return videoContainer(bytes);
 }
 
-export function installMediaImports({db,root,dataDir,one,all,run,transaction,config,isBusy=()=>false,clock=()=>Date.now(),download=safeDownload,decodeImage=thumbnail}){
+export function installMediaImports({db,root,dataDir,one,all,run,transaction,config,isBusy=()=>false,clock=()=>Date.now(),download=safeDownload,decodeImage=thumbnail,generatedConverter}){
   db.exec(readFileSync(new URL('./migrations/014-media-imports.up.sql',import.meta.url),'utf8'));
   db.exec(readFileSync(new URL('./migrations/019-media-uploads.up.sql',import.meta.url),'utf8'));
   let processing=false;
@@ -86,7 +94,21 @@ export function installMediaImports({db,root,dataDir,one,all,run,transaction,con
     const original=await fs.readFile(destination);if(sha(original)!==fingerprint)throw problem('STORAGE_CONFLICT','The existing imported original changed. No file was replaced.',409);
     return {media:m,destination};
   }
-  async function receive(id,slot,stream,{name,contentType,expectedSha256,source={kind:'upload'},imageOnly=false}={}){
+  // A transient worker failure must not poison all local retries for ten minutes.
+  // This decoder shares the bounded worker pool, but not the gallery failure cache.
+  const generatedDecoder=createImageDecoder({convert:generatedConverter,failureTtl:0});
+  async function prepareGenerated(bytes){
+    const fingerprint=sha(bytes);
+    const type=await validateMedia(bytes,{decodeImage:generatedDecoder,generated:true});
+    // Keep validation private to these bytes. The import stream must still match
+    // their hash, and the final destination is read back and checked as usual.
+    return {kind:type.kind,extension:type.extension,fingerprint,receive:(id,slot,args)=>
+      receiveFile(id,slot,Readable.from([bytes]),{...args,expectedSha256:fingerprint,contentType:type.contentType},type)};
+  }
+  function receive(id,slot,stream,options){
+    return receiveFile(id,slot,stream,options);
+  }
+  async function receiveFile(id,slot,stream,{name,contentType,expectedSha256,source={kind:'upload'},imageOnly=false}={},verified=null){
     const s=session(id,true);if(!validKey(slot))throw problem('INVALID_ARGUMENT','Reuse a stable 8–128 character slot key for this file.');const selectedName=filename(name);
     if(expectedSha256!==undefined&&!/^[a-f0-9]{64}$/.test(expectedSha256))throw problem('INVALID_ARGUMENT','Expected SHA-256 must be lowercase hexadecimal.');
     if(processing||isBusy())throw problem('BUSY','Another import or file operation is running. Retry this same import and slot.',409);
@@ -102,9 +124,12 @@ export function installMediaImports({db,root,dataDir,one,all,run,transaction,con
       if(expectedSha256&&expectedSha256!==fingerprint)throw problem('HASH_MISMATCH','The retrieved bytes do not match the selected file hash.',409);
       const previous=one('SELECT * FROM media_import_items WHERE import_id=? AND slot_key=?',id,slot);
       if(previous?.status==='committed'){if(previous.sha256!==fingerprint)throw problem('IDEMPOTENCY_CONFLICT','This slot already contains another file.',409);await verifyExisting(previous.media_id,fingerprint);return view(id);}
-      const bytes=await fs.readFile(temp);
-      if(imageOnly&&!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&!(bytes[0]===255&&bytes[1]===216))throw problem('INVALID_MEDIA','The selected file is not a PNG or JPEG image. Choose a valid image and retry.');
-      const type=await validateMedia(bytes,{decodeImage});
+      let type=verified;
+      if(!type){
+        const bytes=await fs.readFile(temp);
+        if(imageOnly&&!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&!(bytes[0]===255&&bytes[1]===216))throw problem('INVALID_MEDIA','The selected file is not a PNG or JPEG image. Choose a valid image and retry.');
+        type=await validateMedia(bytes,{decodeImage});
+      }
       if(imageOnly&&type.kind!=='image')throw problem('INVALID_MEDIA','This operation accepts only decoded JPEG or PNG images.');
       const claimed=String(contentType||'').split(';')[0].trim().toLowerCase();
       if(claimed&&claimed!=='application/octet-stream'&&claimed!==type.contentType)throw problem('TYPE_MISMATCH','The file bytes do not match the declared media type.');
@@ -161,5 +186,5 @@ export function installMediaImports({db,root,dataDir,one,all,run,transaction,con
     }
     return {...view(pending.import_id),results};
   }
-  return {begin,view,receive,fromUrl,files,uploads,list:management.list,cancel:management.cancel,isBusy:()=>processing||uploads.isBusy()};
+  return {begin,view,receive,prepareGenerated,fromUrl,files,uploads,list:management.list,cancel:management.cancel,isBusy:()=>processing||uploads.isBusy()};
 }

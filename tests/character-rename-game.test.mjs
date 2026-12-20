@@ -18,7 +18,7 @@ test('character rename is final: game text, folders, file names, location tree a
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-rename-game-')),root=path.join(temp,'media'),dataDir=path.join(temp,'data');
   await fs.mkdir(root);await fs.mkdir(dataDir);
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;
@@ -124,7 +124,7 @@ test('rename reaches every file and folder name, canon and approved events; byte
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-rename-all-')),root=path.join(temp,'media'),dataDir=path.join(temp,'data');
   await fs.mkdir(root);await fs.mkdir(dataDir);
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;

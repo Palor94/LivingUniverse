@@ -142,6 +142,12 @@ manifest hashes are rejected. These routes are not in the remote mobile or Grok
 gateway allowlists. Existing MCP bearer routes and private review pages retain
 their behavior. No API key is returned or entered in this web panel.
 
+### Transparent full-body sprites
+
+In the world readiness panel, choose **Teljes alakos meztelen figura** for an adult character with fitted and shirtless base figures. Living Universe lists those two source sprites in edit order, takes appearance and anatomy from the character profile, and keeps the output in its own `meztelen` sprite folder. The optional `kezben` pose uses the finished nude base as its single input and is saved alongside `alap.png`. The existing waist-up row remains available for scenes with ordinary nudity. Play selects the full-body variant during a sexual beat when the character is undressed.
+
+For Seedream 5.5 Uncensored, the app uses the official Sogni SDK and requests a transparent PNG. The price preview for this model only needs image dimensions, count and reference count. The render uses Premium Spark and rechecks the live quote against the approved price before uploading the sprites. On Windows the SDK lives outside OneDrive. Install it on a new machine with `npm install --prefix "%LOCALAPPDATA%\LivingUniverse\sogni-sdk" --save-exact @sogni-ai/sogni-client@5.91.0` from Command Prompt. See the [Seedream model guide](https://docs.sogni.ai/models/seedream-5-5-uncensored/) for account consent and pricing.
+
 ### Configure the Sogni account
 
 Selected preset (28 October 2026): Krea 2 Identity Edit v1.2, hosted selector
@@ -156,7 +162,7 @@ presets require a fresh plan and human approval. Key setup retains compatible
 saved LoRAs. No content-filter preference is changed by selecting this preset.
 
 On Windows, open **Connect Sogni.cmd** in the project folder. Enter the API key
-from https://dashboard.sogni.ai/api-key in the masked local dialog. It finds the
+from https://dashboard.sogni.ai/api-keys in the masked local dialog. It finds the
 existing catalogue through the local `mcp-config.json`; it never creates a new
 database. The key is encrypted with Windows current-user DPAPI as
 `sogni-key.dpapi` beside that catalogue, outside OneDrive. Setup merges only the
@@ -189,7 +195,7 @@ model/prompt, `sourceImageIndex: -1`, one variation and those media references.
 No LLM plans or rewrites the prompt. Billing/token modes are fixed to `auto`:
 eligible subscription coverage may apply, otherwise the account may be charged.
 Cost is unknown unless the operator has supplied an estimate. The provider's
-content filter remains enabled. Setup/preparation sends no media or paid call.
+content filter is disabled on newly prepared Sogni jobs, including their estimates. Previously prepared jobs retain their original filter setting. Setup/preparation sends no media or paid call.
 
 The local run ID supplies the upstream idempotency key. A returned workflow ID
 is immediately journaled as `provider_job_created` and included in successful
@@ -275,7 +281,7 @@ when those edits must survive.
 
 ## Tests and official interfaces
 
-Run `node --test tests/*.test.mjs`. Tests cover real loopback HTTP/MCP, private
+Run `npm test`. Tests cover real loopback HTTP/MCP, private
 identity/Origin/CSRF, ordered multi-character manifests, changed/unapproved/stale
 references, idempotency, polling during a run, ambiguous network outcomes,
 registration recovery, canon protection, rollback and export/restore. Provider

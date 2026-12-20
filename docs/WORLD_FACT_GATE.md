@@ -8,7 +8,7 @@ Approval checks the source version and SHA-256 fingerprint again, validates the 
 
 Simulation effects and closed conversation summaries use the same source-bound commit function. Simulation reads the accepted/applied persisted event; conversation effects read the closed conversation's stored summary. Plans are validated before writes, and a receipt prevents applying the same source twice. Conversation memories remain subjective summaries; this structural gate does not certify every model sentence as objective truth. Other existing state systems, such as inner state and social experiences, retain their own attributed mechanisms.
 
-Rewind retires later receipts/proposals and restores earlier proposals decided after the target time to pending. Undo restores the exact decision state. Later decisions prevent an unsafe undo. Export/restore includes proposals and commit receipts. Startup verifies a local SQLite backup before first creating the gate tables on an existing database; live runtime state and these backups remain outside OneDrive.
+Previously retired records remain excluded after the removal of world rewind (2026-12-15). Export/restore includes proposals and commit receipts. Startup verifies a local SQLite backup before first creating the gate tables on an existing database; live runtime state and these backups remain outside OneDrive.
 
 The owner's Claude-written story behavior is preserved. This gate does not replace the written choices or alter the current story-mode setting.
 

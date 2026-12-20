@@ -4,7 +4,9 @@ import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {pathToFileURL} from 'node:url';
-import {analyzeWorldImage,estimateTagCostUsd,VISION_TAG_KEY,VISION_TAG_METHOD,buildTagPlanFields} from './vision-engine.mjs';
+import {createHash} from 'node:crypto';
+import {reviewedFigureLayout} from './scene-caption-store.mjs';
+import {analyzeWorldImage,estimateTagCostUsd,VISION_TAG_KEY,VISION_PICTURE_MODEL,buildTagPlanFields,tagSettings} from './vision-engine.mjs';
 import {estimateIdentityCostUsd,VISION_IDENTITY_METHOD} from './vision-identity.mjs';
 import {readAutoCanonConfig} from './auto-canon-gates.mjs';
 import {isPlanningSource} from './media-purpose.mjs';
@@ -69,7 +71,8 @@ async function main(){
     if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'))throw Object.assign(Error('INVALID_IDS_FILE'),{code:'INVALID_IDS_FILE'});}
   try{media=await selectTrialMedia(db,limit,{includePlans:opts.flags.has('--include-plans'),ids});}finally{db.close();}
 
-  const tagCost=estimateTagCostUsd(media.length,{maxTotalUsd:maxUsd});
+  const model=VISION_PICTURE_MODEL,settings=tagSettings(model);
+  const tagCost=estimateTagCostUsd(media.length,{maxTotalUsd:maxUsd,model});
   const identityCost=estimateIdentityCostUsd(media.length,{maxTotalUsd:maxUsd});
   const autoCanon=readAutoCanonConfig(cfg.auto_canon);
   const plan=buildTagPlanFields({
@@ -77,12 +80,12 @@ async function main(){
     prepared_at:new Date().toISOString(),
     database:cfg.database,
     media_root:cfg.mediaRoot,
-    method:VISION_TAG_METHOD,
+    method:tagCost.method,
     identity_method:VISION_IDENTITY_METHOD,
     items:media.map(m=>({media_id:m.id,relative_path:m.relative_path})),
     cost_preview:{tag:tagCost,identity:identityCost},
     auto_canon:autoCanon
-  });
+  },{model});
 
   if(opts.flags.has('--estimate')&&!opts.flags.has('--trial')){
     await fs.writeFile(report,JSON.stringify({kind:'vision-tag-cost-estimate',...plan},null,2));
@@ -103,11 +106,13 @@ async function main(){
     if(!type){results.push({media_id:item.id,status:'skipped',reason:'unsupported_extension'});continue;}
     const bytes=await fs.readFile(file);
     try{
-      const out=await analyzeWorldImage({bytes,contentType:type,apiKey});
-      const usageCost=out.usage?((out.usage.input_tokens/1e6)*2)+((out.usage.output_tokens/1e6)*10):null;
+      const bindingDb=new DatabaseSync(cfg.database,{readOnly:true});let participantLayout;
+      try{participantLayout=reviewedFigureLayout(bindingDb,item.id,createHash('sha256').update(bytes).digest('hex'));}finally{bindingDb.close();}
+      const out=await analyzeWorldImage({bytes,contentType:type,apiKey,model,participantLayout});
+      const usageCost=out.usage?((out.usage.input_tokens/1e6)*settings.cost.input_usd_per_million)+((out.usage.output_tokens/1e6)*settings.cost.output_usd_per_million):null;
       if(usageCost!=null)spent+=usageCost;
       results.push({
-        media_id:item.id,status:'ok',request_id:out.request_id,source_sha256:out.source_sha256,usage:out.usage,
+        media_id:item.id,status:'ok',model:out.model,model_revision:out.model_revision,method:out.method,request_id:out.request_id,source_sha256:out.source_sha256,usage:out.usage,prompt_hash:out.prompt_hash,schema_hash:out.schema_hash,prompt_version:out.prompt_version,participant_layout:out.participant_layout,
         participants:out.raw.scene_details.participants.map(p=>({id:p.id,region:p.region})),
         background:out.raw.background,tag_count:out.raw.tags.length,raw:out.raw
       });
@@ -121,7 +126,9 @@ async function main(){
 
   const payload={
     kind:'vision-tag-trial-result',
-    method:VISION_TAG_METHOD,
+    method:tagCost.method,
+    provider:plan.provider,
+    disclosure:plan.disclosure,
     prepared_at:plan.prepared_at,
     finished_at:new Date().toISOString(),
     database:cfg.database,

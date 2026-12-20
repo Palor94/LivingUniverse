@@ -17,7 +17,7 @@ test('location backgrounds: Grok saves by URL through MCP, desktop upload, Play 
   const fetched=[];
   // Stand-in for the safe public-HTTPS downloader: no network in tests.
   const download=async url=>{fetched.push(url);if(url.includes('broken'))throw Object.assign(new Error('Not a public HTTPS image.'),{status:400});return {stream:Readable.from([url.includes('text')?Buffer.from('not an image'):png]),contentType:'image/png',source:{}};};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null,backgroundTestOptions:{download}});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null,backgroundTestOptions:{download}});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;

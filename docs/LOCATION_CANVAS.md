@@ -67,10 +67,9 @@ under the same world root. Neither read path approves an initial plan.
 
 New HTTP controls are desktop creator routes under `/api/location-canvas`.
 Writes require the existing exact loopback Origin and a dedicated server-held
-CSRF token. The routes and files are not added to the mobile/MCP/gateway
+CSRF token. The routes and files are not added to the private service, MCP or gateway
 allowlists, and no new listener, tunnel, public access or credentials are created.
-Touch support is available when this desktop page is opened on a supported touch
-browser; the restricted mobile editor has not gained a new Locations page.
+The editor runs in the laptop browser.
 
 Up to 5000 design nodes, 300 types and 128 hierarchy levels are validated.
 Version history is retained up to 300 saves; reaching the limit refuses further
@@ -89,5 +88,4 @@ CSRF, stale saves, request replay/conflicts, immutable design history, restart
 persistence, unchanged SQL records/schema/canon and existing asset allowlists.
 Existing location editor/reference and Sogni UI checks also pass. Browser checks
 exercise the actual Locations navigation, new child, save/reload, zoom, title
-dragging and bottom-port connection dragging in an isolated catalogue. Physical
-iPad/iPhone Safari and VoiceOver behavior still needs device testing.
+dragging and bottom-port connection dragging in an isolated catalogue.

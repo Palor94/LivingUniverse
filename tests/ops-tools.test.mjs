@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readOnlyGuard,sandboxStatusGuard} from '../ops/sandbox.mjs';
 import {allowedShotRequest} from '../ops/ui-shots.mjs';
-import {relatedTests} from '../ops/test.mjs';
+import {relatedTests,testArguments} from '../ops/test.mjs';
 import {describe} from '../ops/doctor.mjs';
 
 test('T0 accepts only loopback sandbox reads, never time, travel, AI or outside requests',()=>{
@@ -31,6 +31,16 @@ test('sandbox read-only guard lets reads and database-only writes through',()=>{
     assert.equal(r.status===403,!passes,method+' '+url);
   }
   assert.deepEqual(seen,['GET /api/state','POST /api/play/talk','POST /api/dev/restart','POST /api/dev-tasks']);
+});
+
+test('all test selections and coverage share the six-worker limit',()=>{
+  const files=Array.from({length:9},(_,i)=>`case-${i}.test.mjs`);
+  for(const coverage of [false,true]){
+    const args=testArguments(files,coverage);
+    assert.deepEqual(args.slice(0,2),['--test','--test-concurrency=6']);
+    assert.equal(args.includes('--experimental-test-coverage'),coverage);
+    assert.deepEqual(args.filter(a=>!a.startsWith('--')).map(a=>a.replaceAll('\\','/')),files.map(f=>'tests/'+f));
+  }
 });
 
 test('changed files pick their tests',()=>{
@@ -63,7 +73,7 @@ test('database diff: a new column does not mark every row as changed',async()=>{
 });
 
 test('doctor line shows state and details',()=>{
-  assert.equal(describe({id:'mobile',state:'bad',port:4318}),'✕ mobile     port=4318');
+  assert.equal(describe({id:'private_access',state:'bad',port:4318}),'✕ private_access port=4318');
 });
 
 test('database diff reports counts, columns and keys, never values',async()=>{

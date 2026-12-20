@@ -27,9 +27,9 @@ async function fixture(mode='trusted'){
   const f={temp,root,dataDir,database,config,writeConfig,downloads:()=>downloads,advance:ms=>{time+=ms;}};
   const sources=new Map([['https://files.example/good',png],['https://files.example/bad',Buffer.from('not an image')]]);f.sources=sources;
   f.boot=async()=>{
-    f.app=await createApp({root,dataDir,mcpWrites:config,mobile:{enabled:true,origin:config.origin,login:config.login},importTestOptions:{clock:()=>time,download:async(url)=>{downloads++;if(!sources.has(url))throw new ImportError('DOWNLOAD_FAILED','Fixture download unavailable.',502);return {stream:f.downloadStream?await f.downloadStream():Readable.from([sources.get(url)]),contentType:'image/png',source:{kind:'url',source_origin:'https://files.example',source_path:'/fixture'}};}}});
-    await new Promise(r=>f.app.server.listen(0,'127.0.0.1',r));await new Promise(r=>f.app.mobileServer.listen(0,'127.0.0.1',r));
-    f.base='http://127.0.0.1:'+f.app.server.address().port;f.remote='http://127.0.0.1:'+f.app.mobileServer.address().port;
+    f.app=await createApp({root,dataDir,mcpWrites:config,privateAccess:{enabled:true,origin:config.origin,login:config.login},importTestOptions:{clock:()=>time,download:async(url)=>{downloads++;if(!sources.has(url))throw new ImportError('DOWNLOAD_FAILED','Fixture download unavailable.',502);return {stream:f.downloadStream?await f.downloadStream():Readable.from([sources.get(url)]),contentType:'image/png',source:{kind:'url',source_origin:'https://files.example',source_path:'/fixture'}};}}});
+    await new Promise(r=>f.app.server.listen(0,'127.0.0.1',r));await new Promise(r=>f.app.privateServer.listen(0,'127.0.0.1',r));
+    f.base='http://127.0.0.1:'+f.app.server.address().port;f.remote='http://127.0.0.1:'+f.app.privateServer.address().port;
     await fs.writeFile(writeConfig,JSON.stringify({...config,app_url:f.base}));f.writer=await createWriteClient({database,writeConfig});f.reader=await createCatalogue({database,mediaRoot:root});
   };
   f.stop=async()=>{f.reader.close();await f.app.close();};f.close=async()=>{await f.stop();await fs.rm(temp,{recursive:true,force:true});};await f.boot();
@@ -147,11 +147,11 @@ test('authentication and review policy cover new operations; private page uses i
     }
     const identity={'Tailscale-User-Login':f.config.login},session=await (await fetch(f.remote+'/api/session',{headers:identity})).json(),url=f.remote+'/api/media-imports/'+p.import_id+'/uploads';
     const headers={...identity,Origin:f.config.origin,'X-LU-CSRF':session.csrf,'Content-Type':'application/json'};
-    const mobile=async(operation,a,h=headers,route=url)=>{const response=await fetch(route,{method:'PUT',headers:h,body:JSON.stringify({operation,arguments:a})});return {status:response.status,data:await response.json()};};
-    const {import_id,...a}=args;assert.equal((await mobile('begin',a,{...headers,'X-LU-CSRF':'wrong'})).status,403);assert.equal((await mobile('begin',a,{...headers,Origin:'https://evil.example'})).status,403);assert.equal((await mobile('begin',a,{...headers,'Tailscale-User-Login':'other'})).status,403);
-    const u=(await mobile('begin',a)).data;assert.ok(u.upload_id);
-    const other=await f.begin('other_private_import');assert.equal((await mobile('chunk',{upload_id:u.upload_id,offset:0,data_base64:png.toString('base64')},headers,f.remote+'/api/media-imports/'+other.import_id+'/uploads')).status,403);
-    assert.equal((await mobile('chunk',{upload_id:u.upload_id,offset:0,data_base64:png.toString('base64')})).status,200);assert.equal((await mobile('finalize',{upload_id:u.upload_id})).data.status,'committed');
+    const uploadRequest=async(operation,a,h=headers,route=url)=>{const response=await fetch(route,{method:'PUT',headers:h,body:JSON.stringify({operation,arguments:a})});return {status:response.status,data:await response.json()};};
+    const {import_id,...a}=args;assert.equal((await uploadRequest('begin',a,{...headers,'X-LU-CSRF':'wrong'})).status,403);assert.equal((await uploadRequest('begin',a,{...headers,Origin:'https://evil.example'})).status,403);assert.equal((await uploadRequest('begin',a,{...headers,'Tailscale-User-Login':'other'})).status,403);
+    const u=(await uploadRequest('begin',a)).data;assert.ok(u.upload_id);
+    const other=await f.begin('other_private_import');assert.equal((await uploadRequest('chunk',{upload_id:u.upload_id,offset:0,data_base64:png.toString('base64')},headers,f.remote+'/api/media-imports/'+other.import_id+'/uploads')).status,403);
+    assert.equal((await uploadRequest('chunk',{upload_id:u.upload_id,offset:0,data_base64:png.toString('base64')})).status,200);assert.equal((await uploadRequest('finalize',{upload_id:u.upload_id})).data.status,'committed');
   }finally{await f.close();}
 });
 
@@ -248,5 +248,29 @@ test('cancellation blocks delayed downloads; an active receiver is busy and reta
     let processing=false;for(let i=0;i<100;i++){try{processing=(await fs.readdir(path.join(f.dataDir,'import-staging'))).length>0;}catch{}if(processing)break;await new Promise(r=>setTimeout(r,10));}
     assert.equal(processing,true);await assert.rejects(f.call('cancel_media_import',{import_id:active.import_id}),{code:'BUSY'});
     stream.end();const saved=await saving;assert.equal(saved.items[0].status,'committed');assert.equal((await f.call('cancel_media_import',{import_id:active.import_id})).items.committed,1);
+  }finally{await f.close();}
+});
+
+test('Sogni delegated tool loop saves a workspace image to both characters and reads the receipt',async()=>{
+  const {saveImage,bindMediaPaths}=await import('../mcp/sogni-media.mjs');
+  const {delegate}=await import('../mcp/sogni-bridge.mjs');
+  const f=await fixture();
+  try{
+    await fs.writeFile(path.join(f.temp,'render.png'),png);
+    await assert.rejects(bindMediaPaths(f.temp,{ref:'../private.png'}),{code:'INVALID_ARGUMENT'});
+    const args={filename:'render.png',character_ids:f.characters,request_key:'sogni_fixture_001'};
+    const save=()=>saveImage(f.temp,args,(n,a)=>f.writer.call(n,a));
+    let step=0;
+    const transport=async(url,request)=>{
+      const messages=JSON.parse(request.body).messages;
+      if(step++===0)return Response.json({choices:[{message:{role:'assistant',tool_calls:[{id:'save1',type:'function',function:{name:'execute',arguments:JSON.stringify({name:'sogni_save_image',arguments_json:JSON.stringify(args)})}}]}}]});
+      const saved=JSON.parse(messages.at(-1).content).receipt;
+      assert.equal(saved.sha256,sha(png));
+      assert.equal((await f.reader.call('get_media',{media_id:saved.media_id})).data.characters.length,2);
+      return Response.json({choices:[{message:{role:'assistant',content:saved.media_id}}]});
+    };
+    const result=await delegate('Save the fixture picture',{tools:[{name:'sogni_save_image'}],call:save},'fixture',transport);
+    assert.equal(result.status,'completed');
+    assert.equal((await save()).data.receipt.media_id,result.reply);
   }finally{await f.close();}
 });

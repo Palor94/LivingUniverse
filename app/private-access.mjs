@@ -1,0 +1,161 @@
+import http from 'node:http';
+import {randomBytes} from 'node:crypto';
+import {promises as fs} from 'node:fs';
+
+// Authenticated Tailscale approval links. This listener never proxies desktop requests.
+export function createPrivateServer({config,one,characterCrops=null,desktopOrigin=()=>null,characterRename=null,mcpChanges=null,ghostProfiles=null,profileProposalMerge=null,mediaImports=null,imageGeneration=null,grokConnections=null,referencePreview=null,isBusy=()=>false}){
+  if(config?.enabled!==true)return null;
+  const origin=new URL(config.origin);
+  if(origin.protocol!=='https:'||!origin.hostname.endsWith('.ts.net')||origin.port||origin.pathname!=='/'||origin.search||origin.hash||origin.username||origin.password)throw Error('Private access requires one exact HTTPS .ts.net origin.');
+  if(typeof config.login!=='string'||!config.login.trim())throw Error('Private access requires an explicitly allowed Tailscale login.');
+  const login=config.login.trim().toLowerCase(),csrf=randomBytes(32).toString('hex');
+  const fail=(message,status=400)=>Object.assign(Error(message),{status});
+  function character(id){const c=one('SELECT c.id,c.name FROM characters c LEFT JOIN character_ui u ON u.character_id=c.id WHERE c.id=? AND u.merged_into IS NULL',id);if(!c)throw fail('Character not found.',404);return c;}
+  const server=http.createServer(async(req,res)=>{
+    const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"};
+    const json=(value,status=200)=>{res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
+    try{
+      if(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress))throw fail('Access must pass through the local Tailscale Serve proxy.',403);
+      const localHost='127.0.0.1:'+server.address().port;
+      if(![origin.host,localHost].includes(req.headers.host))throw fail('Untrusted Host.',403);
+      if(String(req.headers['tailscale-user-login']||'').toLowerCase()!==login)throw fail('Your Tailscale identity is not authorized.',403);
+      const url=new URL(req.url,origin),p=url.pathname;
+      const cropAdminRoute=p.match(/^\/api\/admin\/reference-crops\/([a-f0-9-]{36})\/([a-f0-9-]{36})\/(face|body|detail|general)(?:\/(approve|undo))?$/i);
+      if(p==='/api/admin/reference-crops/session'||cropAdminRoute){
+        if(!characterCrops)throw fail('Administrator crop approval is not enabled.',403);
+        const caller=req.headers.origin,localCreator=desktopOrigin();
+        if(!caller||![origin.origin,localCreator].includes(caller))throw fail('Untrusted administrator Origin.',403);
+        headers['Access-Control-Allow-Origin']=caller;headers.Vary='Origin';
+        if(req.method==='OPTIONS'){
+          if(req.headers['access-control-request-method']!=='PUT'||String(req.headers['access-control-request-headers']||'').toLowerCase().split(',').map(v=>v.trim()).some(v=>!['content-type','x-lu-crop-csrf'].includes(v)))throw fail('Unsupported administrator preflight.',403);
+          res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'GET, PUT','Access-Control-Allow-Headers':'Content-Type, X-LU-Crop-CSRF'});return res.end();
+        }
+        if(p.endsWith('/session')&&req.method==='GET')return json({csrf,actor:login,role:'admin'});
+        if(cropAdminRoute){const [,mid,cid,role,operation]=cropAdminRoute;
+          if(req.method==='GET'&&!operation)return json(await characterCrops.context(mid,cid,role));
+          if(req.method!=='PUT'||!operation)throw fail('Unsupported administrator crop action.',405);
+          if(req.headers['x-lu-crop-csrf']!==csrf)throw fail('Reload the administrator session before saving.',403);
+          if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail('Expected JSON.',415);
+          const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>16384)throw fail('Crop request is too large.',413);chunks.push(chunk);}let args;try{args=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));}catch{throw fail('Invalid JSON.');}
+          if(isBusy())throw fail('A catalogue operation is active. Retry shortly.',409);
+          return json(await characterCrops[operation](mid,cid,role,args,login));
+        }
+        throw fail('Unsupported administrator crop action.',405);
+      }
+      if(req.headers.origin&&req.headers.origin!==origin.origin)throw fail('Untrusted Origin.',403);
+      const reviewPage=/^\/mcp-change\/[0-9a-f-]{36}$/i.test(p),referenceReview=/^\/mcp-reference\/[0-9a-f-]{36}$/i.test(p);
+      const importPage=/^\/media-import\/[0-9a-f-]{36}$/i.test(p),connectPage=/^\/grok-connect\/[0-9a-f]{32}$/i.test(p);
+      const renamePage=p==='/character-rename.html';
+      const ghostPage=/^\/ghost-profile\/[0-9a-f-]{36}$/i.test(p);
+      const ghostApi=/^\/api\/characters\/[0-9a-f-]{36}\/ghost(?:\/manual|\/merge\/(?:prepare|execute)|\/proposals(?:\/[0-9a-f-]{36}\/decision)?)?$/i.test(p);
+      const generationPage=/^\/image-generation\/[0-9a-f-]{36}$/i.test(p);
+      const previewRoute=p.match(/^\/approved-preview\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i);
+      const originalRoute=/^\/media-original\/([a-fA-F0-9-]{36})$/.exec(p);
+      const entryNavigation=req.method==='GET'&&(p==='/media-imports'||reviewPage||referenceReview||importPage||connectPage||generationPage||ghostPage||renamePage||previewRoute||originalRoute)&&req.headers['sec-fetch-mode']==='navigate'&&req.headers['sec-fetch-dest']==='document';
+      if(req.headers['sec-fetch-site']==='cross-site'&&!entryNavigation)throw fail('Cross-site request blocked.',403);
+      if(!['GET','PUT'].includes(req.method)&&!(req.method==='POST'&&ghostApi&&ghostProfiles))throw fail('This operation is not available here.',405);
+      if(req.method==='GET'&&['/i18n.js','/private-access.css'].includes(p)){
+        const content=await fs.readFile(new URL('./public'+p,import.meta.url));
+        res.writeHead(200,{...headers,'Content-Type':p.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});return res.end(content);
+      }
+      if(req.method!=='GET'&&imageGeneration?.isBusy()&&!p.startsWith('/api/image-generation/'))throw fail('An approved image generation is running. Retry shortly.',409);
+      const upload=p.match(/^\/api\/media-imports\/([a-f0-9-]{36})\/items\/([A-Za-z0-9_-]{8,128})$/i);
+      if(upload&&req.method==='PUT'&&mediaImports){
+        if(req.headers.origin!==origin.origin||req.headers['x-lu-csrf']!==csrf)throw fail('Reload the upload page before saving.',403);
+        if(isBusy())throw fail('A catalogue file operation is running. Retry shortly.',409);
+        let uploadName;try{uploadName=decodeURIComponent(req.headers['x-lu-filename']||'selected media');}catch{throw fail('Invalid file name header.');}
+        try{return json(await mediaImports.receive(upload[1],upload[2],req,{name:uploadName,contentType:req.headers['content-type'],expectedSha256:req.headers['x-lu-sha256']}));}
+        catch(e){return json({code:e.code||'IMPORT_UNAVAILABLE',error:e.status?e.message:'The upload could not finish. Retry this same file.'},e.status||500);}
+      }
+      let body={};
+      if(req.method!=='GET'){
+        if(req.headers.origin!==origin.origin||req.headers['x-lu-csrf']!==csrf)throw fail('Reload the editor before saving.',403);
+        if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail('Expected JSON.',415);
+        const chunks=[];let size=0;const maxBody=/^\/api\/media-imports\/[a-f0-9-]{36}\/uploads$/i.test(p)?400000:200000;for await(const chunk of req){size+=chunk.length;if(size>maxBody)throw fail('Edit is too large.',413);chunks.push(chunk);}
+        try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail('Invalid JSON.');}
+        if(!body||Array.isArray(body)||typeof body!=='object')throw fail('Invalid edit.');
+        if(isBusy())throw fail('The desktop is organizing folders. Your draft is retained; retry shortly.',409);
+      }
+      if(characterRename){
+        const rename=p.match(/^\/api\/character-renames\/([a-f0-9-]{36})(?:\/(decision|undo))?$/i);
+        if(p==='/api/character-renames'&&req.method==='GET')return json({csrf,history:[]});
+        if(rename&&req.method==='GET'&&!rename[2])return json(characterRename.get({plan_id:rename[1],offset:Number(url.searchParams.get('offset')||0),limit:100},true));
+        if(rename&&req.method==='PUT'&&rename[2]==='decision')return json(await characterRename.decide(rename[1],body,login));
+        if(rename&&req.method==='PUT'&&rename[2]==='undo')return json(await characterRename.prepareUndo({...body,plan_id:rename[1]}));
+        if(req.method==='GET'&&(renamePage||p==='/app-routes.js'||p==='/character-rename.js'||p==='/character-rename.css')){const file=renamePage?'character-rename.html':p.slice(1);const content=await fs.readFile(new URL('./public/'+file,import.meta.url));res.writeHead(200,{...headers,'Content-Type':renamePage?'text/html; charset=utf-8':p.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});return res.end(content);}
+      }
+      if(profileProposalMerge&&await profileProposalMerge.handle({p,req,body,json,actor:login}))return;
+      if(ghostProfiles){
+        const ghost=p.match(/^\/api\/characters\/([0-9a-f-]{36})\/ghost(?:\/manual|\/proposals(?:\/([0-9a-f-]{36})\/decision)?)?$/i);
+        if(ghost){const c=character(ghost[1]);if(req.method==='GET'&&p.endsWith('/ghost'))return json({...ghostProfiles.get(ghost[1]),character_name:c.name});if(req.method==='POST'&&p.endsWith('/manual'))return json(ghostProfiles.saveManual(ghost[1],body,login));if(req.method==='POST'&&p.endsWith('/proposals'))return json(ghostProfiles.propose(ghost[1],body));if(req.method==='POST'&&ghost[2])return json(ghostProfiles.decide(ghost[1],ghost[2],body,login));throw fail('Nem támogatott szellemprofil-művelet.',405);}
+        if(p==='/api/ghost-template'){if(req.method==='GET')return json(ghostProfiles.template());if(req.method==='PUT')return json(ghostProfiles.saveTemplate(body,login));}
+        if(req.method==='GET'&&(ghostPage||['/ghost-review.js','/ghost-profile.js','/profile-autosave.js','/profile-appearance-guide.js','/ghost-import.js','/ghost-review.css'].includes(p))){
+          const file=ghostPage?'ghost-review.html':p.slice(1);if(ghostPage)character(p.split('/').at(-1));const content=await fs.readFile(new URL('./public/'+file,import.meta.url));res.writeHead(200,{...headers,'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});return res.end(content);
+        }
+      }
+      if(p==='/api/session'&&req.method==='GET')return json({csrf,login});
+      const chunkUpload=p.match(/^\/api\/media-imports\/([a-f0-9-]{36})\/uploads$/i);
+      if(chunkUpload&&req.method==='PUT'&&mediaImports){
+        try{
+          if(Object.keys(body).some(k=>!['operation','arguments'].includes(k)))throw fail('Unexpected upload fields.');
+          const args=body.arguments||{};
+          if(body.operation==='begin'){if(Object.hasOwn(args,'import_id'))throw fail('The upload page selects the import.');return json(await mediaImports.uploads.begin({...args,import_id:chunkUpload[1]}));}
+          if(mediaImports.uploads.inspect(args.upload_id).import_id!==chunkUpload[1])throw fail('This upload belongs to a different import.',403);
+          if(body.operation==='chunk')return json(await mediaImports.uploads.chunk(args));
+          if(body.operation==='finalize')return json(await mediaImports.uploads.finalize(args));
+          throw fail('Unsupported upload operation.');
+        }catch(e){return json({code:e.code||'IMPORT_UNAVAILABLE',error:e.status?e.message:'The upload could not finish. Retry this same file.'},e.status||500);}
+      }
+      if(imageGeneration){
+        const generation=p.match(/^\/api\/image-generation\/([a-f0-9-]{36})(?:\/(decision|execute|withdraw))?$/i);
+        if(generation){try{
+          if(req.method==='GET'&&!generation[2])return json(imageGeneration.view(generation[1]));
+          if(req.method==='PUT'&&generation[2]==='decision')return json(await imageGeneration.decide(generation[1],body,login));
+          if(req.method==='PUT'&&generation[2]==='execute'){if(Object.keys(body).length)throw fail('No execution arguments are accepted.');return json(await imageGeneration.execute(generation[1]));}
+          if(req.method==='PUT'&&generation[2]==='withdraw')return json(imageGeneration.withdraw(generation[1],body,login));
+          throw fail('Unsupported generation operation.',405);
+        }catch(e){return json({code:e.code||'GENERATION_UNAVAILABLE',error:e.status?e.message:'Generation could not be processed.'},e.status||500);}}
+        if(req.method==='GET'&&(generationPage||p==='/image-generation.js'||p==='/image-generation.css')){
+          const name=generationPage?'image-generation.html':p.slice(1),content=await fs.readFile(new URL('./public/'+name,import.meta.url));
+          res.writeHead(200,{...headers,'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css':'text/javascript'});return res.end(content);
+        }
+      }
+      if((previewRoute||originalRoute)&&referencePreview&&req.method==='GET'){try{const content=await referencePreview(previewRoute?.[1]||null,previewRoute?.[2]||originalRoute[1],url.searchParams.get('run_id'),url.searchParams.get('reference_id'));const extension={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/bmp':'bmp'}[content.mimeType];if(!extension)throw Error('Unsupported original');res.writeHead(200,{...headers,'Content-Type':content.mimeType,'Content-Disposition':'inline; filename="original-reference.'+extension+'"','Content-Length':content.bytes.length,'X-Content-SHA256':content.sha256});return res.end(content.bytes);}catch{return json({error:'This original image could not be verified. No image or reference was changed.'},409);}}
+      const connection=p.match(/^\/api\/grok-connections\/([a-f0-9]{32})$/i);
+      if(connection&&grokConnections){if(req.method==='GET')return json(await grokConnections.view(connection[1]));if(req.method==='PUT')return json(await grokConnections.decide(connection[1],body,login));throw fail('Use the private connection page.',405);}
+      if(grokConnections&&req.method==='GET'&&(connectPage||p==='/grok-connect.js')){const content=await fs.readFile(new URL('./public/'+(connectPage?'grok-connect.html':'grok-connect.js'),import.meta.url));res.writeHead(200,{...headers,'Content-Type':connectPage?'text/html; charset=utf-8':'text/javascript'});return res.end(content);}
+      if(mediaImports&&p==='/api/media-imports'&&req.method==='GET'){
+        try{const args=Object.fromEntries(url.searchParams);for(const k of ['limit','offset'])if(args[k]!==undefined)args[k]=Number(args[k]);return json(mediaImports.list(args));}catch(e){return json({code:e.code||'INVALID_ARGUMENT',error:e.status?e.message:'Could not list imports.'},e.status||500);}
+      }
+      const cancelImport=p.match(/^\/api\/media-imports\/([a-f0-9-]{36})\/cancel$/i);
+      if(mediaImports&&cancelImport&&req.method==='PUT'){
+        try{if(Object.keys(body).length)throw fail('No cancellation fields are accepted.');return json(await mediaImports.cancel({import_id:cancelImport[1]}));}catch(e){return json({code:e.code||'IMPORT_UNAVAILABLE',error:e.status?e.message:'Could not cancel the import.'},e.status||500);}
+      }
+      if(mediaImports&&req.method==='GET'&&['/media-imports','/media-imports.js'].includes(p)){const html=p==='/media-imports',content=await fs.readFile(new URL('./public/'+(html?'media-imports.html':'media-imports.js'),import.meta.url));res.writeHead(200,{...headers,'Content-Type':html?'text/html; charset=utf-8':'text/javascript'});return res.end(content);}
+      const importStatus=p.match(/^\/api\/media-imports\/([a-f0-9-]{36})$/i);
+      if(importStatus&&req.method==='GET'&&mediaImports)return json(mediaImports.view(importStatus[1]));
+      if(mediaImports&&req.method==='GET'&&(importPage||p==='/media-import.js')){const content=await fs.readFile(new URL('./public/'+(importPage?'media-import.html':'media-import.js'),import.meta.url));res.writeHead(200,{...headers,'Content-Type':importPage?'text/html; charset=utf-8':'text/javascript'});return res.end(content);}
+      const change=p.match(/^\/api\/mcp-changes\/([0-9a-f-]{36})$/i);
+      if(change&&mcpChanges){
+        if(req.method==='GET')return json(mcpChanges.view(change[1]));
+        if(req.method==='PUT')return json(mcpChanges.decide(change[1],body,login));
+        throw fail('Use the approval page to review this change.',405);
+      }
+      const referenceChange=p.match(/^\/api\/mcp-reference-changes\/([0-9a-f-]{36})$/i);
+      if(referenceChange&&mcpChanges){
+        if(req.method==='GET')return json(mcpChanges.referenceView(referenceChange[1]));
+        if(req.method==='PUT')return json(await mcpChanges.reviewReferences(referenceChange[1],body,login));
+        throw fail('Use the private approval page to review this reference selection.',405);
+      }
+      const referenceImage=p.match(/^\/api\/mcp-reference-preview\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i);
+      if(referenceImage&&mcpChanges&&req.method==='GET'){
+        const preview=await mcpChanges.previewReference(referenceImage[1],referenceImage[2],url.searchParams.get('side')||'after',url.searchParams.get('reference_id'));if(!preview?.bytes)throw fail('No verified preview is available.',404);
+        res.writeHead(200,{...headers,'Content-Type':['image/jpeg','image/png'].includes(preview.mimeType)?preview.mimeType:'image/jpeg','Content-Disposition':'inline; filename="reference-proposal"','Content-Length':preview.bytes.length});return res.end(preview.bytes);
+      }
+      if(mcpChanges&&req.method==='GET'&&(reviewPage||p==='/mcp-change.js')){const content=await fs.readFile(new URL('./public/'+(reviewPage?'mcp-change.html':'mcp-change.js'),import.meta.url));res.writeHead(200,{...headers,'Content-Type':reviewPage?'text/html; charset=utf-8':'text/javascript'});return res.end(content);}
+      if(mcpChanges&&req.method==='GET'&&(referenceReview||p==='/mcp-reference.js')){const file=referenceReview?'mcp-reference.html':'mcp-reference.js',content=await fs.readFile(new URL('./public/'+file,import.meta.url));res.writeHead(200,{...headers,'Content-Type':referenceReview?'text/html; charset=utf-8':'text/javascript'});return res.end(content);}
+      throw fail('This operation is not available here.',404);
+    }catch(err){json({error:err.status?err.message:'The edit could not be saved. Your local draft is retained.'},err.status||500);}
+  });
+  return server;
+}

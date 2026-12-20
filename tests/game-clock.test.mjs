@@ -30,7 +30,7 @@ test('waiting moves the play clock; the AI cost cap still counts real days',asyn
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-clock-')),root=path.join(temp,'resources');await fs.mkdir(root);let app;
   const real=new Date(2026,10,12,10,0);
   try{
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,worldClock:()=>real});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,worldClock:()=>real});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const base='http://127.0.0.1:'+app.server.address().port;
     const api=async(route,body)=>{const r=await fetch(base+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),v=await r.json();if(!r.ok)throw Object.assign(Error(v.error),{status:r.status});return v;};
     await api('/api/characters',{name:'Palor'});
@@ -67,12 +67,4 @@ test('break cap (2026-11-23): a break runs on only to the next 07:00, play conti
   real=new Date(real.getTime()+3*3600_000);assert.equal(c.now().getHours(),10);
   // With the world engine always on the world really lives in real time: no cap.
   engineOn=true;real=new Date(real.getTime()+48*3600_000);assert.equal(c.now().getHours(),10);assert.equal(c.now().getDate(),27);
-});
-
-test('break cap: an owner rewind anchors the hold at the rewound moment',()=>{
-  const s=store();let real=new Date(2026,10,23,12,0);
-  const c=createGameClock({...s,realNow:()=>real});
-  c.rewindTo(new Date(2026,10,20,23,0).toISOString());
-  real=new Date(2026,10,25,12,0);
-  assert.equal(c.now().getDate(),21);assert.equal(c.now().getHours(),7);
 });

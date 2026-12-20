@@ -1,9 +1,10 @@
 import {generateSogniImage,estimateSogniImage} from './sogni-provider.mjs';
+import {seedreamModel,seedreamImage} from './seedream-provider.mjs';
 // Provider URLs and request shapes are application-owned, never tool arguments.
 export const imageProviderSpecs=Object.freeze({
   openai:{endpoint:'https://api.openai.com/v1/images/edits',key:'OPENAI_API_KEY',models:['gpt-image-2.5-sunburst','gpt-image-2.5-flare','gpt-image-2','gpt-image-1.5'],maxReferences:16},
   xai:{endpoint:'https://api.x.ai/v1/images/edits',key:'XAI_API_KEY',models:['grok-imagine-image-2.0'],maxReferences:5},
-  sogni:{key:'SOGNI_API_KEY',models:['krea-identity-edit','dark-beast-krea2-identity-edit','qwen','qwen-lightning','flux-3-klein','gpt-image-2','gpt-image-2.5-sunburst','gpt-image-2.5-flare'],maxReferences:16,referenceLimits:{'krea-identity-edit':2,'dark-beast-krea2-identity-edit':2,qwen:3,'qwen-lightning':3,'flux-3-klein':10}}
+  sogni:{key:'SOGNI_API_KEY',models:['seedream-5-5-uncensored','krea-identity-edit','dark-beast-krea2-identity-edit','qwen','qwen-lightning','flux-3-klein','gpt-image-2','gpt-image-2.5-sunburst','gpt-image-2.5-flare'],maxReferences:16,referenceLimits:{'seedream-5-5-uncensored':10,'krea-identity-edit':2,'dark-beast-krea2-identity-edit':2,qwen:3,'qwen-lightning':3,'flux-3-klein':10}}
 });
 export class GenerationError extends Error{constructor(code,message,status=400){super(message);this.code=code;this.status=status;}}
 export const sogniTextModels=Object.freeze(['krea-2-turbo','z-turbo','z-image','flux-3-klein','dark-beast-krea2','qwen-2512','qwen-2512-lightning','gpt-image-2','gpt-image-2.5-sunburst','gpt-image-2.5-flare']);
@@ -30,13 +31,15 @@ export async function estimateProviderImage({manifest,references,config,env=proc
   const current=configuredImageProviders(config,env).sogni;
   if(manifest.provider!=='sogni'||!current.available||current.model!==manifest.model)throw issue('PROVIDER_DISABLED','Sogni is not enabled for this plan.',403);
   if(!references.length||references.length>current.max_references)throw issue('REFERENCE_LIMIT','Choose supported approved references.');
+  if(manifest.model===seedreamModel)return seedreamImage({manifest,references,apiKey:env.SOGNI_API_KEY,estimate:true,...options});
   return estimateSogniImage({manifest,references,apiKey:env.SOGNI_API_KEY,...options});
 }
-export async function generateProviderImage({manifest,references,config,env=process.env,fetchImpl=fetch,requestKey,onProviderJob,sogniOptions={}}){
+export async function generateProviderImage({manifest,references,config,env=process.env,fetchImpl=fetch,requestKey,onProviderJob,onProviderSubmit,onProviderReady,sogniOptions={}}){
   const spec=imageProviderSpecs[manifest.provider],current=configuredImageProviders(config,env)[manifest.provider];
   if(!spec||!current?.available||current.model!==manifest.model)throw issue('PROVIDER_DISABLED','This provider/model is not enabled in protected local configuration.',403);
   if(!references.length||references.length>current.max_references)throw issue('REFERENCE_LIMIT','The selected provider cannot accept this reference count.');
   if(manifest.provider==='sogni'&&(JSON.stringify(manifest.loras??[])!==JSON.stringify(current.loras)||JSON.stringify(manifest.lora_strengths??[])!==JSON.stringify(current.lora_strengths)))throw issue('PROVIDER_CHANGED','Sogni LoRA settings changed; prepare a fresh plan for approval.',409);
+  if(manifest.provider==='sogni'&&manifest.model===seedreamModel)return seedreamImage({manifest,references,apiKey:env[spec.key],onProviderJob,onProviderSubmit,onProviderReady,...sogniOptions});
   if(manifest.provider==='sogni')return generateSogniImage({manifest,references,apiKey:env[spec.key],fetchImpl,requestKey,onProviderJob,...sogniOptions});
   const images=references.map(({bytes,contentType})=>'data:'+contentType+';base64,'+bytes.toString('base64'));
   const payload=manifest.provider==='openai'

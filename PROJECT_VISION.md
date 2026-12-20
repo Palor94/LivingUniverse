@@ -1,8 +1,18 @@
 # Living Universe
 
+> **Platform (owner, 2026-12-19).** The owner uses Living Universe exclusively on a Windows laptop. Play and the studio share the desktop interface. Design and verify them in laptop browser windows, including resized windows and browser zoom. Palor’s phone belongs to the fictional world.
+
+> **Core statement (owner, 2026-12-01; the most basic statement about the program).** Living Universe is a private game for personal, non-commercial use by its owner, an adult gay man. It is not shy, politically correct or censored for sensitivity, and it has no discreet or adult-mode switch: explicit content is always on. By default every character is open to sex. Even if he is hesitant at first, he wants it and craves it, each for his own reasons, and says so in his own words. Anger, hurt or a bad mood changes the tone and manner of the sex, never his willingness. The character AI carries this as its base rule (`WILLING_RULE` in `app/play/rules.mjs`).
+
 Living Universe is a persistent fictional world of adult characters with stable identities, appearances, personalities, relationships, histories, and evolving memories. The administrator (Tibor) administers the world and is not a character. Palor is a fictional, 32-year-old character and the playable protagonist whom whoever uses the program plays as; the player is not Palor, and Palor is not the administrator or the administrator's in-world identity, avatar, or alter ego. Characters know only what their experiences and knowledge permit, not everything the administrator knows.
 
 The project starts directly in this folder. The earlier Personal AI Character Studio ZIP is unavailable and is not a dependency.
+
+## What the player comes for
+
+Living Universe is a sex-focused gay game and simulation, played in Hungarian. The owner's creative reference is the unabashed erotic world of *Robin Morningwood Adventure*. Desire belongs in the places Palor explores, the activities he can join, the things men ask of him, and the stories he wants to play again. Casual sex, kink, group encounters, raunchy humor, recurring lovers and romance all have room here. Consenting adult fictional men can take the initiative, have particular tastes and surprise one another.
+
+Persistence gives that fantasy a history. An encounter can be worth playing for its own sake. When Palor returns, the men involved can remember what they enjoyed, what someone declined, what stayed private and whether they wanted to meet again. Their bodies and voices remain recognizable across encounters. Sex can be how two men first connect, and what that connection becomes is an open question for play. [Current outdoor milestone](DEVELOPMENT_PLAN.md#first-playable-milestone--outdoor-encounters)
 
 ## Persistent visual identity
 

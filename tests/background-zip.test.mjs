@@ -79,7 +79,7 @@ test('background zip matcher: exact name clashing with a short name, archived pl
 test('background zip import over HTTP: placed, duplicate, unmatched, refused, no overwrite, journal',async t=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-bgzip-')),root=path.join(temp,'media'),dataDir=path.join(temp,'data');
   await fs.mkdir(root);await fs.mkdir(dataDir);
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;

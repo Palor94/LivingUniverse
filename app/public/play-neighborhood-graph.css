@@ -1,0 +1,126 @@
+/* Keep the links aligned with their cells at any drawer width. The board
+   never needs a horizontal scrollbar, including when names wrap. */
+.lu-neighborhood-graph .ng-board{
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:minmax(87px,1fr);
+  min-height:100%;
+  place-items:center;
+  border-radius:12px;
+  background:
+    repeating-radial-gradient(ellipse at 18% 110%,transparent 0 11px,#f6d2b30c 12px,transparent 13px 15px),
+    #302734;
+}
+.lu-neighborhood-graph .ng-board:has(+.ng-extra){
+  grid-auto-rows:minmax(77px,1fr);
+  min-height:calc(100% - 38px);
+}
+.lu-neighborhood-graph .ng-board:has(+.ng-extra) button.ng-stop{padding-block:3px}
+.lu-neighborhood-graph .ng-board button.ng-stop:only-of-type{grid-column:1 / -1;width:50%}
+.lu-neighborhood-graph .ng-board:has(button:only-of-type)>span{display:none}
+.lu-neighborhood-graph .ng-lines{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:-1;
+  pointer-events:none;
+  fill:none;
+}
+.lu-neighborhood-graph .ng-lines path{
+  vector-effect:non-scaling-stroke;
+  stroke-linecap:round;
+  stroke:#d4c3b9;
+  stroke-width:2px;
+  stroke-dasharray:4 5;
+}
+.lu-neighborhood-graph .ng-lines .ng-trail{
+  stroke:var(--lu-road-gold);
+  stroke-width:3px;
+  stroke-dasharray:none;
+}
+.lu-neighborhood-graph button.ng-stop{
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:center;
+  gap:1px;
+  box-sizing:border-box;
+  width:82%;
+  min-width:0;
+  min-height:48px;
+  padding:5px 8px;
+  border:1px solid #716172;
+  border-radius:11px;
+  box-shadow:0 3px 8px #170e1b5c;
+  background:#231c26;
+  color:var(--lu-road-paper);
+  text-align:center;
+  font:600 13px/16px "Segoe UI",system-ui,sans-serif;
+  cursor:pointer;
+}
+.lu-neighborhood-graph .ng-stop strong{
+  display:-webkit-box;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+  white-space:normal;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  font:inherit;
+}
+.lu-neighborhood-graph .ng-meta,.lu-neighborhood-graph .ng-people{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:4px;
+  white-space:nowrap;
+  font-size:11.5px;
+  line-height:14px;
+  color:var(--lu-road-muted);
+}
+.lu-neighborhood-graph .ng-meta span,.lu-neighborhood-graph .ng-people span{
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.lu-neighborhood-graph .ng-meta span:empty{display:none}
+.lu-neighborhood-graph .ng-meta span:first-child{color:var(--lu-road-gold)}
+.lu-neighborhood-graph .ng-meta span:last-child{flex:none;font-variant-numeric:tabular-nums}
+.lu-neighborhood-graph .ng-people,.lu-neighborhood-graph .ng-goal .ng-meta span:first-child{color:var(--lu-road-pink)}
+.lu-neighborhood-graph .ng-people::before{
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+  flex:none;
+}
+.lu-neighborhood-graph button.ng-via{border-color:var(--lu-road-gold)}
+.lu-neighborhood-graph button.ng-goal{
+  border-color:var(--lu-road-pink);
+  box-shadow:0 0 0 1px var(--lu-road-pink),0 0 18px #ff92ae24;
+}
+.lu-neighborhood-graph button.ng-here{
+  color:#291d29;
+  background:var(--lu-road-gold);
+  border-color:var(--lu-road-gold);
+}
+.lu-neighborhood-graph .ng-here .ng-meta span,.lu-neighborhood-graph .ng-here .ng-people{color:#663326}
+.lu-neighborhood-graph button.ng-stop:is(:hover,:focus-visible),.lu-neighborhood-graph .ng-extra summary:focus-visible{
+  outline:2px solid var(--lu-road-paper);
+  outline-offset:2px;
+}
+.lu-neighborhood-graph .ng-extra summary{
+  padding:9px 10px;
+  color:var(--lu-road-paper);
+  font-size:13px;
+  cursor:pointer;
+}
+.lu-neighborhood-graph .ng-extra>div{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  padding:4px;
+}
+.lu-neighborhood-graph .ng-extra .ng-stop{width:100%}

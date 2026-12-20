@@ -7,9 +7,10 @@
 const val=(p,id)=>{const v=p?.values?.[id]?.value;return Number.isFinite(v)?v:null;};
 const NEGATIVE=/megbánt|sért|düh|ingerül|mérges|szomor|fáradt|feszült|csalód|nyugtalan|szorong|keser|irigy|féltékeny|rosszkedv|elkesered|bizalmatlan/i;
 
-export function stanceLines(p,{inner=null,effective=0,level=0,person='te'}={}){
+export function stanceLines(p,{inner=null,effective=0,level=0,person='te',ownProposal=false,intimate=false}={}){
   const you=person==='te',out=[];
-  out.push(you
+  out.push(ownProposal?'A saját szándékodat te mondtad ki. Tartsd meg a saját hangodat akkor is, ha zavarban vagy. Palor válaszát hagyd rá.':intimate&&you
+    ?'NEM KELL EGYETÉRTENED minden részletben. Viszonzott közeledéskor válaszd a saját ízlésed szerinti módot, és tartsd mindkettőtök határait.':you
     ?'NEM KELL EGYETÉRTENED, ÉS NEM KELL KEDVESNEK LENNED: a saját véleményed, hangulatod és érdeked szerint válaszolj. Mondhatsz nemet, kitérhetsz, másra terelheted a szót, ha ez illik hozzád; ne igazodj automatikusan Palorhoz.'
     :'Nem kell egyetértenie Palorral és kedvesnek lennie: a saját véleménye, hangulata és érdeke szerint válaszol.');
   const ag=val(p,'agreeableness'),bl=val(p,'bluntness'),gr=val(p,'grievances');

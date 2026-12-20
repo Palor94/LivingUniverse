@@ -10,7 +10,7 @@ const error=(code,message)=>new GenerationError(code,message,502);
 
 export function sogniWorkflow(manifest,media,{estimate=false}={}){
   const [width,height]=manifest.size.split('x').map(Number),cap=manifest.max_estimated_capacity_units;
-  return {input:{title:'Living Universe image',steps:[{id:'image',toolName:manifest.task==='text_to_image'?'generate_image':'edit_image',arguments:{prompt:manifest.provider_prompt,model:manifest.model,...(manifest.task==='text_to_image'?{}:{sourceImageIndex:-1}),numberOfVariations:manifest.n||1,width,height,outputFormat:'png',...(manifest.loras?.length?{loras:manifest.loras,loraStrengths:manifest.lora_strengths}:{})}}]},media_references:media,billing_mode:'auto',token_type:'auto',app_source:'living-universe',safe_content_filter:true,confirm_cost:!estimate,...(estimate?{max_estimated_capacity_units:0}:Number.isFinite(cap)&&cap>0?{max_estimated_capacity_units:cap}:{})};
+  return {input:{title:'Living Universe image',steps:[{id:'image',toolName:manifest.task==='text_to_image'?'generate_image':'edit_image',arguments:{prompt:manifest.provider_prompt,model:manifest.model,...(manifest.task==='text_to_image'?{}:{sourceImageIndex:-1}),numberOfVariations:manifest.n||1,width,height,outputFormat:'png',...(manifest.loras?.length?{loras:manifest.loras,loraStrengths:manifest.lora_strengths}:{})}}]},media_references:media,billing_mode:'auto',token_type:'auto',app_source:'living-universe',safe_content_filter:manifest.safe_content_filter!==false,confirm_cost:!estimate,...(estimate?{max_estimated_capacity_units:0}:Number.isFinite(cap)&&cap>0?{max_estimated_capacity_units:cap}:{})};
 }
 
 // Only an explicitly authorized reference upload may reach this non-generating probe.

@@ -1,5 +1,5 @@
 // E2 (2026-11-21): a character's inner state carries from one conversation to the next, fades
-// by his profile, reaches his own prompt and is undone by a rewind. Synthetic, mock provider.
+// by his profile, reaches his own prompt and persists. Synthetic, mock provider.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {promises as fs} from 'node:fs';
@@ -22,7 +22,7 @@ test('inner state: cleaning, fade speed by profile',()=>{
   assert.ok(effectiveIntensity(st,'2026-11-05',calm)<0.5&&effectiveIntensity(st,'2026-11-05',touchy)>1,'the calm one has let go, the touchy one has not');
 });
 
-test('inner state: written at the save point from his side, in his next prompt, rewound and restored',async t=>{
+test('inner state: written at the save point from his side, in his next prompt and retained',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-inner-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   const requests=[];let opinions=[{about:'Béla',text:'Béla irigy rá, amióta megnyílt a pékség.'},{about:'pénz',text:'A pénz miatt örökké aggódni kell.'},{about:'Palor',text:'NEM-IDE'}],delta=-1,inner={mood:'megbántott',intensity:3,reason:'Palor elfelejtette a születésnapját.',concerns:['a lakbér miatt aggódik','ki akar békülni az öccsével'],wants_from_palor:'egy őszinte bocsánatkérést',palor_view:'Haragszik rá, mert elfelejtette a születésnapját.'};
   const provider=createMockProvider(req=>{requests.push(req);
@@ -30,7 +30,7 @@ test('inner state: written at the save point from his side, in his next prompt, 
     if(req.user.includes('Palor: Mennem kell?'))return {reply:'Most mennem kell, bocs.',leaving:'dolga van a pékségben'};
     return {reply:'Szia.'};});
   let clock=new Date('2026-11-10T09:00:00');
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>clock});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>clock});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -59,7 +59,7 @@ test('inner state: written at the save point from his side, in his next prompt, 
   talk=(await call('/api/play/talk',{character_id:a.id,text:'Szia megint!'})).data;let u=requests.at(-1).user;
   assert.match(u,/HANGULATOD: nagyon megbántott \(Palor elfelejtette a születésnapját\.\)/);
   assert.match(u,/AMI MOST FOGLALKOZTAT[^\n]*\n- a lakbér miatt aggódik\n- ki akar békülni az öccsével/);
-  assert.match(u,/AMIT PALORTÓL SZERETNÉL: egy őszinte bocsánatkérést/);assert.match(u,/A MAI NAPOD: /);
+  assert.match(u,/A SAJÁT CÉLOD EBBEN A BESZÉLGETÉSBEN: egy őszinte bocsánatkérést/);assert.equal(u.split('egy őszinte bocsánatkérést').length-1,1,'wish rendered once, not as two competing agenda/state blocks');assert.match(u,/A MAI NAPOD: /);
   assert.match(u,/AHOGY MOSTANÁBAN MAGADAT LÁTOD[^:]*: Túl sokat vállalok magamra\./);
   // E12: his opinions from the last talk – about Béla (matched by first name) and about money.
   assert.match(u,/A VÉLEMÉNYED[^\n]*\n(- [^\n]*\n)*- Teszt Béla: Béla irigy rá/);assert.match(u,/- pénz: A pénz miatt örökké aggódni kell\./);
@@ -79,12 +79,6 @@ test('inner state: written at the save point from his side, in his next prompt, 
   assert.match(requests.filter(r=>r.system.includes('Egy beszélgetést foglalsz össze')).at(-1).user,/KORÁBBI BELSŐ ÁLLAPOTA \([^)]*\): megbántott/);
   assert.equal(app.worldEngine.internals.inner.current(a.id).mood,'megkönnyebbült');
 
-  // Rewind to the first save point: the second state is undone, the first is current again.
-  const points=(await call('/api/play/save-points')).data.points.filter(p=>p.kind==='conversation');
-  assert.equal(points.length,2);
-  assert.equal((await call('/api/play/rewind',{time:points[1].time,label:'teszt'})).status,200);
-  assert.equal(app.worldEngine.internals.inner.current(a.id).mood,'megbántott');
-  assert.equal((await call('/api/play/rewind/undo',{})).status,200);
   assert.equal(app.worldEngine.internals.inner.current(a.id).mood,'megkönnyebbült');
 
   // Fading in his own prompt: a strong mood written on an old day is reported as faded.

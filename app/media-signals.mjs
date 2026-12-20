@@ -11,11 +11,12 @@ import {figureSimilarityFilter} from './media-purpose.mjs';
 // Frame stills are derived cache files outside OneDrive (dataDir/video-frames), never canon.
 import {promises as fs} from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 
 export const SIGNALS_SQL=`CREATE TABLE IF NOT EXISTS media_signals(media_id TEXT PRIMARY KEY,dhash TEXT,group_id TEXT,captured_at TEXT,duration REAL,width INTEGER,height INTEGER,frames INTEGER NOT NULL DEFAULT 0,error TEXT,updated_at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS media_signals_group ON media_signals(group_id);
   CREATE TABLE IF NOT EXISTS media_signal_distinct(media_id TEXT PRIMARY KEY,marked_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS media_distinct_sets(media_id TEXT NOT NULL,decision_id TEXT NOT NULL,PRIMARY KEY(media_id,decision_id));
   CREATE TABLE IF NOT EXISTS media_video_frames(media_id TEXT NOT NULL,t REAL NOT NULL,file TEXT NOT NULL,sha256 TEXT NOT NULL,dhash TEXT,level TEXT,description TEXT,analysed_at TEXT,PRIMARY KEY(media_id,t));`;
 
 // Two pictures are "the same moment" when their dHashes differ in at most this many of 64 bits.
@@ -28,7 +29,7 @@ export const MAX_VIDEO_SECONDS=35;
 export function framePlan(duration){
   if(!(duration>0))return [0];
   const times=[];for(let t=0;t<duration-0.5;t+=4)times.push(Math.round(t*10)/10);
-  const last=Math.max(0,Math.round((duration-0.2)*10)/10);if(!times.length||last-times.at(-1)>=1)times.push(last);
+  const last=Math.max(0,Math.round((duration-0.2)*10)/10);if(!times.length||last>times.at(-1))times.push(last);
   // Long videos: at most MAX_FRAMES stills, spread over the whole video (first and last kept).
   if(times.length<=MAX_FRAMES)return times;
   return Array.from({length:MAX_FRAMES},(_,i)=>times[Math.round(i*(times.length-1)/(MAX_FRAMES-1))]);
@@ -80,6 +81,10 @@ export function exifTime(b){
 
 export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDir,availability=cloudAvailabilityMany}){
   db.exec(SIGNALS_SQL);
+  // Old worker hashes used a different resize and alpha background. Recompute images once.
+  if(!one("SELECT 1 FROM sqlite_master WHERE name='media_signal_hash_v1'")){
+    transaction(()=>{run("UPDATE media_signals SET dhash=NULL,group_id=NULL WHERE media_id IN (SELECT id FROM media WHERE kind='image')");db.exec('CREATE TABLE media_signal_hash_v1(version INTEGER PRIMARY KEY)');});
+  }
   const iso=()=>new Date().toISOString();
   const framesDir=path.join(dataDir,'video-frames');
   let regroupTimer=null,groupedAt=0;
@@ -95,7 +100,7 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
   // What the browser worker should look at next: pictures without a hash, videos without frames.
   async function queue(limit=24){
     limit=Math.max(1,Math.min(60,Number(limit)||24));const items=[];
-    for(let offset=0;items.length<limit;offset+=256){const rows=all(`SELECT m.id,m.kind,m.relative_path FROM active_media m LEFT JOIN media_signals s ON s.media_id=m.id WHERE m.kind IN ('image','video') AND s.media_id IS NULL ORDER BY m.relative_path LIMIT 256 OFFSET ?`,offset);if(!rows.length)break;const states=await availability(rows.map(row=>path.resolve(root,row.relative_path)));for(const row of rows)if(states.get(path.resolve(root,row.relative_path))==='local'&&items.length<limit)items.push({id:row.id,kind:row.kind});if(rows.length<256)break;}
+    for(let offset=0;items.length<limit;offset+=256){const rows=all(`SELECT m.id,m.kind,m.relative_path FROM active_media m LEFT JOIN media_signals s ON s.media_id=m.id WHERE m.kind IN ('image','video') AND (s.media_id IS NULL OR (m.kind='image' AND s.dhash IS NULL AND s.error IS NULL)) ORDER BY m.relative_path LIMIT 256 OFFSET ?`,offset);if(!rows.length)break;const states=await availability(rows.map(row=>path.resolve(root,row.relative_path)));for(const row of rows)if(states.get(path.resolve(root,row.relative_path))==='local'&&items.length<limit)items.push({id:row.id,kind:row.kind});if(rows.length<256)break;}
     return {items};
   }
 
@@ -103,14 +108,12 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
     let h;try{h=await fs.open(path.join(root,rel),'r');const buf=Buffer.alloc(131072);const {bytesRead}=await h.read(buf,0,buf.length,0);return buf.subarray(0,bytesRead);}catch{return null;}finally{await h?.close();}
   }
   const DATA_JPEG=/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/;
-  async function saveFrame(mediaId,t,dataUrl){
+  function prepareFrame(mediaId,t,dataUrl){
     const m=DATA_JPEG.exec(String(dataUrl||''));if(!m)throw fail('A frame must be a JPEG data URL.');
     const bytes=Buffer.from(m[1],'base64');if(bytes.length>MAX_FRAME_BYTES||bytes[0]!==0xff||bytes[1]!==0xd8)throw fail('Invalid frame.');
-    const dir=path.join(framesDir,mediaId);await fs.mkdir(dir,{recursive:true});
-    const name=`${String(Math.round(t*10)).padStart(5,'0')}.jpg`,file=path.join(dir,name);
+    const name=randomUUID()+'.jpg',file=path.resolve(framesDir,mediaId,name);
     if(!path.resolve(file).startsWith(path.resolve(framesDir)+path.sep))throw fail('Invalid frame path.',403);
-    await fs.writeFile(file,bytes);
-    return {file:path.join(mediaId,name),sha256:createHash('sha256').update(bytes).digest('hex')};
+    return {bytes,file:path.join(mediaId,name),sha256:createHash('sha256').update(bytes).digest('hex')};
   }
 
   // Results from the browser worker. Each item: {media_id, dhash?, width?, height?, duration?,
@@ -127,16 +130,26 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
       const tooLong=m.kind==='video'&&num(it.duration)>MAX_VIDEO_SECONDS;
       if(m.kind==='video'&&!tooLong&&Array.isArray(it.frames)){
         for(const f of it.frames.slice(0,MAX_FRAMES)){const t=Number(f?.t);if(!Number.isFinite(t)||t<0||t>36000)continue;
-          const stored=await saveFrame(m.id,t,f.data_url);frames.push({t,...stored,dhash:/^[0-9a-f]{16}$/.test(f.dhash||'')?f.dhash:null});}
+          if(frames.some(frame=>frame.t===t))throw fail('Ugyanaz a képkockaidő többször szerepel.');
+          const stored=prepareFrame(m.id,t,f.data_url);frames.push({t,...stored,dhash:/^[0-9a-f]{16}$/.test(f.dhash||'')?f.dhash:null});}
       }
       const error=typeof it.error==='string'?it.error.slice(0,200):null;
-      transaction(()=>{
+      const created=[],obsolete=[];
+      try{
+        for(const frame of frames){const file=path.join(framesDir,frame.file);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,frame.bytes,{flag:'wx'});created.push(file);}
+        transaction(()=>{
+        if(m.kind==='video'){
+          for(const row of all('SELECT file FROM media_video_frames WHERE media_id=?',m.id))obsolete.push(path.resolve(framesDir,row.file));
+          run('DELETE FROM media_video_frames WHERE media_id=? AND t NOT IN (SELECT value FROM json_each(?))',m.id,JSON.stringify(frames.map(f=>f.t)));
+        }
         run(`INSERT INTO media_signals(media_id,dhash,captured_at,duration,width,height,frames,error,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
           ON CONFLICT(media_id) DO UPDATE SET dhash=excluded.dhash,captured_at=excluded.captured_at,duration=excluded.duration,width=excluded.width,height=excluded.height,frames=excluded.frames,error=excluded.error,updated_at=excluded.updated_at`,
           m.id,dhash||frames[0]?.dhash||null,captured,num(it.duration),num(it.width),num(it.height),frames.length,error,iso());
         for(const f of frames)run(`INSERT INTO media_video_frames(media_id,t,file,sha256,dhash) VALUES(?,?,?,?,?)
-          ON CONFLICT(media_id,t) DO UPDATE SET file=excluded.file,sha256=excluded.sha256,dhash=excluded.dhash`,m.id,f.t,f.file,f.sha256,f.dhash);
-      });
+          ON CONFLICT(media_id,t) DO UPDATE SET file=excluded.file,sha256=excluded.sha256,dhash=excluded.dhash,level=CASE WHEN sha256=excluded.sha256 THEN level END,description=CASE WHEN sha256=excluded.sha256 THEN description END,analysed_at=CASE WHEN sha256=excluded.sha256 THEN analysed_at END`,m.id,f.t,f.file,f.sha256,f.dhash);
+        });
+      }catch(e){await Promise.allSettled(created.map(file=>fs.unlink(file)));throw e;}
+      for(const file of obsolete)if(path.dirname(file)===path.resolve(framesDir,m.id))await fs.unlink(file).catch(()=>{});
       saved++;
     }
     // Regroup once the worker pauses (debounced), not after every batch of 24.
@@ -157,7 +170,10 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
     const bits=x=>{x-=(x>>>1)&0x55555555;x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0f0f0f0f)*0x01010101)>>>24;};
     const hi=new Uint32Array(rows.length),lo=new Uint32Array(rows.length),buckets=new Map();
     rows.forEach((r,i)=>{hi[i]=parseInt(r.dhash.slice(0,8),16);lo[i]=parseInt(r.dhash.slice(8),16);const k=r.cast_ids||'';if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(i);});
-    for(const b of buckets.values())for(let x=0;x<b.length;x++)for(let y=x+1;y<b.length;y++){const i=b[x],j=b[y];if(bits(hi[i]^hi[j])+bits(lo[i]^lo[j])<=DUPLICATE_BITS)parent[find(j)]=find(i);}
+    const decisions=new Map(),indices=new Map(rows.map((r,i)=>[r.media_id,i]));
+    for(const {media_id,decision_id} of all('SELECT media_id,decision_id FROM media_distinct_sets')){const i=indices.get(media_id);if(i===undefined)continue;if(!decisions.has(i))decisions.set(i,new Set());decisions.get(i).add(decision_id);}
+    function join(i,j){const a=find(i),b=find(j);if(a===b)return;const left=decisions.get(a),right=decisions.get(b);if(left&&right&&[...right].some(id=>left.has(id)))return;parent[b]=a;if(right){if(left)for(const id of right)left.add(id);else decisions.set(a,right);decisions.delete(b);}}
+    for(const b of buckets.values())for(let x=0;x<b.length;x++)for(let y=x+1;y<b.length;y++){const i=b[x],j=b[y];if(bits(hi[i]^hi[j])+bits(lo[i]^lo[j])<=DUPLICATE_BITS)join(i,j);}
     const size=new Map();rows.forEach((_,i)=>size.set(find(i),(size.get(find(i))||0)+1));
     transaction(()=>{run('UPDATE media_signals SET group_id=NULL WHERE group_id IS NOT NULL');rows.forEach((r,i)=>{const g=find(i);run('UPDATE media_signals SET group_id=? WHERE media_id=?',size.get(g)>1?rows[g].media_id:null,r.media_id);});});
     groupedAt=Date.now();
@@ -176,8 +192,8 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
   // pictures already tagged with world-v1, at the locked model's list prices.
   function videoEstimate(){
     const usage=all("SELECT json_extract(raw_json,'$.usage.input_tokens') i,json_extract(raw_json,'$.usage.cached_input_tokens') c,json_extract(raw_json,'$.usage.output_tokens') o FROM world_review_sources WHERE json_extract(raw_json,'$.usage.input_tokens') IS NOT NULL");
-    const avg=k=>usage.length?usage.reduce((s,u)=>s+(Number(u[k])||0),0)/usage.length:0;
-    const tok={input:avg('i')||4200,cached:avg('c')||2400,output:avg('o')||1700};
+    const avg=k=>usage.length?usage.reduce((s,u)=>s+(Number(u[k])||0),0)/usage.length:null;
+    const tok={input:avg('i')??4200,cached:avg('c')??2400,output:avg('o')??1700};
     const PRICE={input:2,cached:0.1,output:10};// USD per million tokens, gpt-6.1-sol standard
     const perStill=((tok.input-tok.cached)*PRICE.input+tok.cached*PRICE.cached+tok.output*PRICE.output)/1e6;
     const vids=all(`SELECT m.id,s.duration,s.frames FROM active_media m LEFT JOIN media_signals s ON s.media_id=m.id WHERE m.kind='video' AND (s.duration IS NULL OR s.duration<=?)`,MAX_VIDEO_SECONDS);
@@ -188,8 +204,11 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
       const fr=byVideo.get(v.id)||[];if(fr.length)known++;
       // Unknown duration: assume 30 s (the longer of the two usual lengths).
       // Already analysed videos cost nothing more: the estimate is what is left.
-      if(fr.some(f=>f.level)){analysed++;continue;}
-      const d=v.duration||30;lock+=fr.length||framePlan(d).length;min+=fr.length?minimalFrames(fr,d).length:Math.max(2,Math.ceil(d/6));
+      const missing=fr.filter(f=>f.level==null);
+      if(fr.length&&!missing.length){analysed++;continue;}
+      const d=v.duration||30;lock+=fr.length?missing.length:framePlan(d).length;
+      if(fr.length){const selected=new Set(minimalFrames(fr,d));min+=missing.filter(f=>selected.has(f.t)).length;}
+      else min+=minimalFrames(framePlan(d).map(t=>({t})),d).length;
     }
     const usd=n=>Math.round(n*perStill*100)/100;
     return {videos:vids.length,videos_with_frames:known,videos_analysed:analysed,model:'gpt-6.1-sol',per_still_usd:Math.round(perStill*10000)/10000,
@@ -199,8 +218,8 @@ export function installMediaSignals({db,one,all,run,transaction,fail,root,dataDi
 
   function status(){
     const c=(sql,...a)=>one(sql,...a).n;
-    return {images:{total:c("SELECT count(*) n FROM active_media WHERE kind='image'"),hashed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='image'")},
-      videos:{total:c("SELECT count(*) n FROM active_media WHERE kind='video'"),framed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='video' AND s.frames>0"),failed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE s.error IS NOT NULL"),
+    return {images:{total:c("SELECT count(*) n FROM active_media WHERE kind='image'"),hashed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='image' AND s.dhash IS NOT NULL")},
+      videos:{total:c("SELECT count(*) n FROM active_media WHERE kind='video'"),framed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='video' AND s.frames>0"),failed:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='video' AND s.error IS NOT NULL"),
         too_long:c("SELECT count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id WHERE m.kind='video' AND s.duration>?",MAX_VIDEO_SECONDS)},
       groups:c('SELECT count(DISTINCT group_id) n FROM media_signals WHERE group_id IS NOT NULL'),in_groups:c('SELECT count(*) n FROM media_signals WHERE group_id IS NOT NULL'),
       with_time:c('SELECT count(*) n FROM media_signals WHERE captured_at IS NOT NULL'),estimate:videoEstimate()};

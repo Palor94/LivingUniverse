@@ -32,7 +32,7 @@ test('face identity: suggestions only above the margin, likely wrong links, refe
   try{
     const files={'ref-a.png':'faces:A','ref-a2.png':'faces:A','ref-a-odd.png':'faces:D','ref-b.png':'faces:B','ref-b-crop.png':'faces:C,B','solo-a.png':'faces:A','pair.png':'faces:A,B','stranger.png':'faces:C','none.png':'faces:','unclear.png':'faces:~','wrong-link.png':'faces:A'};
     let seed=3;for(const [n,c] of Object.entries(files)){WHO.set(n,c.slice(6));await fs.writeFile(path.join(root,n),png(seed++));}
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,identityAnalyser:fakeAnalyse});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,identityAnalyser:fakeAnalyse});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const base='http://127.0.0.1:'+app.server.address().port;
     const api=async(route,body,method)=>{const r=await fetch(base+route,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),v=await r.json();if(!r.ok)throw Object.assign(Error(v.error),{status:r.status});return v;};
     await api('/api/scan',{});const media=(await api('/api/media')).items,id=n=>media.find(m=>m.relative_path===n).id;

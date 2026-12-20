@@ -1,5 +1,382 @@
 # Decisions
 
+## 2026-12-20 — Choosing a portrait before a Play conversation order
+
+Rank eligible approved face crops by agreement across distinct originals, separation from other characters and view quality before freezing a new order. A figure can corroborate an appearance or supply a consistent version of the requested outfit and expression. It cannot choose an approved portrait, become canon or establish body fidelity. No additional reference slot, paid request or model change. Keep the local audit outside the media tree. [Method, measurements and limits](docs/PLAY_ARCAZONOSSAG_2026-12-20.md).
+
+## 2026-12-20 — Face fidelity in Play conversation snapshots
+
+For Seedream 5.5 snapshots, bind each face, build and outfit to the corresponding name and input number. Give both faces more room when the scene allows. Respect explicit camera, pose and action constraints. Keep the existing InsightFace threshold and both assignment margins. A second approved portrait can flag a discrepancy locally. It cannot raise an insufficient primary score or enter the external request.
+
+For a single request of two to four stills, compare the actual displayed variants locally before manual selection. An advisory highlight requires a unique result with support for every visible actor and no reported contradictions. Preserve manual choice and the existing single-output workflow. No automatic extra generations or canonical approvals. [Comparison and limitations](docs/PLAY_PILLANATKEPEK_2026-12-20.md#arcegyezés-három-új-változatban).
+
+## 2026-12-20 — Play conversation pictures and late delivery
+
+Freeze visible staging and the original line at order time. Keep a placed picture on that line and derive its current display from intervening turns. Use the same display thresholds for catalogue scenes and ordered pictures. Scores describe scene continuity only. Keep local face, body and action evidence separate from approval and canon.
+
+Reuse validated crops within a bounded request cache. Verify the current file and its digest at each handoff. Complete submitted single pictures on the server and notify Play. Status reads and reconnects may never start paid work. [Laptop tests, results and limits](docs/PLAY_PILLANATKEPEK_2026-12-20.md).
+
+## 2026-12-20 — Individual preferences, disclosure and remembered encounters
+
+The shared template adds 15 optional scales and 10 optional text fields. Apply manual weights and prohibitions before considering any overlap. Distinguish shared interests from reciprocal directions. A profile-derived signal never becomes a new approved field. Keep Palor-specific text out of ordinary and group renderers. Personal thoughts can inform eligible invitations and follow-ups, with no change to the message eligibility rules.
+
+Use the active pair transcript and verified feedback to derive confidence and gradual disclosure without mutating anyone's personality. Count distinct closed encounters. Never infer a mutual history from separate experiences or a fantasy. NPC relationships use committed events involving the speaker. Palor remains outside NPC partner exclusion. [Editing and verification](docs/INTIM_SZEMELYISEG.md).
+
+## 2026-12-19 — Intimate profile and partner choice
+
+The shared template adds five optional short text fields. Play keeps their complete accepted text together in a private card for the speaker, including in group scenes. A first flirt can draw on the speaker's own role and tastes. A later manual value or clear takes precedence. Existing, attributable interviews can supply a self-described role, body details and personal preferences at read time. Other sources of short anatomical quotations include the long anatomy and appearance fields. No backfill, approval, inferred measurements or visual canon edits.
+
+The owner wants the men open to intimacy with Palor. A particular limit rules out that choice while leaving room for others. A preference does not switch an established role. A stop still ends the encounter. Private NPC visits and world event validation separately consider compatible roles, shared interests and both participants' limits. A man's own sexuality and attraction guide his intention. The general story planner does not receive his private card.
+
+The [Hungarian profile guide](docs/GHOST_PROFILE.md#rövid-intim-adatlap) explains matching, limitations and the independent synthetic Play interview test. Three text requests were approved for Grok 4.7 under a combined USD 0.16 cap. The first and third replies each matched four requested attributes on inspection. The second request had an uncertain outcome and was never retried. The response check initially missed one first-person role phrasing and was updated and run again offline. Two direct answers are insufficient to establish reliability over a full encounter.
+
+## 2026-12-19 — Returning to a generated scene picture
+
+A placed snapshot stays attached to the line that prompted it. Play can also show it immediately and offer it first under Jelenetkép and Fotó-jelenet while the same situation continues. The server checks the recorded cast, place, clothing, actions, direction and pose across committed exchanges. An omitted posture during unchanged contact can be filled in later. A conflicting posture ends the match. The browser waits for any pending reply before showing the result.
+
+An order for an earlier line stays in history. Existing orders can be checked against the real time the next reply was committed. The current match is calculated on read. No history entry is reassigned, and catalogue pictures keep their single-turn selection rules.
+
+## 2026-12-19 — Visual review of existing scene media
+
+The original count included every catalogue item linked to either participant before checking the other people and the location. The local review covers that fixed set of 459 media IDs. It used 316 image previews and 890 saved samples from 143 videos. A video observation describes one selected sample and supplies its start time. Events between samples remain unverified.
+
+Play stores observations and their provenance separately in `play_scene_observations`. Each entry records the source fingerprint, catalogue signature, cast at review, action codes and a short description. The local inspection populated 416 usable entries. Another 43 have reasons for abstaining because the cast is uncertain or incomplete, a creator label conflicts with the observation, or the picture lacks enough scene information. They remain in the catalogue. The owner’s labels, identity bindings, original captions, visual canon and past turns are unchanged.
+
+Automatic selection and in-conversation searches use the recorded action for a reviewed moment. A prop, another frame of a clip or the location alone cannot establish that action. The director checks the latest observation against the current cast, source signature, available fingerprint and the original file’s size and modification time. The review travels with catalogue backups and is removed on permanent media deletion. Private records, previews and the per-item report stay outside the repository.
+
+## 2026-12-19 — Scene pictures at any relationship level
+
+The owner asked for all scene pictures to be available from the first meeting. The Jelenetkép and Fotó-jelenet buttons and automatic scene selection use the current cast, place, action and state of dress. A previous topic can affect ranking only. Active contact and known participant roles take priority. A location match alone cannot establish an action. A deliberately placed picture of the cast at that place can illustrate the matching clothing state when there is no more specific cue.
+
+An empty search says “Ehhez a helyzethez nincs megfelelő kép.” The game keeps its figures on stage. A catalogue selection expires when the turn changes. Explicit uploads and pictures opened from history retain their separate controls. The album tracks actual displays and reports the number seen. Phone replies, generation permissions, original files and visual canon are unchanged.
+
+## 2026-12-19 — Partner invitations, movement and imagined encounters
+
+A partner in a face-to-face pair can propose another reachable room within the current site. Bind the invitation to the delivered line, origin, destination, game day and a 30-minute game-time window. Only an unambiguous immediate acceptance can move the pair. Check the current map and access on the server. Commit both positions, the clock and the reply in one transaction. Preserve the origin for the player's line and the destination for the reply, including picture inputs. An accepted shared shower can start undressing. Individual garment changes still need evidence. Undo and regeneration guard against intervening travel.
+
+The current speaker's own trusted measurements, shape and preferences may guide the next motion and response to pace. Do not rank partners by measurements. Preserve established contact during a slowdown. In a private adult conversation, a profile-supported fantasy about a roommate can guide the speaker's response to a question about him. The absent person's private record, consent and participation stay outside the scene. Spoken hypotheticals do not establish physical actions or advance the intimate arc.
+
+## 2026-12-19 — Follow-up messages and individual replies
+
+The owner asked to stop unsolicited SMS without a shared reason. A contact level alone never qualifies. One live two-way private Play exchange with a Palor line in the last three game days can support one follow-up after the conversation closes. A current accepted meeting or an open promise due today or tomorrow may justify coordination, but cannot trigger a new invitation on its own. Check the same source again when committing the world round. Keep the existing daily, duplicate, unanswered-message and invitation limits. Player-initiated calls, the inbox and historical messages are unchanged.
+
+The owner limited one speaker's nickname for Palor to a rare “Doki”. Stable speaker IDs select the override. Direct dialogue checks the previous seven own lines. The shorter private message histories remain separate. Existing profile examples and past lines remain intact.
+
+In an active adult pair, an immediate request can guide the character's own movement without recording it as completed. Contact, a stated pose and the requested pace take precedence over a proposed position. A present-tense narrated aftermath supersedes the earlier tempo and does not infer a climax. The speaker's motives and own physical description can guide the visible reply. The game's stop and individual boundaries still apply.
+
+## 2026-12-19 — Intimate descriptions in Play
+
+The owner asked for the current Grok edits to take effect even when the same character already has a separate sexuality entry. From the start of this batch (19 December in Budapest), Play selects the current working text by stable character ID and matching applied trusted MCP receipt. The ledger records authorization and text, without a verified provider label. A later manual field decision or explicit acceptance wins. The change is a read-time selection confined to Play. No catalogue values, approvals, visual canon or past turns are rewritten.
+
+The partner's own description guides rhythm, manner, initiative and the end of the encounter. Current physical contact can affect short-lived estimates in a pair. Size can guide movement when the recorded action involves the corresponding anatomy. It never sets quality, control or the other person's response. Explicit requests, corrections and stopping take precedence. No extra provider call or new persistent score. See [Közös jelenetek](docs/KOZOS_JELENET.md).
+
+## 2026-12-19 — Fixed personalities, responsive encounters
+
+The owner wants the 126 accepted personalities to remain stable. A portrait with all eight authored motive fields is excluded from automatic dialogue growth. Play no longer uses the hypothetical values_shift field to steer a character. The approved text and manual editing remain available. A supported shared experience can inform a later encounter without revising either profile.
+
+Play keeps eight private estimates per participating man within the current in-person encounter. Explicit actions, requests and individual phases outrank an estimate. Previewing a reply does not advance it. The saved turn, audience, stop, move, undo and close paths bound its lifetime. The laptop control selector changes only a scene preference, independent of physical roles and pace. A single lead command can override it for one step. [Play controls and verification](docs/KOZOS_JELENET.md)
+
+## 2026-12-19 — Character motives and company in another room
+
+The shared template adds eight text fields about curiosity, moral self-image, loyalty, exposure, rationalization, risk, possible attachment to Palor and possible change. The existing catalogue uses template revision 9. Individual interpretations are private hypotheses subject to the existing profile review. A possible future action is never proof of a past event. Play selects a relevant cue from a speaker's accepted values and keeps these fields out of public descriptions. The [Grok interview](docs/GROK_INTIM_PROFILOK.md) is a standalone prompt. No external call runs on import or approval.
+
+Play follows the men left in a public social space as game time advances. New introductions establish acquaintance at level zero. Private events and memories belong to the people involved. Returning to the room exposes only the men still free there. A local guessing game can continue in an ordinary conversation. [Gameplay and verification](docs/TARSASAG_MASIK_HELYISEGBEN.md)
+
+## 2026-12-19 — Laptop only
+
+The owner uses Play and all editing tools exclusively on the Windows laptop. This supersedes every earlier phone or tablet requirement, including screen-size checks in development plans. Design for desktop browser windows, the keyboard, mouse and touchpad. Check ordinary window resizing and zoom on the laptop. Palor’s in-game phone, conversations, invitations and messages remain available. Dedicated private approval and import links are unchanged.
+
+## 2026-12-19 — Natural replies when men take the initiative
+
+One invitation gives Palor one decision. The next step can wait for his response. Vary the actual question across visits and avoid repeating a pet name in the immediate follow-up. Keep the speaker's own vocabulary and rhythm. A short answer, a gesture or a joke can stand on its own. A story or a requested explanation can take more space.
+
+Play uses up to five recent lines by the same man in the current conversation to recognize repeated openings, addresses and set phrases. Group members and guests have separate histories. The cue names the habit without quoting private lines. Review looks for multiple independent questions and repeated explanations in spoken text. Stage directions, quotations, short alternatives and requests for detail receive separate treatment. Length alone never triggers rewriting.
+
+In a guarded one-to-one reply, a repeated, detachable address or interjection can be omitted locally. Skip this edit for quotes and structured evidence. A first approach also qualifies for style review. All speakers share one optional rewrite per turn under the existing settings and cost checks. Only the chosen response is committed. A style rewrite must keep the original speakers and the selected leader. An unsuccessful review leaves the first version available, subject to the existing stop and pace rules. No permanent voice or profile data is changed.
+
+## 2026-12-19 — Play initiative across the roster and consequences of encounters
+
+Every meetable adult character can initiate on a real arrival or after waiting. The original sixteen retain their authored voices. Other profiles use their own traits and a stable fallback. Eligibility comes from the current schedule, actual location, audience, recent boundaries and the player's invitation setting. An open conversation elsewhere no longer silences men at this location. The roster check distinguishes an adult's biographical history from present age and leaves uncertain or conflicting current age ineligible. No profile or canon changes are required.
+
+An offer, a reply, an action and a memory each need their own evidence. The first reply can be typed. Reuse that interpretation for the immediate response and commit only with a saved turn. A private exchange, a confirmed shared habit and a directed attraction have distinct audiences. Keep the existing line, event and rewind histories as the source for callbacks. The three-day shore story records actual travel separately. A wager pays out only on the corresponding response.
+
+Quick trips may leave a single optional story at the destination. Starting a run requires a current offer and a click. Location audio is local, initially silent and activated by a user gesture. See the [Hungarian Play guide](docs/KEZDEMENYEZES_ES_TALALKOZASOK.md).
+
+## 2026-12-18 — Scene continuity and suggestion ranking
+
+Version 2 of `scene_state` adds short-lived intentions, directed reactions, seven stages of contact, gaze, orientation, support, reach, left and right hand occupancy and seven independent emotional signals. Updates use the same accepted exchange as the body tracker. Preview, display and corrections do not age signals. A pending reaction takes priority over an optional new direction. Public personality traits can guide the character's interpretation. Only visible facts enter picture staging. Read v1 or earlier pair saves without writing and preserve previously corrected controls.
+
+Preview each suggestion on an independent copy. Reject recognized contradictions before ranking feasible suggestions. The weights out of 100 are situation 25, response 20, physical fit 15, voice 15, intent 10, variety 10 and creativity 5. Prefer distinct directions among continuation, reaction, speech, adjustment, initiative and a creative idea. Retain the old three-slot provider ordering and avoid moving strong buttons under a pending click. No new generation call is needed for these checks.
+
+Store local categorical feedback for accepted in-person pair exchanges in `play_scene_feedback`. Verify selections and edits against the offer and link to active lines, including a prior statement when it matters. Rewind and undo remove the influence of those lines. Keep partner observations separate from suggestion preferences. Read up to 96 recent observations for the same pair and everyday or intimate context. Require at least three observations at this location or six across locations. Style trends require a two-thirds majority. An explicit contrary reaction interrupts a positive run. Do not infer choices retroactively from old transcripts. Include the table in portable exports and restores.
+
+## 2026-12-18 — Shared scene state in Play
+
+The owner asked for persistent initiative and pace control, ongoing actions, requests and their outcomes, individual arousal, physical feasibility and repetition checks. Each accepted in-person exchange stores `scene_state` in the same conversation memo as `scene_roles`, `body` and `intimacy_arc`. Use character IDs for each relationship. Leading, setting the rhythm and being the active partner are independent. The panel can correct the first two separately in a pair without taking a turn. A pause preserves the pair. Closure and moves end the scene.
+
+The response sees a provisional reading of the player's line. The final state is computed from the last committed version and the complete exchange. A later body supplement recomputes from that same base. The character, Palor's suggestion pass, both pages and local alternatives use this context. Pictures retain only current visible staging, frozen by line. No additional generation call is needed.
+
+Old pair saves use their confirmed body and arc plus at most 24 recent public lines, bounded by scene changes. Reading does not edit the save. The next accepted turn or local correction persists the result. The tracker keeps up to 12 requests, 12 current contacts and 24 performed actions. Ambiguous addressees and unobserved phases can remain unknown. See [the Play guide](docs/HELYSZINEK_ES_KOZELSEG.md).
+
+## 2026-12-18 — Roles in a two-person scene
+
+The owner asked to keep the active and passive roles until the scene ends. Play stores both character IDs together in `memo_json.scene_roles` for the current pair. The dialogue and both suggestion pages use that assignment through a kiss, a pause, a change of position and reopening the conversation. A proposed switch or a contradictory model observation cannot reverse the assignment. A narrated switch or a player correction can. Undo restores the previous turn's assignment. Ending the encounter or changing the scene clears it.
+
+In **Eszközök → Testhelyzet → Ki az aktív fél?** the player can select either participant. This local correction does not advance the clock or request a new reply. A legacy scene can use its existing evidence until its next turn or correction saves the two IDs. An unknown pair stays unassigned. Roles belong to this encounter only and do not change a character's profile or canon.
+
+## 2026-12-18 — Arrival on opening a place and independent routines
+
+The owner asked for one action to open a Play destination. That action accounts for travel time once, then shows the arrival scene. Ordinary navigation skips en-route interruptions. Reopening the current place, browsing a map, remote observation and Studio editing leave Palor where he is. Mapped public frontages are distinct Play stops sharing existing outdoor art.
+
+The owner requested all eight routine improvements. Punctuality, overtime, sleep, weather, regular venues, transport, street segments and mutual outings now affect the day derived from the weekly schedule. The local simulation uses clock-relative evidence, including actual late replies, prior visits and social ties. These estimates do not establish financial, ownership or biographical facts. Regular visits and meetings require real game steps. No extra model call, paid service or continuous loop is needed. [Guide and examples](docs/UTCA_ES_NAPIREND.md)
+
+## 2026-12-18 — Overhead towns and scheduled travel
+
+The owner requested a single overhead view for local navigation. Selecting a town in either world view opens its plan. The street is a playable destination with the existing exterior art and a five-minute wait option. The town ID represents the stop and an existing Street/Utca child supplies its catalogue location. This supersedes local camera-mode switching and the December 7 walk prototype. The world view can still use 3D.
+
+Play derives travel intervals from known stops, shift changes and short visits. A traveller occupies one street or an intercity leg at a time. The Creator's daily travel list and current presence use the same calculation. The game retains the saved grids, identity records, images and approval state. [Hungarian guide and examples](docs/UTCA_ES_NAPIREND.md)
+
+## 2026-12-15 — Play continuity and a single forward timeline
+
+The owner retired world rewind. This supersedes the world save point and undo decisions from 2026-11-09. Old inactive records stay inactive and exportable. Backups, manual corrections, visual history and the last eligible conversation turn keep their separate workflows.
+
+Palor’s journal opens with what he experienced or learned. Creator observations stay separate. Private group exchanges use a separate record. Shared habits and the three-day shore story refer back to active lines. A player can request a bounded continuation of one, three or five turns. The client pauses between turns and checks for interruption. Normal model settings and the daily budget still apply.
+
+The image workflow derives bounded traits with Creator precedence, offers eligible rated references by choice, and binds an ordered snapshot to its original place and line. No new model, approval path, automatic canon change or continuous generation was enabled.
+
+See the [Hungarian feature guide](docs/MEGVALOSITAS_2026-12-15.md).
+
+## 2026-12-13 — Observing a character and handing over a turn
+
+The owner can read a character's current activity without moving Palor or teaching him what the owner saw. The current position map expands broad home and work routines into short steps on the game clock. Existing events, specific commitments and explicit hygiene entries retain priority. No background loop, AI call or persistent schedule edit is needed to look. A private shared event requires the recorded participants to be together.
+
+An observation picture is a separate Play order. The server verifies the moment, place and cast again before ordering. Private moments use a face close-up. The selected image belongs to the observed characters and location, with no automatic change to visual canon. In a live personal or group scene a silent turn or a character-led turn advances the conversation once, without inserting a line for Palor.
+
+See the [Hungarian guide and simulation references](docs/MEGFIGYELES.md).
+
+## 2026-12-12 — Play activities, closeness and seated composition
+
+The owner selected four activities only. Arm wrestling, the truck stop signal game, invitation-only house gatherings and the reed trail use regular in-person turns. The conversation memo holds the round, the location and the participants. Moving or changing the group ends the invitation. There is no global competition or campaign.
+
+Intimate gestures address identified participants. Prior shared moments link to active lines, subject to the same audience and affirmative replies. They never assign a new preference, rewrite canon or make a later decision for the character. The stage uses picture-bound seats or a separate speaker portrait. Background light, camera framing and shadows are local presentation effects.
+
+See the [Hungarian player guide](docs/HELYSZINEK_ES_KOZELSEG.md).
+
+## 2026-12-12 — Desktop only
+
+The owner retired the separate phone interface. Play, catalogue editing and sorting are desktop features. The game’s own phone, calls, invitations and saved conversations remain part of the game. The existing private listener serves dedicated review and import links and the authenticated crop workflow. Its root, Play launcher and general desktop proxy are gone. See [private access](docs/PRIVATE_ACCESS.md). This decision supersedes earlier mobile plans and the phone-specific parts of the twenty-point report.
+
+## 2026-12-12 — Shared travel rules and the twenty Play changes
+
+The owner requested implementation of [the twenty proposals](docs/FEJLESZTESI_TERV_2026-12-12.md). The [implementation notes](docs/MEGVALOSITAS_2026-12-12.md) describe the playable paths and verification limits.
+
+The following laptop decision still governs panel layout. All current player clients now use the same local route for previews, joint travel and actual trips once Palor has an origin. This supersedes the earlier restriction to desktop requests. The creator’s editor and legacy API defaults stay separate. Looking through the map, checking unread messages and background preloads leave the inactivity timer alone.
+
+Venue choices remain tied to active, witnessed dialogue. A new encounter does not implicitly start an owner-managed story thread. For groups, each new turn records who heard it. After a split, common summaries and personal recollections use only the lines available to that audience. A group stop invalidates an outstanding reply. Where the next turn depends on a body update, Play finishes that update before it allows the next send.
+
+New dialogue lines retain scene evidence for picture previews. Missing evidence on earlier lines stays uncertain. The album requires a successfully displayed image. Automated figure placement requires separate face and body evidence. Human review of a candidate leaves visual canon unchanged. Existing rules for paid orders, reference approval and real media continue to apply.
+
+## 2026-12-12 — Laptop Play navigation and meeting people
+
+The desktop Play launcher enables **Környék** starting at a viewport width of 900 CSS pixels. The photo stays in view beside an optional diagram of nearby playable stops. The diagram retains positions between steps where the connections permit. Palor’s location, the previous stop, the selected goal and people at each stop have separate markings. A picture marker behind a character moves to an edge only for the current view. Stored door positions and location records are unchanged.
+
+The diagram, name search, map directory and Ctrl+K use the same destination and stable character ID. A local trip follows the playable exits, including entrance redirects, with a choice of one step or the full route. A chance meeting can interrupt a local walk only on its route. Other towns show the available modes and arrival times before the existing travel chooser. On arrival, the selected character’s presence is checked again. A joint trip still needs his acceptance. Opening an itinerary sends no message and spends no game time.
+
+The creator’s room editor retains its own controls and travel rules. See [Play maps, streets and entrances](docs/PLAY_STREETS.md).
+
+## 2026-12-06 — Internal paths, support loads and articulated cycles
+
+The v5 Play preview uses one joint configuration per phase for rendering, arc length and support estimates. Each of the twelve intimate poses has a 24-frame loop. Neutral poses retain the breathing preview. Only explicitly applying a compatible phase updates the current scene. Its normalized phase follows the template and is discarded when staging changes. The current picture and eligible new guide use the selected phase. Previewing, changing speed or pausing does not advance the world or order a picture.
+
+Internal paths are schematic two-region curves in the receiving figure's local frame. Depth is the available model length minus the exterior arc, clipped to the represented path. Missing reach and excess length are reported separately. Explicit profile lengths and mass override drawing defaults. The curves, wall response and segment mass fractions are illustrative, not physiological measurements. The model uses 75 kg if mass is unknown. Vertical reactions conserve load, including transfer between the pair. A residual flags unsupported balance. The model omits inertia, friction, active gripping forces and detailed tissue mechanics.
+
+Fixed samples permit continuous collision checks along the two linear excursions. Each excursion is shortened at the first excessive compression, ground crossing or segment length change beyond 2.5 percent. Moving external detail is clipped at each frame. This is a bounded within-pose simulation. Unverified changes between different poses still cut directly.
+
+## 2026-12-06 — Individual pose fitting, contact surfaces and motion checks
+
+The gallery and eligible current picture guides use fitted-contact-v4. Stable actor IDs order measurements by role. Creator facts in relevant profile fields take priority over approved appearance, public facts and legacy appearance. Ranges use their midpoint. Missing dimensions use drawing defaults only. The local comparison shows both anatomical states at the same scale. Neither becomes a fact about a character or the current scene. No profile prose is copied into dialogue by the fitter.
+
+The fitter adjusts joints, limb lengths, support and contact for each pair. Yielding surfaces share clipping planes. External pelvic components use an estimated midline target. Concealed depth, internal tissues, weight distribution and furniture are outside this model. The one-millimetre checks below cover the original reference rigs only.
+
+The optional motion preview checks moving sphere cores continuously along linear paths and resolves surface contact on each rendered frame. It demonstrates breathing and small load changes. Pose changes use a cut when topology, contact or a swept collision prevents direct interpolation. There is no general path planner. No profiles or canon are changed.
+
+## 2026-12-06 — Every character sprite is a reference by default
+
+The owner designated all existing and future sprites as reference pictures for their assigned character. Include all indexed variants across outfits and poses, excluding missing files and rejected versions. Resolve by character ID, sprite ID and byte hash. Show them alongside approved references and offer them in generation. Select within provider limits, respecting specific wardrobe selections. A sprite does not revise approved appearance, approve a crop, authorize an upload or start generation. Keep original files in place and record selected inputs in the generation manifest.
+
+## 2026-12-06 — Independent private lives and a visual pose library
+
+The owner requested autonomous relationships independent of Palor, followed by more visual poses. This supersedes the invitation-only rules below.
+
+The local simulation follows elapsed game slots during Play and existing world rounds. It has no provider call, new timer or wall-clock override. It uses the existing autonomous adult cast, stable IDs, schedules, known homes, location restrictions and current commitments. A shared public encounter can introduce two strangers. Messages do not move either character. A private date needs an accepted invitation, an available home and a fresh decision by each participant. A date can end with conversation. Each man remembers his own experience. Pair-specific affinity changes independently in each direction and fades over time. It does not establish consent or change profiles.
+
+The initial pacing allows up to four developments per afternoon, evening or night, and one per person per game day. Replies stay open for seven days and accepted plans for ten. These are tuning choices. Events carry method private-life-v1, stay private, follow rewind and appear in the creator's World / Relationships view. The local simulation uses authored scenarios and seeded choices. It does not continuously generate conversations or images.
+
+The two-person Play gallery has fifteen authored joint diagrams. Applying a compatible pose changes staging and the current picture description, preserving the actors and current contact. An outdated selection is rejected. For eligible picture orders with room for a guide, an explicit choice takes priority. Both selected and inferred known poses use the same three-dimensional joints and shared pixel depth buffer (articulated-depth-v3). The v3 rigs are fitted against the rendered solids. Per-pose tests reject any overlap between actors, check non-adjacent parts within each figure, and allow at most 1 mm clearance at designated contacts and supports. The models are schematic. They do not simulate soft tissue, furniture, individual proportions or motion. Legacy learned 2D examples remain a fallback for other positions. Guide provenance distinguishes the two. Preview and selection run locally. No canon, profile, original media, training or provider permissions change.
+
+## 2026-12-06 — Physical continuity, picture descriptions and independent courtship
+
+The owner requested physical continuity first and automatic picture descriptions second, followed by the dialogue issues, relationships independent of Palor and the remaining gameplay improvements.
+
+- Play builds a Hungarian picture description from the current location, present cast, visual details, tracked posture/contact and clothing. Manual corrections take precedence. New completed turns keep their description by line ID. Old lines without a saved description still use their own dialogue. Opening or copying the panel orders no image. Existing image approval, reference and cost rules still apply.
+- First meetings can become intimate in person. Telephone interactions remain remote. Each participant can have a separate pace. Repeated objections do not imply agreement. Palor can stop. Ordinary conversations retain a smaller prompt.
+- Partner notes are attributed quotations from two-person Play conversations. They are contextual memories, never canon or permanent preferences. A current statement takes precedence.
+- Offscreen meetings during existing world rounds can lead to a private invitation after independently expressed mutual attraction. A later encounter can record an answer. Neither event establishes an intimate act or a booked appointment. The initial invitation probability is 35% per eligible meeting, with a seven-day follow-up window. A still mutually interested pair has a 72% acceptance probability in the rule-based follow-up. These are provisional gameplay choices. There is no new background timer.
+
+## 2026-12-02: Confidences sometimes leak
+
+Owner asked for it (plan: `docs/CODEX_TERV_SZIVARGAS_2026-12-02.md`, implemented directly by Claude). This changes the 2026-11-12 rule "private events are never passed on" for one case: what Palor said in confidence one-to-one.
+
+- Leakable: a closed one-to-one talk with Palor that is private because of an agreement (made in the talk or an active discretion agreement → `private_reason:'agreement'`) or because the summary marked it private (`'conversation'`), at least a day old. Never: intimate scenes, a man's own secret routine (`'hidden_routine'`), group talks, old events without `private_reason`, anything to Palor.
+- Chance per meeting (`leakChance` in `app/world-social.mjs`): 4% base; +4% expressiveness ≥7; +3% agreeableness ≤3; +8% resentment toward Palor ≥3; −4% loyalty toward Palor ≥4; −3% for an explicit agreement; clamped to 0–20%. Deterministic draw per meeting, event and listener. At most one leak per world round, each man passes a given confidence on once, counted in `MAX_TOLD`. One step only: the listener never passes it on. No on/off switch; the constants are at the top of `world-social.mjs`.
+- Both remember it (listener importance 4, teller 3). Their talk prompts say so; each decides by his nature whether to let it out, deny it or confess. The save-point summary gets an optional `revealed_leaks` key list; a confirmed key marks the leak revealed and the talk summary shows "Kiderült, hogy …". The player sees nothing before Palor knows. Élő világ lists every leak (owner view).
+- Migration 055 (`world_leaks`, additive), in the export tables and the rewind guard. Rewind removes leaks after the save point and unreveals reveals after it; undo restores both. No new paid calls. Tests: `tests/world-leaks.test.mjs`. Backup of the changed files: `90_BACKUPS/before-leaks-2026-12-02`.
+
+## 2026-12-02: Three-tier character wants
+
+Owner asked for three-tier wants (idea from NarrativeEngine-P), the one piece the game did not yet have. New `app/wants.mjs`, migration 054 (`character_want_steps`), wired into the world engine, Play prompts, the agenda and rewind.
+
+- Short term: what he is in the mood for right now (`MOST ÉPP ERRE VAN KEDVED`), drawn by rule from his five motive scales and the day part, seeded per character, day and day part. No model call, nothing stored.
+- Medium term: a goal of a few weeks (`AMIN MOSTANÁBAN ÜGYKÖDSZ`). Named only inside calls that already happen: the world agent turn (`new_goal`, only when he has none) and the save-point summary (`inner.goal`, only when the talk revealed one). One goal at a time. It moves by seeded dice: one roll per world day part (none at night; a whole-day catch-up round rolls with daily odds), and at a Play save point one daily roll for each missed day without a world round (at most 7, never today). Diligence and autonomy speed it, low stability and a strong mood stall it. Done after 4 advances, given up after 3 setbacks; either way a rules event (`model='rules'`, `payload.want`) and his own memory (importance 3). It also becomes a conversation aim, after concerns and before the lifelong goal.
+- Long term: the existing profile field `goals` (Tudatos célok). Not generated: profile facts are never invented; profile growth fills it from his words.
+
+Rewind marks goal steps `rewound_at` and undo restores them; the table is in the rewind guard. No extra paid calls; the agent answer limit rose by 40 tokens for the new field. Tests: `tests/wants.test.mjs`.
+
+## 2026-11-29: Gárdony first meeting and return in actual Play
+
+Owner requested actual Play integration with divergent follow-ups, emphasizing an enjoyable non-explicit opening and flirting; the explicit phase continues through the existing Grok route. Added the authored “best spot on the beach” premise, playful challenge, teasing, personal admission, group-company option, explicit decline and choosing someone else. Directions use each character's profile rather than fixed NPC speeches, allow free input, and yield to active intimate scenes.
+
+Branch markers are saved transactionally with their actual player lines in the existing venue ledger. Exact choices and normalized equivalents are recognized; arbitrary free text remains normal dialogue/memory rather than guessed branch facts. Callbacks are also recorded. A later goodbye does not erase the last meaningful choice. Existing stable partner IDs, witness intersection, active-line filtering, town/family scope, rewind and export/restore apply. An invitation is never recorded as completed travel or intimacy, and choosing someone else supplies no invented rival or jealousy. Phone receives no beach direction. No schema migration, cast/canon edit, extra provider call or routing change.
+
+Validation: 56 focused checks passed, including seven new actual HTTP mock-provider tests for branching, non-explicit scene progression, next-day return, other-partner isolation, group witnesses, turn undo and phone separation; existing shore-to-reeds and rewind checks passed. This verifies integration and prompt evidence, not live-model literary quality.
+
+## 2026-11-25: Continuity for intimate Play scenes
+
+In-person Play keeps the arc in the conversation memo and restores it on turn undo. It tracks opening, building, peak, settling and closure, with a per-participant record of whose first-person line establishes a climax. The same mechanism covers one-to-one talks, guest scenes and eligible group turns. Palor's reactions come from the player's own line. Slowing holds progression, and the stop control closes the arc even when the reply provider is unavailable. A natural close returns a one-to-one talk to normal mode. Legacy scene beats remain the media contract.
+
+The director gives each character's own approved preferences a focused place in the existing turn prompt. They shape how he initiates, responds, sets boundaries and winds down in the current context. Aftermath guidance also applies to the existing Palor suggestion path. The implementation uses the existing memo and model calls, with no new package or migration.
+
+Design references for a distinct aftermath and state-dependent narrative: [RP](https://github.com/pnotisdev/rp), [Yarn Spinner saliency](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/saliency), [Ink state](https://github.com/inkle/ink/blob/master/Documentation/RunningYourInk.md).
+
+Follow-up: Play now selects a context-eligible direction for the current phase. It can follow a joke, hesitation, the place's practical constraints, late hours, a relevant memory already retrieved, or a character's supplied preference. A bounded list of recent direction IDs rotates the prompt through unused and least-recently offered directions, including breath, quiet, words and practical gestures during the aftermath. A new encounter prefers a different direction from the last recorded encounter with the same pair or group. The saved IDs record guidance offered to the model. They establish no story facts. Current player direction and established scene events take precedence. In company, a quieter participant can contribute where it fits, with explicit addressees retaining priority. Undo restores the preceding selection history. This adds no controls, choice checklist, dependency or model call.
+
+Local design review: the shipped *Degrees of Lewdity* 0.5.13.5 HTML and changelog show contextual scene variants keyed to time, setting and prior encounters. Covel's `scene-stage` and `turn-policy` separate cast focus from the player's actions. AI Town's `convex/agent/conversation.ts` and Generative Agents' `retrieve.py` use relevant prior context, which Play already retrieves and can now use as a scene direction. *Lustful Desires*, *Good Girl Gone Bad* and *Secretary* were inspected as packaged games at the archive/passage structure level. The imports remain design references only.
+
+Owner-approved synthetic Grok 4.7 trial: six one-to-one turns and four group turns, ten successful replies, $0.122010 by reported usage. The sample showed distinct profile-led responses and respected slowing and stopping. The pair advanced from opening to aftermath without a separate buildup. Grok correctly attributed the player's expressly narrated climax to Palor, but the old commit gate dropped it while the previous phase was still opening. The corrected commit accepts an explicit first-person player narration even when the model is behind, and keeps a grounded aftermath in the same reply. Local replay of the actual model response verified the fix. The group reached flirtation and then stopped, so group climax handling remains unverified with the live model.
+
+Long scenes now keep speaker-bound position observations and exact, attributed excerpts in the turn memo. The last five six-turn packs seed later replies and, for well-covered long scenes, the closing memory prompt alongside its verbatim recent turns and earlier uncovered prefix. A new participant receives excerpts from turns he witnessed. Position observations are cleared at closure and scoped to the place. Full saved lines remain the source for event validation. The model marks buildup independently of the picture beat. The active scene guides varied positioning, participant focus and wording from the evidence and participant profiles. The default active-turn path fits continuity and choices into its main reply call, with the explicit rewrite/suggestion settings still available. The group route streams the first speaker and commits only the complete turn. A direct group stop closes state even when the provider throws. No new paid validation was run for this revision.
+
+## 2026-11-24: Concordia patterns for Play and world observations
+
+Living Universe keeps the actor, observation and Game Master responsibilities in its JavaScript engine. A busy NPC can propose one nearby time allowed by his schedule and existing bookings. The alternative is a pending proposal with its own stable ID. Play rechecks the slot when Palor explicitly accepts, records the answer with its timestamp, and restores a pending answer after rewind. Mentioning a meeting in dialogue can retrieve the relevant proposal for its recipient. It does not book it or show it to another NPC. One-to-one and group conversations can supply direct evidence of a kept date. Missing attendance evidence produces a neutral reminder, never an accusation.
+
+Autonomous actors receive only their own acquaintances. The Game Master still resolves first meetings across the cast. Play's place observations exclude private and intimate events between other characters. The common dialogue instruction adapts Concordia's conversational prefab by deepening an unfinished topic and broadening to a related one once it has run its course. The shipped implementation uses the existing model call and no Python runtime. The comparison between one lean turn and the six calls from the stock prefab used scripted responses, so it measures workflow size only. Source: [Concordia conversational prefab](https://github.com/google-deepmind/concordia/blob/main/concordia/prefabs/entity/conversational.py). Integration cases are in `tests/concordia-play.test.mjs`.
+
+## 2026-11-24: Activities A4 – Creator catalogue editor
+
+Élő világ → Tevékenységek lists the catalogue and lets the Creator add or edit activities (label, fixed 15–180 minutes, day parts, minimum relationship level, place kinds/name keywords, workplace restriction and scene hint). Existing IDs stay read-only in the form. The shipped JSON remains the initial default; after the first save the local `application_settings` entry `play:activity-catalogue` is authoritative, included in the existing catalogue export/restore. Play reads the same saved catalogue for availability and prompt hints immediately. POST /api/play/activity-catalogue validates the complete list and checks a content version inside a transaction; invalid entries or a stale browser refuse the entire save without replacing current data. Creator reads/writes neither resume the game clock nor wake simulation. Hungarian field errors retain the form. No AI call. The World tabs scroll horizontally on small screens. Browser verification on an empty synthetic catalogue: editing and adding at 1366/375 px; corrected mobile tab overflow, confirmed none remains. Tests: activities 5/5, full suite 686/686 before the final ID type guard, focused checks rerun after it. No live restart or live catalogue edits.
+
+
+## 2026-11-24: Owner decision D2 – activities without resources
+
+NEXT_GEN 3.7: Palor can choose shared activities with a character as short scenes. No resources or counters (no energy, money or stats); the only cost is game time, which already moves with actions (D1 game clock). Plan: docs/TERV_TEVEKENYSEGEK_2026-11-24.md. Owner accepted E1 (the 12-item starter catalogue), E2 (the character may decline), E3 (fixed minutes per activity, 15–180) and E4 (an activity may be started from the place view; it opens the talk).
+
+Step A1: `app/play/activities.json` (owner-editable catalogue) and `app/play/activities.mjs` (validation; a broken entry is skipped with a warning, never the whole list; matching by place kind or whole-word name parts of the place and up to three parents, day part, the character's level towards Palor, and his workplace for `work:true`). Whole-word matching keeps "tó" off "autója" and "park" off "parkoló". `GET /api/play/activities?character_id=` lists what fits only when he is here in person; otherwise an empty list with `reason:'not_here'`. Tests: tests/activities.test.mjs (3/3). Full suite 672/674 (the same two unrelated failures).
+
+Step A2: `/api/play/talk` accepts `activity_id` (a new talk or an open one, so E4 works from the place view). It is checked before any model call: in person only, not by phone, not inside an intimate scene or a pace control, and only an activity that fits here and now (A1). Palor's line becomes "*<label>?*" (plus up to 400 characters of his own words). The character's prompt gets the activity, its minutes and hint, and decides by his nature, mood and their relationship (E2); on yes he writes a short condensed scene without Palor's thoughts or feelings and returns `"activity":"accepted"`. Only `accepted` moves the game clock by the activity's minutes (E3, reason `activity`); `declined` or anything unclear moves it by the ordinary 4 minutes. The output cap grows by 250 tokens for that turn; no new call kind. Consequences stay with the existing save-point summary (memories, level, experiences, thread exits), which reads the scene as part of the talk. The response carries `activity:{id,label,minutes,accepted}` for the screen (A3). Tests: tests/activities.test.mjs (4/4). Full suite 673/675 (same two unrelated failures).
+
+Step A3: a "🎯 Csináljunk valamit" button in the talk's button row (in person, ordinary talk, not group or intimate) and on the person card in the place view (E4: it opens the talk first, then offers the activities). The dialog lists only what `/api/play/activities` returns, preselects the first, and takes optional words of Palor's own; nothing fitting → a short notice. After his answer a notice says whether he was in and how much time passed; an activity turn also returns `clock`, so the top bar shows the moved time at once. Browser check on a synthetic catalogue at 1366 px and 375 px (card → dialog → accepted scene, clock 04:02 → 04:51, no horizontal overflow); a first try found the dialog's select starting empty and sending nothing, fixed by the preselection.
+
+## 2026-11-24: Story threads, step T6 – AI proposal button
+
+Élő világ → Szálak → "AI-javaslat": the owner picks 2–4 characters with a Szellemprofil (never Palor), asks for an estimate (`POST /api/play/story-threads/propose/estimate`, world model prices, output cap 1800 tokens), then confirms; the proposal endpoint refuses without `confirm:true`. One world-model call under the daily cap, with their profiles (agent view, no secrets) and up to 8 recent events they took part in. The prompt forbids new facts and new named characters. Sources are checked: only those naming a participant (profile) or a listed event title are kept; a draft with none left is refused, nothing saved. The draft goes through the normal validation and is stored as `proposed` by `ai-planner` (D-T1): it runs only when the owner activates it, and can be edited first. No automatic retry. Tests: tests/story-threads-world.test.mjs (helper hook in tests/helpers/living-world.mjs). Browser check on a synthetic catalogue. Full suite 669/671 (the same two unrelated failures).
+
+## 2026-11-24: Story threads, step T5 – world rounds
+
+When the world engine runs, the game master's user message (not the cached system message) gets an "AKTÍV TÖRTÉNETSZÁLAK" block: running threads without a waiting step whose current stage belongs to someone acting this round and whose condition holds, with only the exits Palor does not decide. An event may carry `thread_step:{n,exit}`. It is applied only for an applied (non-serious) event – a serious event may still be refused – and only if the stage owner took part, the exit is listed, the stage is still current, and the thread has not stepped this round. Steps are `cause:'world'` with the event as source; D-T2 holds (a serious stage's exit and an ending wait for the owner); Palor's journal does not show world steps (D-T6). No extra model call; the GM input grows only while threads run. Tests: tests/story-threads-world.test.mjs. Full suite 668/670 (the same two unrelated failures).
+
+## 2026-11-24: Story threads, step T4 – Palor's journal
+
+`/api/play/journal` now also returns `threads`: only what Palor was there for (D-T6) – applied steps caused by a live Play conversation, each with the written exit label, its ending if he was there for it, and a link to that talk's journal event. Owner-only and world steps, waiting or refused steps, stage titles, briefs and unseen exits are never returned; a secret thread has no title (shown as "Egy történet (names)"); a rewound talk removes what Palor saw of it. The Play journal shows a "Történetszálak" block above the story (steps per thread, a "Csak ennek a szálnak az eseményei" filter) and a 🧵 tag on linked events. The Creator Szálak tab remains the full view. Tests extended in tests/story-threads.test.mjs (3/3); browser check on a synthetic catalogue; an i18n key clash (`play.threads` already existed) was found there and fixed as `play.storyThreads`.
+
+## 2026-11-24: Story threads, step T3 – Play integration
+
+A running thread's current stage enters only its owner's Play prompt ("EGY BENNED FOLYÓ TÖRTÉNET", a sketch to bring up in his own words), when its condition holds now; the condition is judged by the hidden-events evaluator with the same state (`hiddenEvents.holds`). The oldest running thread wins; a thread with a waiting step is not carried. Once a talk carries a stage it keeps it to the end (`story_thread_scenes`, migration 052, in export/restore). D-T5 applied: when a stage is carried, no hidden event opens for him in that talk. The narrator sees the carried stage too.
+
+At the save point the existing summary call gets the carried stages with their written exits and may return `thread_exits:[{n,exit}]` only for an exit that clearly happened; no extra model call. Unknown numbers or exits, a second item for the same thread, or a thread that moved on are skipped. Steps are `cause:'play'` with the conversation as source; D-T2 holds (leaving a serious stage or ending waits for the owner). Group talks do not carry stages yet. Tests: tests/story-threads.test.mjs (3/3). Full suite 666/668; the two failures are the same pre-existing unrelated ones (untranslated `character-orders.mjs` message, stale conversation-language translation).
+
+## 2026-11-24: Story threads, step T2 – Creator editor
+
+New tab Élő világ → Szálak (`app/public/story-threads-ui.js`, served via the static allowlist). Lists threads with a stage track (✓ passed, ● current, ○ ahead, → ending), status badge and running count of the cap; runs them (activate, archive, step along a written exit, move to a stage / revive a faded one / reopen a resolved one, accept or refuse a waiting step, step log with cause and status). Draft and proposed threads are edited in a form: title, premise, participants (Palor never listed), secret flag; stages with owner, brief, serious flag, optional JSON condition with three template buttons (evening, weekend, level ≥ 2 with Palor); 1–4 exits per stage pointing to another stage or ending the thread, optionally marked as Palor's decision. Exit ids are generated slugs from the label. Typed values survive adding/removing stages and exits. Hungarian texts only (`st.*`). Browser check on a temporary synthetic catalogue (three male test characters, mock provider) at 1366 px and 375 px: create, save, activate, step, a waiting ending accepted, no horizontal overflow. No live data touched.
+
+## 2026-11-24: Story threads (NEXT_GEN 3.4), step T1
+
+Plan: docs/TERV_TORTENETSZALAK_2026-11-24.md. Owner accepted the proposed decisions:
+- D-T1: a thread starts only by the owner; an AI draft stays `proposed` until he activates it.
+- D-T2: an ordinary step applies at once; leaving a serious stage or ending the thread waits for the owner, unless the owner made the step.
+- D-T3: at most 3 running threads. D-T4: 14 world days without a step → faded (computed, nothing written); the owner revives it.
+- D-T5: if a thread stage and a hidden event could both open in the same day part, the thread comes first (applies from T3).
+- D-T6: Palor's journal never shows a thread he has not witnessed or heard of (applies from T4).
+
+T1 implemented: migration 051 (`story_threads`, `story_thread_stages`, `story_thread_steps`), `app/story-threads.mjs`. A stage is a storylet: condition (the hidden-events tree), a brief for one participant, 1–4 written exits (`to` another stage or `end`; `palor:true` exits the world round may not choose). Progress is an append-only step log; the current stage is computed from the latest live applied step, so rewind only marks steps and moves decisions made after the save point back to waiting; undo restores both. Stage definitions are editable only before activation and before any step. New condition leaf `stage` (+`slots_since_gte`) for hidden events. Creator routes under `/api/play/story-threads` do not count as player activity. Export/restore includes the three tables. Patterns from Concordia and SimpleQBN only; no new dependency, no model call. Palor cannot be a thread participant. Tests: tests/story-threads.test.mjs (2/2). Full suite 666/667; the one failure is an untranslated message in the unrelated, uncommitted `character-orders.mjs` change.
+
+Next: T2 Creator editor, T3 Play integration.
+
+## 2026-11-23: Scene-caption quality and existing figure annotations
+
+Owner authorized iterative caption/retrieval improvements with USD 3. Final default
+is Luna `scene-caption-v3`; a separate two-image Sol comparison was used only for
+two difficult successful-but-uncertain Luna observations, with explicit per-result
+model provenance and no automatic runtime fallback. Caption observations are
+stored separately from human world-review documents so existing "who is who"
+annotations and accepted fields are never replaced. Anonymous same-image spatial
+annotations may accompany the image; names/character IDs remain local. Roles bind
+only through existing reviewed annotations on identical source bytes, abstaining
+on ambiguity and count changes. They remain machine observations, never canon.
+
+Final measurements: 36/36 relevant top-one picks on the iterated 36-situation set;
+659/659 code tests. A fresh penetration image and the oral sample had correctly
+directed roles. Nineteen media have usable final captions; two uncertain Luna
+observations remain historical and are not selected. Usage-based new spend
+$0.096928 under $3 ($0.109678 including the earlier pilot), before cached discounts
+and tax. Hash checks verified unchanged reviewed sources/documents/changes,
+depictions and canon. No full-library backfill. Procedure, caveats, provenance and
+private artifact location: docs/CAPTION_QUALITY_2026-11-23.md.
+
+## 2026-11-23: GPT-6 Luna for still-image descriptions
+
+Owner subsequently approved the frozen 10-image pilot upload with a $0.10 cap.
+It completed 10/10 with no errors, no retries and a usage-based conservative
+estimate of $0.01275 (cached-input discount not deducted; provider invoice not
+independently checked). All ten short Hungarian descriptions were compared to
+their source images: the main scenes/actions broadly match, with occasional
+generic wording and unconfirmed standing posture in cropped views. This is a
+small folder-selected sample, not a held-out quality benchmark or evidence for
+explicit-activity content. No Sol side-by-side comparison was run. The ten
+results were imported as unapproved world-review proposals after preview and
+verified backup; description.hu and Luna provenance were read back for all ten.
+Private frozen selection, estimate, trial and review are under local catalogue
+reports/luna-caption-pilot-20261123. No full-library backfill was started.
+
+The owner selected OpenAI `gpt-6-luna` after reviewing the lower estimated cost
+for missing Hungarian image descriptions. The picture CLI now selects Luna before
+plan creation and retains the existing world-v1 prompt/schema and review import,
+so the media director can read `description.hu` without a catalogue migration.
+Video analysis and identity callers keep their existing model. New reports and
+imports preserve model/revision/method; historical Sol reports stay attributed to
+Sol. Workshop measured-cost statistics use only the selected model's samples.
+
+Offline request/estimate/import checks verify routing and provenance only. A
+representative Luna quality/cost benchmark is pending; no claim of equivalent
+quality is established. The configuration change itself authorizes no paid call,
+private upload, backfill, automatic queue, canon write or background dispatch.
+The separately approved pilot is recorded above. Before further live evaluation,
+prepare the exact sample and obtain upload/cost
+acknowledgement. Do not change a running plan's model or retry refusals/uncertain
+paid outcomes. Standard token rates checked against OpenAI's Luna model page on
+2026-11-23: $0.10 input / $0.50 output per million; the unchanged token allowance
+estimates $0.005096 per image, excluding tax and without a provider billing cap.
+
 ## 2026-11-22: Merge pending profile proposals through Grok
 
 Owner request: one character's pending profile proposals may be consolidated into
@@ -1801,3 +2178,1012 @@ Grok 4.7's adapter uses supported low reasoning, not unsupported none; 4.3 remai
 SAM 3D Body ViT-H remains an offline candidate only. Public pinned source is staged outside OneDrive; its authenticated model-specific access request was submitted by the owner and observed awaiting Meta review. No checkpoint/private-upload/training/canon write or paid GPU call. Windows host has integrated AMD graphics and Python 3.15; upstream recommends Python 3.11 and contains hardcoded CUDA paths despite a CPU demo branch. Access plus actual CPU compatibility and the existing bounded approved-reference trial are required before pipeline/model decisions. Download ledger covers source and prior successful MediaPipe artifacts within the new 5 GB cap. 622/622 tests passed for the conversation changes; quality is assessed from real replies separately.
 
 Frozen v1 Grok 4.7 arm completed 25 replies, $0.14858; current comparison's known cost with the one successful 4.20 reply is $0.15162685, plus the uncertain call's retained $0.01114625 reservation. Exact card opening repetition disappeared, but manual factual checks only passed 1/5 promise distinctions and 3/5 undisclosed-third-party-secret questions. No live model switch. Reviewing those failures exposed a system-prompt contradiction: Palor knowledge was restricted to stored memories/relationships, excluding the message being answered. V2 explicitly includes current speech, treats a spoken promise as an utterance without treating its future fulfillment as done, and elevates response priority into the system prompt. 622/622 tests pass after V2; no additional paid quality run was dispatched. Factual reply quality remains open.
+
+2026-11-23: Corrected v2 model/language comparison completed
+
+Owner requested the first two checks and approved the frozen 100-request plan under $2.20. One real-prompt-builder synthetic base was cloned across Grok 4.20/4.7 and Hungarian/English system/control instructions, with Hungarian profile/card/state/memory/player-message blocks byte-identical and Hungarian dialogue. Same temperature .9 and 2000 output cap; 4.7 low reasoning. All 100 succeeded without retries for $0.46144635. Scores saved with masked labels before unblinding: 4.20 HU promises 2/5, knowledge 1/5 (+2 partial); 4.20 EN 0/5, 2/5; 4.7 HU 5/5, 4/5; 4.7 EN 5/5, 4/5 (+1 partial). General relevance 12/14/15/15 of 15 respectively, with one extra partial for 4.20 HU. No significance/long-turn-memory claim. Recommend configured 4.7 with Hungarian dialogue; English controls did not clearly improve factual quality. Test-only code, no automatic live model or language deployment. Exact plan/rubrics, receipts/costs, source preservation and caveats: docs/CHAT_LANGUAGE_COMPARISON_2026-11-23.md. Two focused harness/guard tests passed.
+
+
+2026-11-23: Audit of E7/E8/E12 against the external projects, gaps closed; answer-first checks (owner request)
+
+Audit (Generative Agents reflect.py/retrieve.py, Apache-2.0; AI Town memory.ts, MIT; Covel text-search, MIT): E7, E8 and E12 were built as logged on 2026-11-21. Gaps found and closed, all additive, no migration, rewind-safe (new rows, never in-place edits):
+- E8b reflection continues instead of restarting (world-social.mjs). Before, the reflection prompt saw only the newest 20 memories and never his own earlier beliefs, so a belief could flip on any batch and a pattern over weeks was invisible. Now the prompt also holds his earlier beliefs with how many memories each rests on (KORÁBBI VÉLEMÉNYEID) and up to five older memories about the people who appear in the fresh ones, most important first (RÉGEBBI, FONTOS EMLÉKEID; by name, no embedding; after GA retrieve per focal point). Each belief may say change confirm/revise/new. A new belief about the same person carries the earlier evidence forward (union, cap 12). Slow change: a belief resting on ≥4 memories is revised only by ≥2 fresh memories unless the answer confirms it; the same for the self-view. Prompt budget 500 → 600 tokens.
+- E12b opinions build up and are chosen by relevance. An opinion about the same person or topic carries its earlier evidence forward (a new row). beliefsFor(cid, aboutIds, focus): with focus (the last lines and Palor's message) the opinions about the people and topics that come up go first; without it the order is unchanged. His prompt marks one resting on ≥4 memories "(régóta így látod)". selfView() now also returns evidence.
+- E7b recall keeps old turning points reachable (world-engine.mjs recallMemories). Candidates were the newest 300 memories only, so a grudge or worry from weeks ago dropped out once he had 300 newer ones. When the window is full, the twelve most important older memories (importance ≥4) join as candidates and score like any other (recency near zero). The recall weights are unchanged.
+Not changed on purpose: recency still fades by rank, not by days (a change would shift every earlier recall test); stories told by others (spread) still carry no importance (neutral 3).
+
+Answer first (owner request, from docs/REMAINING_TASKS_REVIEW_2026-11-23.md):
+- app/reply-check.mjs: directAnswer(question, reply, context) – does the reply share a content word with the question, or start as an answer or a refusal (a refusal counts as an answer), and which names or numbers appear that neither the prompt nor the question contained (stage directions and sentence-initial capitals ignored). A screening heuristic, not a quality score: flagged replies are read by hand. ops/distinctness-live.mjs now adds a per-reply "direct" result to the metrics of a real-Grok batch (no new provider call; the earlier receipts are not re-scored here).
+- Opening guard: openerLine() looks at his last five replies across conversations (play_lines); if one opening (first three words) came back twice, or is a sentence from his card's typical lines, the prompt gets one NYITÁS line: do not open like this, card examples are style, the first sentence reacts to Palor's message. Deterministic, no model call. 1:1 talk only.
+- Agenda wording (agenda.mjs): his aim comes only after he has answered Palor's latest question or act, and must not change the topic. conversationFocus already said so; the agenda line now agrees.
+Validation: tests/world-social.test.mjs (E8b, E12b), tests/memory-recall.test.mjs (E7b), tests/reply-check.test.mjs, tests/opener-guard.test.mjs (real talk route, mock provider). Rollback: revert the commit; no data or schema change.
+Follow-up (same day): the opening guard reads only conversations that are not rewound (c.rewound_at IS NULL), so retired fixture or rewound talks never shape a prompt; ops/conversation-language.mjs now knows the new agenda wording (its English translation was pinned to the old sentence and failed with UNTRANSLATED_CONTROL_BLOCK). Related suites rerun after both fixes: play-mode, play-group, play-history, play-scenes, play-stream, group-life, play-guests, play-turn-revisions, missed-commitments, long-talk-voice, character-distinctness, distinctness-live, conversation-language, ops-tools, world-audit, world-rewind, hidden-events, director-notes, intimacy, street-people, secret-routines, narrator, world-social, memory-recall, inner-state, reply-check, opener-guard: all passing.
+
+## 2026-11-23: Follow-ups from the first real-Grok batch (owner: "doall three")
+- **Reply check tuned** (`app/reply-check.mjs`): "Értem/Sajnálom/Bocsánat/Rendben" count as answers; a question word matches by its first four letters (ráérsz → ráérnék); very short replies are no longer exempt ("Hosszú csend. Fák." is flagged off-topic for a knowledge question); new `inventedPast` flag (tegnap/múltkor/korábban/"már hallottam" when neither the prompt nor the question holds it, and the reply does not deny it); new `repeatedPhrases` (a phrase one character repeats across replies). The old batch report shows both. Still a screen, not a quality score.
+- **Boundary and no-shared-past rules** (`app/agenda.mjs`, `app/play-mode.mjs`): when Palor draws a line ("nem szeretnék erről beszélni", "tartsd tiszteletben", "hagyjuk", "ne kérdezz"), the aim block is replaced by `BOUNDARY_LINE` (leave your own aim out, do not repeat the topic). With no memories, an empty history and a stranger, a fixed `NO_PAST_LINE` forbids referring to yesterday or "you already told me". Translated in `ops/conversation-language.mjs` (the boundary line replaces the agenda block; the no-past block is an optional extra, so the control-block count stays 7 + optional).
+- **Multi-turn real run** (`ops/sequence-live-guided.mjs`, `Run Grok Sequence Batch.cmd`): 5 characters x 5 scenarios in one conversation each through the real talk route, so the opener guard can fire. Hard ceiling $0.25, worst-case reservation before each call, no retry, exclusive receipt, typed YES; `--mock` runs offline for free. Tests: `tests/sequence-live.test.mjs`, `tests/boundary-past.test.mjs`, additions in `tests/reply-check.test.mjs`.
+
+## 2026-11-23: Fixes from the multi-turn real-Grok run ($0.0957, 25 replies)
+- Opener guard compared three words, so "Drága barátom, …" and "hosszú csend …" never matched: now two words, plus a first word used in 3 of the last 5 openings ("Bocsánat").
+- The same line now names his own phrases repeated in 3 of his last 5 replies ("a pult mögött"), leaving out words of the topic Palor raised ("a dobozok"). Prefix `FORDULATOK:` when no opener repeats.
+- A boundary now holds for the rest of the conversation (no aim pushed afterwards), and the boundary line forbids the accept-then-"de…"-pivot to his own plan (Ernő). English translation updated.
+- `questionNote`: later in a talk, when Palor asks something, the question is pinned and the first sentence must answer it (Béla answered the earlier promise instead). Never in a first turn, so the independent batch and the language pilot are unchanged.
+- Csaba's terse replies are left alone: that is his card (zárkózott erdész); only his fixed "hosszú csend" opener is guarded.
+
+## 2026-11-23: Second multi-turn run ($0.0785): template answer and checker blind spot
+- The question line listed sample answers ("nem tudom"), and 7 of 25 replies then opened with "Nem tudom." – even to a question Palor had just answered himself. The line now asks for an answer in his own words, says what Palor just said counts as known, and forbids inventing events.
+- `inventedPast` missed Ernő's "amit tegnap a főnöknek emlegettél": the prompt's own no-past rule contains "tegnapra", which counted as support. Past words now need a whole-word match in the prompt.
+- Repeated phrases are named even when the opener guard already covers them ("drága barátom" stayed in all 5 replies, just not as the opener), with "nowhere in the reply" wording.
+## 2026-11-23: Foyer entry rooms and direct garden gates
+
+Owner-requested factory and municipal-office interiors use `Előtér` as their entry room, alongside the existing living-room/reception entry names. A factory's changing room can contain its shower room, so movement follows foyer → changing room → showers without a production-floor shortcut. A saved direct street door or garden gate remains reachable from a non-entry room even when the building has a main entry room. Synthetic route and marked-gate tests cover these paths.
+
+The accompanying owner-requested location, yard merge, media-link and schedule edits have private database/tree backups and attributed journals outside the source tree. Originals and stable media IDs are retained; generated backdrops are presentation assets. No paid API generation or canon promotion was enabled.
+
+
+## 2026-11-23: Seed characters and profile growth from talks (owner, written by Claude)
+- **Owner decision:** a character's Szellemprofil fills in automatically while Palor talks with him, for seed characters and for every other character whose profile has gaps. The weekly schedule follows: its empty day parts are filled from what grew, varied over the week.
+- `app/profile-growth.mjs`: no extra AI call. The conversation prompt lets a character with gaps improvise an everyday detail that fits him ("KIFORRATLAN RÉSZEID", only job, home, life story, goals, fears, routine, habits, personality; never relatives, a shared past with Palor or secrets). The existing save-point summary call gets a `profile` key for the listed fields; `apply()` fills an empty field or appends to a field that grew this way or holds the seed description. Never touched: owner hand edits, Grok/accepted-proposal text, secrets, appearance, anatomy, the character card, origin, scales. Every write is a profile version with history (`actor: profile-growth`) and a growth log; world rewind takes it back (`world-rewind.mjs`). A refused or bad item is skipped and never breaks the save point.
+- `app/play/schedules.mjs` `grow()`: when occupation, residence, routine or habits grew, a background world call fills only the empty cells of his week at his known places (varied, with exceptions; existing cells, seasonal entries and a "flexible" week untouched; previous week kept for undo; an owner edit made meanwhile wins by version check).
+- Szereplőgyár `seed:true` ("Mag-szereplő" checkbox): name, a few lines and 1–12 pictures as before; the Grok profile step is skipped; the description becomes his starting life story; ChatGPT makes 2 figures (dressed and shirtless, `alap`) and 4 gallery pictures (2 everyday, 2 shirtless, never sexual) under a `seed_rule` that forbids inventing features.
+- Validation: `tests/profile-growth.test.mjs` (unit, rewind, seed order over HTTP, a real talk → save point → profile and week through the mock provider). The Linux run of the whole suite shows the same failures with and without this change (image decoding and Windows-only cases); the Windows suite should be run once after restart. `ops/conversation-language.mjs` translates the new optional block.
+- **Shift cycle (same day, owner: Solti Márk):** a schedule may carry `cycle: {start, states:[{name, cells:{<slot>:cell}}]}` that repeats every `states.length` days (`app/play/schedules.mjs` `setCycle`, `entryAt`; route `POST /api/play/schedules/<id>/cycle`, `{cycle:null}` removes it, undo restores). A cycle cell wins over the weekly grid; an empty day part falls back to it. Saving the weekly grid keeps the cycle; `grow()` leaves a cycled week alone; known places include cycle places. Márk's 8-day cycle (nappal, éjszaka, alvó, szabad ×2, start 2026-11-24 so his first Wednesday night is the shared duty with Dezső and Zoli) is in `30_IMPORTS/rutin-2026-11-23/mark-muszakciklus.json`. Test: `tests/schedule-cycle.test.mjs`.
+- **Weekly grids (same day):** 60 characters' empty day parts written by hand from their profiles (568 cells, 50 place links) in `30_IMPORTS/rutin-2026-11-23/javaslat-teljes.json`, imported as proposals and accepted after checking that no existing cell changed; each character's previous week is kept for undo.
+- **Füves haverok integrálva (same day, owner):** Márk lakása és Ákos lakása Székesfehérváron (a kórház és Palor lakása is ott van; a korábbi „Budapest - …” neveket azonos azonosítóval átneveztem), szobákkal, leírással, a jóváhagyott helyfán. Új szereplők: Ákos, Marci, Szabi, Roli (mag-szereplők; a mag-leírás `POST /api/characters/<id>/ghost/seed`). Helykapcsolatok, kapcsolatok Márkkal és egymással, Márk 8 napos ciklusához igazított ciklusuk (4. nap Ákosnál, 8. nap Márknál, privát cellák), Márk profiljában a tulajdonos leírása (forgó műszak, barátnő, füves haverok, legális fű, Palor hivatalos), és egy jóváhagyott rejtett esemény: Márk meghívja Palort a következő füves estére. A Szereplőgyár mag-rendelése az azonos nevű, kép nélküli mag-szereplőt egészíti ki, nem hoz létre újat.
+- **Mag-szereplők teljesen ChatGPT-ből (same day, owner: „legyen automatizálva”):** új MCP-eszköz `create_seed_character` (művelet `seed_create`): név, pár sor, EGY referenciakép (a csevegésben generált), opcionális helyek és heti cellák (szezonális cella `months`-szal, pl. nyári strand 5–9) egy lépésben; a válasz a mag-rendelés, amit a ChatGPT azonnal folytat. A hely-/napirend-írás `playMode.seedLife` (csak létező hely, csak a saját helyein; a szezonális bejegyzéseket a heti mentés megtartja). Háttér-munkás kapcsoló: `POST /api/play/order-worker` (a Márk/Ákos lakás és a Gárdonyi nudi + Nádas a ChatGPT-é). Új hely: Gárdonyi nudi - Nádas (a jóváhagyott fán). Prompt: `docs/CHATGPT_MAG_SZEREPLOK_NUDI_2026-11-23.md`. Tesztek: `tests/seed-life.test.mjs`, `tests/profile-growth.test.mjs` (az MCP-s mag-létrehozás része Linuxon a képdekódoló miatt nem fut, Windowson igen).
+
+
+## 2026-11-24: New conversation guests also get an intimate portrait
+
+Owner requested a third picture alongside the dressed and shirtless guest pictures,
+with the lower abdomen visible like the supplied Zsigmond example and no visible
+trouser waistband. The example supplies framing only, never the guest's identity or
+body build, and is not uploaded. The existing optional OpenAI guest picture flow now
+makes three 1024×1536 medium-quality gpt-image-2 pictures: dressed, shirtless edit,
+then an intimate lower-abdomen edit of that guest's shirtless picture. The intimate
+prompt preserves his face, age, build and body hair; genitals stay outside the crop.
+The checkbox and regeneration confirmation disclose three paid calls. Each stage
+gets one attempt; a failed/refused shirtless edit stops the dependent intimate stage,
+and a failed intimate edit has no automatic retry or fallback. Separate pending,
+done and failed statuses are polled and shown. Intimate scene text selects the
+intimate picture, with the existing shirtless/dressed fallback for missing images.
+The owner can request a missing intimate picture separately. Saving a guest waits
+for pending pictures and copies all successful variants; originals remain intact,
+and no picture or description becomes visual canon. Sogni keeps its separately
+approved single-portrait flow and never dispatches an OpenAI edit implicitly.
+
+Validation: synthetic play-guests, asset-generation and play-history integration
+tests passed; no live image generation, example upload or paid call was made.
+
+## 2026-11-24 — Play scenes: Palor's narration is what happens; scenes keep moving
+
+Owner reviewed a long in-person scene (one partner plus a scene guest) that started well
+and then stalled: the partner repeated one demand about ten times, called Palor's narrated
+actions "bossing around" and undid them, refused proposed position/role changes, and the
+guest echoed his vetoes and repeated his own line word for word. Owner decision: Palor is
+the player and also directs the scene, so what he narrates (between asterisks or in the
+third person, including what the partner or guests do) has happened; the character reacts
+in his own voice and may object afterwards, but does not take it back. The freedom to
+disagree (stance rules) covers Palor's words and requests, not his narration. A wish or
+veto is said once; a proposed position, role or direction change gets a yes or a
+different next step from the character, never a hold on the current one.
+
+Supporting fixes: the per-turn `scene` line records facts, not the character's stance (it
+was feeding his refusal back as "where the scene stands"); the "long talk, start closing"
+note no longer appears inside a flirt/kiss/intimate scene; guests get their own
+last-lines guard, a talk-wide tic check and an explicit will of their own; the
+character's whole-scene repeated formulas are named each turn; at most one suggested
+Palor line asks the partner what he wants; and the opening-line guard no longer counts
+guest lines as the character's own. Prompt-only, no model or provider change.
+
+Reconciled the same day with the earlier rules it touched, choosing what keeps the project
+coherent: (1) Consent (2026-11-10 "the character may refuse", 2026-11-22 "consent in the
+scene") stays: joining a scene is his choice, and a narrated act that crosses a limit written
+in his profile may be stopped once, briefly, with what he wants instead. A mood, a stance or
+an earlier "no" in the scene is not such a limit, so the veto loop stays closed. (2) The focus
+rule "a claim you hear is not a proven event" is scoped to claims about the past or other
+places, not narration of the current scene. (3) The "Lassíts" pace button outranks moving on.
+(4) Save-point summary fact rules record narration as events, never as "bossing around"
+(Dani's memory had learned "Palor parancsolgat" from narration). (5) Group scenes get the
+same narration rule in the third person. Stance (E5) and the autonomy appraisal stay: he may
+feel and say that he dislikes a narrated act; he just does not undo it.
+
+Validation: synthetic tests/scene-flow.test.mjs; test-only English translation and source hash
+in ops/conversation-language.mjs updated; one missing Hungarian server message (character-orders
+picture check) added so the full suite passes 678/678. No live AI call was made; existing
+memories from the reviewed scene were left unchanged.
+
+## 2026-11-24 — Play: Palor's suggested lines rebuilt (slots, filter, Palor-side call)
+
+Owner: "the recommendations are still shit". Measured on three real talks: 36 of 138
+suggestions asked the partner what he wants, 23 hedged, 6 spoke about Palor in the third
+person, the average was 19 words against a 16-word rule, and the player typed his own line 31
+times versus picking 12. Cause: the partner's model wrote them as an afterthought of its own
+reply, from the partner's side. Owner chose both steps.
+
+Step 1 (no extra cost): fixed slots in CHOICE_RULES (narrated MOVE, direct LINE, bolder TWIST),
+with heat-dependent examples (intimate mode, an intimate guest scene or a sexual beat; the
+reviewed scene was fully sexual while still in normal mode). The player's own typed lines
+(not picked suggestions) go into the prompt as the style model. app/play/suggestions.mjs
+judges every candidate deterministically: drops ones that hand the decision back, name Palor,
+run over 24 words, duplicate another or repeat a line from the last turns; hedging and length
+over 16 words cost rank. The narrated move goes first; the list is never padded with a
+wrong-voice line. On the reviewed scene this would have dropped 43 of 108.
+
+Step 2: after the reply is saved, one short extra call (purpose play, under the same daily
+cap) writes six candidates from Palor's side – his card and voice, the player's own lines, the
+scene facts and the last lines including the new reply – judged the same way; at least two
+survivors replace the reply's own. Any failure, cap or useless answer keeps the reply's own;
+it never fails the turn and never retries. Play setting palor_suggestions: 'auto' (default:
+on with a real provider, off with the mock AI so request-order tests keep one call per turn),
+'separate' (always) or 'inline' (off; the guided live sequence harness pins this so its
+one-call-per-turn budget holds). The streamed reply text still appears at once; the final
+view with suggestions arrives after the extra call. Group scenes keep their own suggestions.
+
+Validation: tests/palor-suggestions.test.mjs, updated narrative-pilots expectation (the line
+Palor just said is no longer suggested again; order not asserted), test-only English copy and
+hash; full suite 683/683. No live AI call was made.
+
+## 2026-11-24 — Dani's stored stance from the mosdó scene corrected; automatic intimate mode
+
+Owner approved both. (1) Data correction in the live database (backup first:
+desktop-catalogue/backups/before-dani-reframe-2026-11-24.sqlite, integrity checked). The
+save point of the reviewed scene had stored the old "Palor kept bossing me around" reading
+in five places that feed later prompts. Dani's current mood also wanted Palor "to obey" and
+expected "an apology or obedience", which would have become his goal for the next talk.
+Rewritten as plain facts of what happened, with no invented detail:
+- Dani's and Palor's memory of the scene: version 2, with a revision row, actor `owner`;
+- a new current mood row for Dani: "felvillanyozott", no wish for obedience, no grudge; the
+  old row is kept;
+- the talk's saved summary, which also feeds shared history and "learned", plus a
+  `correction` marker;
+- the world event's summary and its `intimate` flag (true; the scene was sexual).
+Dani's "no" to topping Béla is kept as a fact. The transcript, turn states and the
+fact-commit audit record are unchanged.
+
+(2) Automatic intimate mode: that scene was fully sexual but stayed in normal mode (beats capped
+at kiss, no pace buttons, kiss-level pictures). When closeness allows an intimate scene, an
+in-person reply now says whether the scene became sexual (the guest prompt already did), and
+the talk switches like an explicit start. A talk the player stopped with the stop button never
+re-enters by itself. Phone talks, strangers and shared activities are unchanged.
+
+Validation: tests/scene-flow.test.mjs (auto mode); full suite 684/684. No live AI call.
+
+## 2026-11-24 — Reply guard (enforced anti-repetition) and a Codex research brief
+
+Owner asked for a patch so the repetition cannot recur, beyond prompt rules. app/reply-check.mjs
+`replyIssues` checks every finished in-person reply deterministically: a near-copy of one of his
+last four replies, a sentence he already said twice in this talk, or two or more of the scene's
+tics at once. Guest lines are checked against that guest's own lines. On an issue, the same
+prompt is sent once more with a JAVÍTÁS note naming the issues, and the version with fewer
+issues is kept. It is never a retry of a failed or uncertain call, never more than one rewrite,
+it stays under the daily cap, and any error keeps the first version. Calibrated on stored talks:
+it would have fired on 16 of 36 replies of the stuck scene, from the 8th reply on, and never on two
+normal talks. Play setting reply_guard: 'auto' (default: real provider only, so mock-AI tests
+keep one call per turn), 'on', 'off'; the guided live sequence harness pins 'off'. The streamed
+first version is visible while it arrives; the final view shows the kept version.
+
+docs/CODEX_KUTATAS_ORGANIKUS_BESZELGETES_2026-11-24.md: a research-only brief for Codex to find
+GitHub mechanisms for livelier conversations (novelty, pacing/director, initiative, player
+authority, multi-character turns, suggestions, memory without stance-lock, offline liveliness
+metrics), with licence rules, no installs, no uploads, and a report format. No implementation.
+
+Validation: tests/scene-flow.test.mjs (guard: one rewrite, better version kept, no-better
+version kept as first); full suite 685/685. No live AI call.
+
+
+## 2026-11-24 — Conversation flow: reversible intentions and usage-aware tactics
+
+Owner asked to prefer a coherent, tested solution and reusable working code over isolated prompt patches.
+Added app/conversation-flow.mjs and an MIT-attributed JavaScript adaptation of Yarn Spinner's
+BestLeastRecentlyViewedSaliencyStrategy (pinned d2cf8cc5) in app/vendor/yarn-saliency.mjs. No package
+or C# runtime installation and no GPL/AGPL code reuse. Conversation-local cue/offered/addressed/closed
+state is persisted in memo_json with current-speaker/exact-quote checks; it is never a canon,
+consent, memory or relationship-score write. The selected reply and flow commit atomically;
+one-to-one undo restores the previous snapshot. A model cannot reopen a closed intention.
+The one-time cue is not evidence that a request was spoken. Main-call flow metadata provides the
+semantic labels; missing/incorrect new labels cannot be solved perfectly by deterministic code.
+
+The same lifecycle reaches one-to-one, phone, guests and true groups; group address/least-recent
+selection is retained. The existing one-rewrite budget now also checks known-intent re-offers,
+including groups, and receives the original draft. Invalid repairs keep the valid first response.
+Player-side suggestions receive settled requests. Agenda selection now respects the same 21-day
+wish horizon as state rendering, and group agenda suppression receives player boundary context.
+Recent history counts complete player exchanges (10, 18000 characters) rather than 20 speaker rows;
+the flow prompt is capped at 4800 characters. Output budgets reserve metadata within existing daily
+caps, without a new mandatory call. No paid or uncertain-call retry is enabled by this work.
+
+Validation: 698/698 Windows tests passed, including new 30-turn HTTP/undo/restart and 26-turn group
+fixtures, shared guest/group rewrite budgets, evidence isolation and bounded prompt checks.
+The 30-situation acceptance fixture estimates at most 4370 input tokens (updated fixture ceiling
+4608); this is not a universal runtime cap. No live Grok call, profile/character creation in the
+live catalogue or live memory correction. Details and limitations: docs/CONVERSATION_FLOW_2026-11-24.md.
+
+Activation: after 0 busy/running/stuck work, used the built-in restart and verified a new process,
+0 unloaded source changes and HTTP 200 for home and Play module. No new application error since
+restart. No live conversation or paid model test was dispatched.
+
+## 2026-11-24 — Outcome feedback, revisable impressions and real Grok validation
+
+Follow-up audit separated a background goal from a request and an actual attempt. Added a bounded,
+conversation-local attempt/outcome ledger: one terminal result per attempt; exact current evidence,
+goal relevance and conservative realized-completion checks. A greeting is not an attempt, a future
+promise is not completion, and a refusal/topic mention cannot automatically re-cue an agenda.
+Trait-sensitive tactic selection uses those observations without changing canonical traits.
+
+Paraphrase review stays within the existing single shared rewrite allowance. Invalid flow metadata
+cannot suppress review, and a repeated verdict must cite and replace a supplied request span.
+Uncertain, capped or truncated review cannot cause an extra retry. Semantic labels remain model
+interpretations: exact quotation is evidence of wording, not proof of the interpretation.
+
+Authored story briefs now retain reversible per-scene satisfaction in memo_json, stop prompting
+when their existing exit is satisfied, and exclude stale moved stages. Permanent advancement and
+serious-exit owner gates remain unchanged. Groups receive the same local progress and save-point
+classification. Belief revision no longer inherits contrary evidence; explicit repair resolves
+one linked grievance without automatic forgiveness/trust/attraction. Psychological profile fields
+require observations from two conversations regardless of a model-supplied fact label.
+
+Owner explicitly authorized paid Grok tests. Synthetic-only trials exposed a system response-schema
+omission and a repeated instruction to finish ordinary conversation after 14 transcript rows.
+Both response schemas now include the state arrays; the arbitrary length-driven closure and
+invented time-of-day hurry/busyness were removed. Real commitments and voluntary leaving remain.
+The paid trials also reproduced semantic role loops despite passing software tests; do not claim
+that those tests establish enjoyable conversation or that this work fully solves model behaviour.
+
+Validation: final Windows suite 730/730 passed, no skips; 30-situation prompt fixture maximum 4591
+estimated input tokens, ceiling 4608 (not a universal runtime cap). Built-in guarded restart at
+19:02 Budapest, new PID 9768, zero unloaded changes, home and Play module HTTP 200. Model choice
+was not changed by activation. Paid results, limitations and receipts are documented in
+docs/CONVERSATION_MODEL_VALIDATION_2026-11-24.md; no live catalogue profiles or memories were edited.
+
+Paid result: 108 accepted synthetic turns, 119 provider calls (108 main + 11 optional reviews),
+estimated actual total $0.98711805, no failures, truncations or retries. Initial 4.20: 58 turns;
+corrected 4.20 and 4.7: the same 25-turn blunt-character script each. Corrected 4.20 still repeated
+tools/solitude; 4.7 retained his voice while answering difficult questions, developing disagreement,
+respecting refusal and accepting a distinct tea invitation. Its attempt/refusal and authored
+question exit were correctly persisted. It still invented an unrecorded past incident; no claim
+of perfect grounding, long-term personality learning or adult-content compatibility is made.
+
+After completing the comparison, set the conversation model to grok-4.7 through the existing
+settings route and verified the provider/model read-back. Hungarian remains; daily cap remains
+$2; background model remains grok-4-1-fast-non-reasoning; world engine stays disabled. This uses
+the owner's instruction to make the necessary improvements and explicit paid Grok authorization.
+The earlier matched short-reply pilot also preferred 4.7. Tradeoff: in this one long-scene sample,
+median complete response was 20.74s versus 2.57s for 4.20, with about twice the observed cost per
+turn. Full-response HTTP timing does not measure production streaming time to first text.
+
+## 2026-11-24 — Owner-selected local JoyCaption and WD Tagger
+
+Owner explicitly requested both tools after the public-project comparison. Installed pinned
+JoyCaption Beta One Q4_K_M plus its F16 projector and WD EVA02-Large Tagger v3 locally,
+with KoboldCpp v1.125.1 CPU and the existing onnxruntime-node 1.22.0/sharp runtime.
+All five public artifacts (7,152,456,706 bytes) passed pinned SHA-256 checks and remain
+outside OneDrive/Git. No private upload, paid API, training, remote or collection backfill.
+
+Képműhely / Javaslatok now has a finite local-analysis action capped at three explicitly
+listed media IDs. CLI plans support up to 25 explicitly selected stills. Plans bind IDs,
+paths, bytes, prompt, model revisions and settings; runs serialize through a local lock.
+WD runs/releases first; JoyCaption runs temporarily on loopback only and is stopped after
+the batch. Refusals/failures never cause a rewritten prompt, model fallback or automatic
+retry. Independent completed WD output survives a caption failure with a partial status.
+
+Descriptions remain English and WD scores/tags are separate unapproved observations.
+Pretrained character-name classes are suppressed. A WD rating never becomes a Living
+Universe content/activity verdict. Existing Luna captioning, face/body identity, review
+records, references and canon remain separate. Local output neither satisfies the existing
+paid-caption task nor enters the media director as a verified Hungarian scene description.
+Imports use existing caption-overlay export/restore support and a verified pre-import backup.
+
+Validation: 747/747 Windows tests passed; eight focused checks also passed after the last
+explicit-selection guard. Real sharp preprocessing has a regression test after a development
+control exposed resize/extend ordering; no private picture was processed with that defect.
+Public dog control: WD identified dog/text/no-humans; its confident breed tag was wrong.
+JoyCaption returned a caption in 60.955s but invented snow and a date. These controls prove
+runtime operation, not reliable content accuracy. No local accuracy threshold is approved.
+
+One finite local catalogue trial, exact selection hash
+3f4a3139a61ad1223840eca716b8e7182594270edafc32f5debfe32f315d280f,
+used three already classified shirtless/nude/explicit images. All three completed and were
+imported as supplementary observations after backup, with no refusal or retry. Caption times
+64.086, 62.726 and 60.584 seconds; total job approximately 246 seconds including setup and
+import. This is not a reviewed adult-scene quality benchmark. Database integrity passed;
+before/after hashes of all 309 canon rows, 1307 review documents, 2498 depictions and 94
+character records matched. Originals and character/reference links were preserved.
+
+Guarded restart activated the controls with a new process and no unloaded code changes.
+Public sources, pinned versions, operation, limits and recovery are documented in
+`docs/LOCAL_MEDIA_ANALYSIS.md`; private plans/reports/verification receipts stay in AppData.
+
+GitGud access correction: the web reader returned only the Explore heading/footer and could
+not open its API, but a direct read-only request from this PC to the public projects API
+succeeded (HTTP 200). Earlier research had not tried that direct route; there was no established
+site-wide access failure.
+
+## 2026-11-24: Scene clothing continuity
+
+Owner requested clothing continuity after the GitGud project review. Implemented an
+independently written, evidence-gated conversation clothing state, stable actor/garment
+IDs, removed-item locations, explicit coverage, prompt reminders and a read-only Play
+panel. Covers one-to-one, groups and temporary guests; excludes phone conversations.
+Unknown underlayers remain unknown; clothing never changes profile/canon or supplies
+consent. Existing one-to-one undo, export/restore and restart preserve state. No global
+wardrobe or group undo was added. No GPL code/assets copied.
+
+Validation: 756/756 Windows tests passed; synthetic browser panel expanded correctly.
+Guarded restart loaded the code (doctor: zero changed files, zero running/stuck jobs),
+and both static modules returned HTTP 200. No paid live-model trial or private upload.
+Model extraction and conservative language guards remain fallible. Implementation,
+limits and pinned public research sources: docs/CLOTHING_CONTINUITY.md.
+
+## 2026-11-25: Shared occasion history inspired by MoreLovinLibraryReworked
+
+Owner requested implementation or usable ideas from the public mod. Independently
+implemented per-partner recorded-scene totals and first/latest source-linked occasions
+in Play's relationship details. Includes exact group participation, phone separation
+and intimate-marked one-to-one scenes. Fixes the old detail list's missing group talks
+and lost intimacy marker after a mode change. No sexual-act/role/virginity inference,
+no pair intimacy attributed from group membership, and no first-ever biography claim.
+The source remains existing closed, non-rewound Play conversations, not copied events
+or a mutable statistics ledger. Participant card fields remain unchanged.
+
+No third-party code/assets/dependencies copied, no model call or private upload, no
+canon or relationship-level writes. Source revision, scope and implementation:
+docs/SHARED_ENCOUNTERS.md. Full Windows validation: 757/757 tests passed.
+
+## 2026-11-27 - Hungarian everyday Play dialogue on OpenAI
+
+The owner selected GPT-5.4 mini (gpt-5.4-mini-2026-03-17, reasoning none) for everyday Hungarian Play dialogue and authorized its scene and character text with a shared USD 4 daily cap. The scoped English six-call pilot had a 4.14 s median to first readable text and cost USD 0.00144. Ordinary turns use inline Palor suggestions by default. The configured Grok model handles intimate dialogue and the existing world and summary paths keep their own routing.
+
+
+## 2026-11-27: Idea 7 — ordinary bodies and appearance continuity
+
+Owner selected idea 7 first: preserve each man's established body, age, facial features and body hair, with scene-grounded presentation. Play pair/group prompts now carry shared continuity guidance and Palor's public appearance summary, without his private profile. Group budget reduction retains each participant's appearance summary up to 700 characters, including legacy fallback while respecting explicit empty overrides. Explicit anatomy remains gated as before. Figure and scene-image prompt templates carry equivalent body guidance; reference-based scene prompts now include both participants' supplied approved appearance notes. Temporary posture, rumpled clothes, perspiration and tiredness must follow established activity; unknown traits stay unknown. This is prompt guidance, not measured identity enforcement or a new body simulation. No canon/profile writes, media regeneration or paid calls. Verification: 13 focused tests passed (body-continuity, profile-prompt, figure-folder-references, play-mode, play-group, play-group-picker). Live model output and a running-app restart were not verified.
+
+
+## 2026-11-27: Ideas 4, 8 and 9 — courtship, places and NPC invitations
+
+Owner requested these three next. Play derives brief flirting-performance cues from known directness, extraversion, sarcasm and attentiveness scales; missing traits remain unknown. Shared instructions preserve individual voice, allow friendly attention without implied attraction and respect rejection. Pair and group prompts use the actual place, activity and existing shared-activity catalogue. Phone prompts never imply physical company; invitations, relocation and programs remain proposals until accepted through existing flows. No new personality facts or map locations are written.
+
+NPC phone initiative uses the existing world-agent call and invitation UI. Play settings offer off/rare/normal/frequent invitation rates. Respectively: no invitations; 1/day across the cast with a 4-day per-character gap; 3/day with a 2-day gap; 5/day with a 1-day gap. Friendly familiarity (level 2), no pending invitation, and at least three days since a declined appointment's date are required. Schedule/location availability is checked before offering and again before committing; acceptance retains its existing availability recheck. Commit-time rate checks prevent concurrently computed actor proposals from overrunning the global cap. Declining adds no relationship penalty. Existing daily message caps remain. This does not enable the world engine or create new paid calls; NPC invitations require a running world engine.
+
+Prompt guidance was compacted and shared group context is emitted once. The conversation fixture's old 4608-token guard already failed without the new courtship/place guidance (maximum 4897 estimated tokens in an isolated comparison). The updated finite fixture ceiling is 5500; measured maximum after this work was 5114. The test-only English comparison translator covers the added instructions explicitly and retains source-data protection. No live model validation or app restart was performed.
+
+Verification: full run 825/827 passed; the new untranslated-control failure was then fixed and all 36 language-comparison/conversation-matrix/lifelike checks passed. The remaining pre-existing schedule-cycle failure expects a different validation-error phrase (also reproduced in isolation). Phone/history/turn-revision/rewind/long-voice follow-up: 9/9 passed. Headless Edge checked invitation-setting selection, persistence after reload and fit at 1366 and 375 pixels with no page errors; screenshots were saved outside OneDrive in the temporary lu-lifelike-ui-kFCGkA directory. Existing media/canon remain unchanged.
+
+## 2026-11-27: Unified Play conversation closeup
+
+Owner accepted the preview and requested implementation with scene-dependent clothing.
+In-person room conversations now use one automatic closeup with bottom speech bubbles
+and controls. Removed the chat/dialog view switch and both alternate chat feeds;
+legacy talk_view settings no longer change this UI. Scene photos/clips share the same
+bubbles. Prior automatic photos yield to a changed outfit or posture. Phone messaging
+and conversation history remain available.
+
+Camera framing uses existing actor-specific sprites and room poses, preserving source
+pixels and aspect ratios. Recorded clothing selects existing outfit rows; accepted
+response moods select expressions. No image generation, private upload, new reference
+approval or canon mutation. Missing garment/pose variants still require suitable assets;
+this does not render arbitrary garments or guarantee photographic fidelity. Groups keep
+the joined cast; hiding/ending the talk restores the room. Actual dialog/viewport size
+keeps the face area separate, with scrollable long replies and a visible composer.
+
+Validation: 113 targeted tests passed; 24 focused tests rerun after final changes.
+Existing dialogue browser journey passed at desktop/mobile sizes. Read-only browser
+checks with Mark's existing local images covered outfit changes/redressing, expressions,
+seated pose, long replies/drafts, photo invalidation, history, minimize/resume/end and
+synthetic group layout at 1366x800 and 390x844. No live messages or model calls.
+Manual check: node ops/verify-play-closeup.mjs [--served], using the current room's actor
+with dressed/shirtless rows; browser writes are intercepted. Screenshots/reports stay
+outside OneDrive under LOCALAPPDATA/LivingUniverse/ui-shots/closeup-*.
+Guarded restart succeeded; new PID 9496 served the changed modules/CSS, zero unloaded
+changes and zero running/stuck jobs. The --served browser check passed after restart.
+
+## 2026-11-30: One-click Sogni picture orders (owner)
+
+The owner does not want a separate price step or prompt view: orders are placed knowing they are
+paid, and an exhausted balance comes back as a provider error. The Play picture dialog
+(snapshot and figure orders) now has one explicit "Kép készítése" button whose label states
+that it sends the prompt and references to Sogni and starts a paid run. That click is the
+upload and cost acknowledgement: the client prepares the plan, takes Sogni's quote,
+approves and submits in one go. The quote is still taken and stored; a price rise since the
+quote still starts (owner, same day), and the provider
+re-checks only the configured capacity ceiling before charging. Uncertain or failed
+billed outcomes are still never retried, resumed or reworded automatically; "Újabb kép"
+is a new order from a new click. Stopped runs now show the provider's own reason.
+
+## 2026-11-30: Sogni snapshot prompts carry a Grok scene description, not the dialogue (owner)
+
+The owner asked that conversation snapshots sent to Sogni contain a description of the scene
+instead of the raw Hungarian lines. When a snapshot order is prepared (not when the picture
+panel opens), the Play Grok model (the world engine's capped `ask`, purpose `play`) writes a
+short English description of the latest moment from the talk summary and last eight lines
+(`app/scene-description.mjs`). The description replaces both the summary and the lines in the
+prompt. It must stay faithful: every act and each man's attitude as the lines show it,
+refusals included; nothing added, softened or hidden. Too long, cut or empty answers are an
+error and are never trimmed. If Grok gives no usable description, the order stops before any
+Sogni plan or upload, and the dialogue is not sent instead. This is not a way around a
+provider refusal: declined pictures are still never reworded or resubmitted automatically.
+Other prompt views (manual Grok/ChatGPT prompts) keep the lines.
+Owner addition (same day): the description always states each man's clothing below the waist;
+trousers opened or pulled down for a sexual act are written as down around his ankles, or off
+when the lines say they were taken off, never half on.
+Correction (same day): one live description dropped a refusal (only "tense posture"), so Sogni
+accepted a scene it had declined with the dialogue. Grok now also answers a separate yes/no
+`refused` (either man refused, resisted or asked to stop and has not since agreed of his own
+will in his own words; giving in, silence, "it is a mistake" or the other man narrating that he
+stops resisting is not agreement). A missing answer is an error. When it is yes, a flirt or
+intimate snapshot stops before any Sogni plan or upload.
+Owner clarification (same day): a Pákozdi snapshot was stopped because "not so fast" was read
+as a refusal. A wish about pace or manner while the contact goes on (slower, gentler, harder,
+deeper, a short pause, a change of position) is not a refusal, objection, resistance or stop
+request, and alone it never sets `refused`. Refusing or ending the contact itself, saying he does
+not want it, or resisting it still does.
+
+## 2026-11-30: Local save of finished pictures is automatic; snapshots show at once (owner)
+
+The local save (staged provider result -> catalogue) retries on its own after an error
+(3 s, 10 s, 30 s, 60 s, 120 s) and runs again a few seconds after app start for every run left
+in 'generated'. It reads only the staged result file, so it never calls or charges the provider;
+the run's error code is set only when the retries are used up. The picture dialog keeps polling
+while the save runs instead of offering a button. A snapshot order with a single output is
+placed without a choice click, and the Play view shows the new picture at once in photo mode,
+in place of the sprites, until the photo button turns it off. Several variants still wait for
+the owner's pick.
+
+## 2026-11-30: Resistance gives way in a physical scene (owner)
+
+After the Pákozdi living-room scene (he said "Vedd ki" / "Szállj le" / "ez hiba" in nearly every
+reply while letting everything happen): a contrary character's first refusals stay in character,
+but they do not loop. `app/play/yielding.mjs` counts his own refusals and desire denials in the
+current talk (in-person, physical scene, closeness above 'none'). After the first one the prompt
+asks for the inner fight in his voice instead of repeated stop commands; after two (three when
+agreeableness <= 3) he decides by his own desire: he gives up the fight and says in his own words
+that he wants it, then takes part actively; or, if he really does not want it, he ends it or
+leaves. "Says no but lets it happen" does not continue. For four replies after his last refusal a
+note keeps him from relapsing; a relapse asks again. In such a scene his explicit profile part
+(his own desires) is in the prompt even below intimate closeness. Profile limits, Palor's stop
+and the snapshot `refused` rule are unchanged.
+
+## 2026-11-30: Base rule: the characters want it (owner)
+
+Living Universe is a fantasy game and the owner wants no sexual violence in it. Base rule for
+every character (play/rules.mjs WILLING_RULE, in the flirt, intimate and hostile closeness
+rules): when Palor approaches sexually, the character wants it and says yes, in words or
+wordlessly with clearly willing, active body language. He does not refuse it and does not endure
+it silently, frozen or unwilling; a silence comes from enjoyment. Profile preferences shape what
+and how, not whether. Palor's own stop is always respected. This replaces "ha nem akarod, nemet
+mondhatsz" (intimate) and the "only if you want it too / you may say no" clauses (flirt,
+hostile). The image-side refusal check above stays: with this rule it does not fire in new
+scenes, and a talk that already contains a refusal is still not pictured sexually.
+
+## 2026-11-30: Tension (level -1) opens intimate mode; resistance net follows the base rule (owner)
+
+Owner answer after the Pákozdi scene: a sexual scene at level -1 ("feszült") also switches to
+intimate mode. `intimacyStage` now returns 'intimate' for levels <= -1 as well (-2 keeps the
+hostile tone, -1 uses the normal intimate rules with the tense voice of LEVEL_STYLE), so the
+auto intimate switch, pace buttons, intimacy arc, explicit profile part and intimate pictures
+open there too. Strangers (level 0) still only flirt. The resistance net above
+(`app/play/yielding.mjs`) is aligned with the base rule written the same day: its notes no longer
+offer ending the scene or leaving as the way out of a refusal loop; after the first refusal his
+reluctance is voiced as his pride fighting his own desire, and after two (three when
+agreeableness <= 3) he gives up that fight and says in his own words that he wants it.
+
+## 2026-11-30: Palor's suggestions keep the sex roles (owner)
+
+Owner report on the Pákozdi scene: Pákozdi was inside Palor, yet the suggested Palor lines read as
+if Palor were inside Pákozdi ("*még erősebben nyomom a farkam beléd*", "Érzed, hogy teljesen
+benned vagyok?"): the partner's own first-person lines were put into Palor's mouth. In a hot
+scene (intimate mode, a sexual beat or an intimate guest scene) both suggestion writers (the
+reply's own `choices` and the separate Palor-side call) now get ROLE_RULE
+(`app/play/palor-voice.mjs`): who penetrates whom, who is on top or below, and who does what to
+whom stay exactly as the lines and Palor's narration show; Palor's third-person narration of the
+partner's act ("*X keményen dugni kezd*") is X's act; what the partner does to Palor is written
+from Palor's side ("a farkad mélyebben csúszik belém"), never by copying the partner's own lines;
+a role swap only comes as a narrated LÉPÉS that says so. The Palor-side call also first states the
+current roles in one sentence ("roles", not shown) before writing the choices. Outside a hot scene
+the prompts are unchanged, so the language pilot's fixed prompt and hash stay as they are.
+
+Second report the same evening ("Még mindig szar": Pákozdi on top in missionary, Palor below
+with legs apart, Pákozdi inside him; suggestions must always be Palor's own acts). Causes found
+in the live talk: (1) inside an intimacy arc the Palor-side call did not run at all (an
+uncommitted `!arc` condition), so the partner's model wrote Palor's suggestions and mirrored its
+own acts; (2) the intimacy continuity kept "felette térdelek" (Palor riding, much earlier) as the
+"verified" pose, because the narrated-pose reader knew "fekszem" but not the colloquial
+"fekszek", so "*…az ágyra dönt, háton fekszek…*" never replaced it, and the partner even replied
+"alattad". Changes: the Palor-side call also runs in intimate scenes (still not when Palor
+stops); the pose reader accepts the -k forms (fekszek, lefekszek, elfekszek, megtámaszkodok) and
+ráülök/felülök; the saved pose is labelled as yielding to newer lines or Palor's narration;
+ROLE_RULE adds that every suggestion is Palor's own act with Palor as the subject, never the
+partner's act (when the partner is inside Palor, Palor's act is lifting his hips, opening his
+legs wider, gripping the partner's back or a moan, not the penetration).
+
+## 2026-11-30: Body-position tracker for sex scenes (owner)
+
+Owner request: "build an efficient position tracker" after the Pákozdi scene ran with the roles
+flipped. `app/play/body-tracker.mjs`: no extra model call – in a hot scene the Palor-side
+suggestion call (already running after each reply) first fills "body" (per person: posture from a
+fixed list, relation to the other, what he is on, legs, hands; contacts: who does which act with
+what to whom; the position name), then writes the choices from it. Every person entry and act must
+quote the scene lines word for word, names must be people in the scene, unknown values are
+dropped, and with nothing grounded the previous state stays; an explicit empty act list means they
+separated. The state is stored in play_conversations.memo_json.body (written only if the turn still
+exists) and is read by the partner's next reply ("TESTHELYZET MOST", Palor's narration of the turn
+still wins), by the suggestions and by the Sogni snapshot description ("tracked_body_position_hu").
+While a state exists the older narrated continuity poses are left out of the prompt copy. The
+"Testhelyzet" panel (above the clothing panel in every intimate scene) shows it and takes the
+owner's free-text correction (POST /api/play/conversations/:id/body), which is the authority until
+the next grounded update. Scene state only: never canon, profile or consent. Not yet in group scenes
+or with palor_suggestions 'inline'. Proposals for richer scenes, with nothing changed on consent or
+censorship: docs/SZEXJELENETEK_JAVASLATOK_2026-11-30.md.
+
+## 2026-11-30: Anatomy and camera in explicit snapshots (owner)
+
+Owner report: reference-conditioned Seedream pictures keep the faces well, but penises merge, point
+the wrong way and change size, and penetration is drawn outside the body. The prompt of the reported
+picture was 5,199 characters and the act started at character 4,076 (the rest identity and long
+appearance notes); the act was one sentence, and the camera was "at eye level", where a raised thigh
+hides the point of entry. In an explicit (intimate-stage sex/after) snapshot `scenePrompt` now puts,
+right after the identity line: the moment, the explicit-content line, the scene description and an
+anatomy block (`explicitAnatomy`): exactly one penis per man, each at his own groin, never merged,
+doubled, floating, cut off or swapped, each keeping the size and shape of his own body reference;
+the tracked acts in English (play body tracker, e.g. "X penetrates Y's anus with his erect penis:
+the point of entry is clearly visible…"), the receiver's own penis kept separate and visible, and a
+camera that shows the act (side view at hip height for penetration, side profile for oral, else an
+unobstructed angle). The long appearance notes follow and are the part the 5,800-character Seedream
+limit trims. Everyday and flirt pictures are unchanged. No model, cost or consent change. Untested
+with a live paid run.
+
+## 2026-12-01: Local anatomy count on explicit snapshot variants (owner)
+
+The owner asked to install the proposed local checker. NudeNet v3.4 `640m.onnx` (notAI-tech,
+AGPL-3.0, used locally only) was downloaded from the project's GitHub release asset (103,538,690
+bytes, the published size; SHA-256 04fe3d77980780c1f8297dc6d7f942fd5b3abe6942a188f742a85241e4f634eb)
+into %LOCALAPPDATA%LivingUniverseision-localmodels
+udenet. It runs on the existing local
+onnxruntime-node and sharp (about 0.3 s a picture on CPU); nothing is uploaded. When a sexual-activity
+snapshot order finishes, every variant gets one count of exposed penises (overlapping boxes of one
+organ merged), compared with the two men in the scene: "ok", "fewer" (merged, missing or hidden by
+the pose) or "extra". The picture panel shows it as a small note under each variant. It never chooses,
+hides, reorders, regenerates or approves anything, and it does not measure direction or size.
+Local benchmark on the 14 existing Seedream outputs: 10 of the 12 two-man explicit pictures read as a
+single organ, which matched what was seen by eye (one penis bridging both men, the other missing).
+Sogni research (free, read-only listing and quotes): no dedicated anatomy-repair model; candidates
+for a later, separately approved paid repair pass are Dark Beast Krea 2 Identity Edit with the adult
+LoRA "Mystic X v4" (author notes improved penetration scenes), about $0.09 per 1536×1024 picture, or
+a Seedream edit of the chosen picture, about $0.04–0.05. Pony-family SDXL models are listed too, but
+keep no reference identity.
+
+## 2026-12-01: Anatomy repair trial, Krea 2 Identity Edit + Mystic X v4 (owner)
+
+The owner chose the Krea + Mystic X pair for a paid repair test. Bounded trial (caps: 3 pictures,
+$0.12 each, $0.40 total, one submission each, no retry, fallback or rewording): Sogni
+`dark_beast_krea2_identity_edit_v1_2`, LoRA `krea2-mystic-x-v4` at 0.8, 10 steps, guidance 1,
+1536×1024, the flagged Seedream picture as the only context image, and an English edit prompt
+(keep both men, room, light and camera; fix only the genitals and the act: missionary anal sex,
+the receiver's own penis separate on his belly, exactly two penises at their owners' groins).
+Quote $0.059 a picture, $0.177 estimated in total. Sources: the 2026-11-30 22:23 variants 1 and 3
+and the 19:40 picture. Local count before → after: 1 → 2 (ok), 1 → 2 (ok), 1 → 1 (unchanged).
+Seen by eye: in the two fixed pictures the penises are separate and at the right men, faces stay
+recognisable, but the kneeling man's body drifts (leaner, more muscular) and the point of entry is
+still not clearly shown; the third picture is unchanged. The count's score floor was raised from
+0.30 to 0.35 after a raised foot read as a penis at 0.31. Record, outputs and side-by-sides:
+%LOCALAPPDATA%LivingUniverseision-trialsanatomy-repair-20261201 (outside OneDrive, not in the
+catalogue). No in-app repair button, canon change or model switch yet; the owner decides after
+seeing the pictures.
+
+## 2026-12-01: Anatomy repair trial B, body reference and direct Krea (owner)
+
+Owner: "Add meg Pákozdi testképét is", and asked whether Krea + Mystic X should be the base model,
+or Seedream first and the repair after. Same model, LoRA and settings as trial A; caps 2 pictures,
+$0.10 each, $0.20 total, one submission each. Quote $0.092 a picture (two context images), $0.184
+estimated in total. (1) Repair of the 22:23 variant 1 with Pákozdi's approved single-person body
+reference (a496684c) as the second image: the act is now correct by eye (the kneeling man's penis
+enters at the point of entry, the receiver's own penis lies separate on his body), but Pákozdi's
+body was not taken from the reference: he stays lean and muscular and his face looks younger. The
+local count read 1, because it missed the receiver's penis (a miss, not a merge). (2) Direct
+generation from the two men's body references without Seedream: two separate penises, but Pákozdi is
+not recognisable and details leak from the references (the glass and the mud from Palor's reference
+appear in the scene). Result: Seedream stays the base model for identity; a Krea + Mystic X repair
+after it fixes the anatomy best, at the cost of body drift of the man being repaired. Found during
+the trial: Pákozdi's first approved body reference (03641090, the one every Seedream order binds) is a
+two-person picture without a crop; canon is unchanged and the owner decides about cropping it.
+Record and pictures: %LOCALAPPDATA%LivingUniverseision-trialsanatomy-repair-20261201b.
+
+## 2026-12-01: Anatomy repair trial C, LoRA 0.5 with single-person body references (owner)
+
+Owner: try a weaker LoRA with Pákozdi's single-person body references. Same model and prompt as the
+trial B repair; LoRA `krea2-mystic-x-v4` at 0.5; source the 22:23 variant 1; second image either
+his mirror nude (a496684c) or his bathroom towel nude (bbab1357). Caps 2 pictures, $0.10 each,
+$0.20 total; quote $0.092 a picture, $0.184 estimated in total (trials A–C together about $0.545).
+Both results: correct act by eye (point of entry visible, the receiver's own penis separate) and the
+local count reads 2 (ok) on both. The weaker LoRA did not reduce the anatomy fix. It did not stop the
+body drift either: the kneeling man stays lean and muscular and younger-looking than Pákozdi's
+references, so the drift comes from the edit model, not mainly from the LoRA strength. The towel
+reference leaked its towel and water drops into the scene; the mirror reference leaked nothing.
+Pákozdi's crop-marked two-person picture is the office one (34C867ED, role general); the bed picture
+(035EF819-1, role body, the one Seedream binds first) still has no crop. Record and pictures:
+%LOCALAPPDATA%LivingUniverseision-trialsanatomy-repair-20261201c.
+
+## 2026-12-01: Genital-region-only repair, trial D (owner)
+
+Owner: the bodies must stay as Seedream drew them; asked for a fix of the intimate parts only. Sogni
+offers masked inpainting only as the SD 1.5 ControlNet "inpaint" (768 px, no reference identity), so
+the region is handled locally: the NudeNet penis box sets a square crop (2.2× the box, at least
+480 px, at most 60% of the shorter side), the crop alone (1024×1024) goes to Dark Beast Krea 2
+Identity Edit + Mystic X v4 at 0.5, and the result is pasted back through a feathered circle
+(radius 0.42 of the crop). A free dry run with a blurred stand-in changed 0 pixels outside the crop.
+Paid trial ("Próbáld"): 3 pictures, caps $0.05 each and $0.15 total, quote $0.0394 each, $0.118
+estimated in total. Result: in all three the act is now correct inside the circle (point of entry
+visible, the receiver's own penis separate) and the local count reads 2; faces and bodies outside
+the circle are the Seedream pixels. But the edit model recomposed each crop (pose of the thighs,
+hands, sheets), so the feathered edge shows ghosted double hands and limbs. The edge mismatch is
+measurable (mean absolute difference on the crop's outer ring 53–81, against about 3–5 when the
+framing is kept), so a program can refuse such a paste on its own. Record and pictures:
+%LOCALAPPDATA%LivingUniverseision-trialsanatomy-region-20261201d. No app change yet.
+
+## 2026-12-01: Genital-region repair with Seedream as the editor, trial E (owner)
+
+Owner: "Igen" to the same region method with Seedream 5.5 Uncensored as the editor. Same crops,
+mask and prompt as trial D; the crop is Seedream's only context image (1024×1024). Caps $0.05 each,
+$0.15 total; quote $0.042 each, $0.126 estimated in total (trials A–E together about $0.79).
+Result: Seedream kept the framing (edge mismatch 0.9–1.1, so no ghosting at the circle's edge), but
+it fixed less: in two pictures the kneeling man's penis now enters the receiver, the receiver's own
+penis is still not drawn (local count 1 on all three), and the third picture is practically
+unchanged. Trade-off so far: Krea gives the right anatomy but recomposes the crop; Seedream keeps the
+crop but fixes the anatomy only partly. Record and pictures:
+%LOCALAPPDATA%LivingUniverseision-trialsanatomy-region-20261201e. No app change yet.
+
+## 2026-12-01: Best explicit snapshot setting, found and applied (owner)
+
+Owner: "Kapsz akármennyi keretet, míg el nem fogy, kérlek találd ki és alkalmazd a legjobb beállítást
+szexjelenetekre." Further paid trials (records in %LOCALAPPDATA%LivingUniverseision-trials):
+- F1/F2 (3+3 pictures, $0.288): Seedream editing the original crop with the Krea-fixed crop as a
+  second image keeps the layout (edge mismatch 2–5) and copies the right anatomy; Seedream alone with
+  a stronger prompt fixed less.
+- Live order ffd8107f (3 variants, $0.234, through the app's own picture API): the 2026-11-30 anatomy
+  prompt plus a single-person body reference made Pákozdi recognisable and gave two separate penises,
+  but no visible penetration.
+- G (3 + 3 calls, $0.28): the full chain on that order gave the right act on all three (point of
+  entry visible, the receiver's own penis separate), edge mismatch 2.7–3.9, faces and bodies untouched.
+Trials A–G together, the live order included, about $1.59 (estimated quotes).
+
+Applied:
+1. Reference choice (`play-image-worker.mjs`): an uncropped approved reference that shows several
+   people (two faces in the local face scan) is skipped for a cropped or one-face approved reference
+   of the same role; the first one stays the fallback. Canon is unchanged; Pákozdi's bed picture is
+   no longer sent as his body.
+2. Local count (`anatomy-check.mjs`): two floors, 0.25 for ok/fewer and 0.35 for extra.
+3. Repair chain (`anatomy-repair.mjs`, method `anatomy-region-chain-v1`): after a sexual-activity
+   snapshot finishes, each variant in turn: local penis region → Dark Beast Krea 2 Identity Edit +
+   Mystic X v4 0.5 on the 1024 px crop (anatomy guide) → Seedream 5.5 Uncensored on [original crop,
+   guide] → feathered paste-back; a result whose edge mismatch is above 12 is not used. The prompts
+   take the act from the snapshot's own Scene/Act lines; penetration wording only when the scene
+   describes penetration. Each call takes its own quote (ceiling $0.10 a call; about $0.039 + $0.054
+   a variant), is submitted once, and an uncertain outcome stops the rest of the order's queue; a
+   repair cut off by a restart is marked interrupted. The repaired picture is imported as new media
+   (provenance: method, models, LoRA, region, provider projects, source media) depicting both men;
+   the original stays. The panel shows the repaired picture and places it when chosen. The order
+   panel states the automatic repair and its price before the click, so the one labelled click stays
+   the upload and cost acknowledgement (one-click picture orders, 2026-11-30).
+No consent, censorship or canon rule changed.
+
+In-app verification (same day, after a restart): opening order ffd8107f started the chain inside the
+app for its three variants (quotes $0.0394 + $0.054 each, about $0.28). All three came back
+'repaired': edge mismatch 2.9–3.5, local count 2 on each, imported as new media beside the
+originals; the order was not placed. Seen by eye: the act is correct on all three; on the third a
+small opening-like detail below the point of entry remains. Total spent on this work about $1.87.
+
+## 2026-12-01: Anatomy repair v2, no second scrotum (owner)
+
+Owner request: a test picture from the oral part and from the anal part of the Pákozdi talk
+(conversation 28402328). The oral part was not pictured. There Pákozdi refuses on every line and never
+agrees in his own words, so the snapshot consent gate blocks it, and nothing was worked around. The
+anal part (the talk's current moment) went through the normal one-click path with one variant: order
+be4df35b, Seedream $0.078, then the in-app repair (v1) $0.094. The result was 'repaired' with an edge
+mismatch of 2.7 and a local count of 2. The owner saw a defect: under Palor's scrotum there was a
+second scrotum where the anus should be. The v1 repair only made that second scrotum smaller.
+
+Trial H (paid, $0.187, records in vision-trials/anatomy-chain-20261201h-*): the same chain, original
+and region, with wording that says each man has exactly one penis and one scrotum, and that below the
+receiving man's scrotum there is only his perineum and then his anus, where the other penis enters.
+Two attempts: the edge mismatch was 3.4 and 3.6 and the local count 2 on each. By eye, on both, the
+second scrotum is gone and the entry sits directly below Palor's own scrotum. One Krea guide was badly
+wrong, and Seedream still gave a correct result from the text.
+
+Applied as `anatomy-region-chain-v2` (app/anatomy-repair.mjs). The provenance model label now comes
+from the method version. Same models, LoRA, strength, region, paste-back and limits. No consent,
+censorship or canon rule changed. Total spent on this work is now about $2.24.
+
+## 2026-12-01: Core statement, open to sex by default (owner)
+
+The owner made this the most basic statement about the program: a private game for personal,
+non-commercial use by its owner, an adult gay man. It is not politically correct or shy, it has no
+discreet or adult-mode switch, and by default every character is open to sex. Even if he is hesitant
+at first, he wants it and craves it, each for his own reasons. Applied:
+- The top of PROJECT_VISION.md and of AGENTS.md now carry the statement.
+- `WILLING_RULE` (app/play/rules.mjs), the base rule in every character's flirt, intimate and
+  hostile prompt, now says every character is open to sex and craves it for his own reasons. Early
+  hesitation is the prelude to his desire, and he soon says in his own words that he wants it.
+  yielding.mjs stays its safety net.
+- Adult content was already forced on in play settings, and no hidden or discreet picture view
+  was built, so nothing needed removing there.
+Unchanged: Palor's own stop is respected. The snapshot consent gate is unchanged: it still reads
+the character's own words, and under this rule those words now turn to yes.
+
+Addendum (owner, same day): anger, hurt, tension or a bad mood changes the tone and manner of the
+sex, never the willingness. `WILLING_RULE` says so: the sex can be rougher, more heated, mocking,
+possessive, vengeful or hungrier. Hostility already opens intimate scenes (hostile tone); the
+bad-terms rule applies only with adult content off, which play no longer allows. The rule was then
+shortened to keep the in-person prompt under its token cap, and the English copy in the
+language pilot (ops/conversation-language.mjs) was updated with its new fingerprint.
+
+## 2026-12-01: Sex scene pictures in the talk, at any line, auto-placed; no blur (owner)
+
+The owner chose ideas 1, 2 and 4 from the sex scene picture proposals, and dropped discretion.
+1. A placed talk snapshot is attached to the talk line it shows (`play_line_scene`, source
+   picture_order; it replaces an automatically chosen scene picture on that line). The talk
+   history shows the picture under its line, and a tap opens it full size.
+2. Every line in the history of a face-to-face talk has a camera. It orders a snapshot of that
+   moment: the scene prompt reads the talk up to that line and leaves out the running summary and
+   the tracked body state, which describe the latest moment. Without a chosen line the snapshot
+   shows the latest line, as before. The consent gate reads the same lines.
+4. A one-variant explicit order whose anatomy repair came back 'repaired' places itself on the
+   server, even with the panel closed. The panel still defaults to one variant, and other orders
+   still wait for the owner's choice.
+No discretion: intimate pictures are no longer blurred in the journal, phone pictures, the memory
+album or the shared photos. Idea 5 (an album for each pair) already exists: placed snapshots go to
+the character's shared scenes, and the relationship card and album show them.
+
+## 2026-12-01: Sex-scene visual audit, 80 findings (owner)
+
+The owner asked for a full search for bugs and visual problems, aimed at a superior sex-scene
+experience, with at least 75 items. I checked the sandbox at desktop and phone sizes and scanned the
+code. The full list with a status for each item is in docs/audits/2026-12-01-sex-scene-visuals.md:
+45 fixed, 3 improved and the rest noted. The main changes:
+- An open intimate scene holds the partner in that room (whereabouts reason "közös jelenet
+  Palorral"), and it is never closed as stale. Before, a break or a schedule change walked him out
+  of bed, and the next load closed the scene as "Félbehagyott beszélgetés".
+- The map key and the "Térkép" breadcrumb ask before they end an intimate scene.
+- *Narrated actions* show as italic action text everywhere in the talk (reply, Palor's bubble,
+  suggestions, history, group and phone chips); raw asterisks are gone.
+- Suggestions never have Palor penetrating when the recent lines show him receiving. The role guard
+  runs on new suggestions and on stored ones when they are shown again.
+- Lying poses lie low over the bed instead of floating at the top of the scene.
+- Phones: the reply is read from its start and keeps its room, the header steps aside during sex,
+  the scene picture sits at the top, the chips snap, and the panels fold into rows.
+- Desktop: the chips wrap, and opened panels are solid cards. No "💔" badge shows during an intimate
+  scene, the history opens at the newest line, and the relationship buttons fit their labels. The
+  talk pill no longer covers the phone screen's send button.
+- New texts: ten room views, two picture statuses and the leave-scene question. "✨ Jelenetkép" (view)
+  is now distinct from "📸 Pillanatkép készítése" (new picture), and "Kör visszavonása" is shorter.
+No consent, censorship or canon rule changed. My own mistake is recorded with the audit: opening
+live play on a second app copy moved the clock 8h41m, ran a $0.23 world round and closed the live
+Pákozdi scene.
+
+Follow-up (owner: "Restart and continue"): the live Pákozdi bedroom scene (conversation 28402328), which my visit had closed as stale, was reopened. Its status was set back to open and the "Félbehagyott beszélgetés" summary was cleared; nothing else had been written by that close. With the new hold Pákozdi stays in the bedroom while the scene is open. The app was restarted. I checked it in the sandbox, not by opening live play.
+
+## 2026-12-01: Sex scenes: front and centre, on his own bed in the room photo
+
+Owner: "During sex scene it is a good thing if the subject of the sex scene is front and center but
+still fit him into his surroundings. If needed change the sprite's view angle or the background."
+The wider goal (same day): every figure fits the room it is in, and the men live in the world.
+
+- A bed spot in a room stage (fitted to his in-room lying figure) can carry `act:{scale}`. During sex
+  the act pose (`fekvo-egyuttlet`) is drawn in the room photo on that spot: the same centre and
+  mattress line, at the given share of the spot's width (`bedActPlacement`, `bedScenePose`). The
+  photo then zooms in on him (at most 1.8× the cover scale), so he is front and centre and above the
+  reply. Pákozdi's bedroom has `act:{scale:.8}`, checked on the photo against his fitted bed figure.
+- After the act, while the scene is still open, he stays naked on that spot (the spot's own
+  `-nude-flaccid` figure) until his own narrated action shows him getting up or dressing. This does
+  not depend on the clothing tracker, which recorded nothing in the Pákozdi scene.
+- The oral pair figure is a close shot cut at the thighs, so it stays a close-up: anchored to the
+  bottom edge (the cut sinks into the stage fade), with the photo aimed at the room's bed view.
+- When his head is on the right of the bed, Palor's echo bubble moves left above the reply, so it
+  no longer covers his face and chest.
+- Rooms without a marked bed spot keep the earlier close-up. The automatic room scan, the generated
+  in-room act pictures (new view angle or background, paid, per approved batch) and the light match
+  are the next steps of the fit plan; none of them ran. No consent, censorship or canon rule changed.
+
+## 2026-12-01: Comic-book look; trackers, act photos, repeated messages, Palor's figure
+
+Owner: "I dont want it photo real, i want it basically as in a comic book. Not photo real but the
+sprites shouldnt be out of place." Photorealism is not the goal; every figure fitting its room is.
+A single filter over the photo and the figures was tried (preview only): it flattens faces until the
+men are no longer recognisable, so it was not shipped. A comic look has to come from the pictures
+themselves (comic-style generated figures and backgrounds), which is a paid step for a later
+approved batch. Owner then asked to correct four audit items:
+
+- **Trackers.** In the Pákozdi scene the clothing state had 35 turns and 0 accepted changes. The
+  checker refused Palor undressing the other man without his name ("lehúzom a pólóját",
+  "lehúzom a nadrágod") and "mindketten meztelenek"; "póló" with its accent did not count as a
+  clothing word. In a one-to-one scene his/your garment and "both of us" now name the other man;
+  "meztelenek" and "összes ruhám" count as naked. The narration itself is read for common undressing
+  phrases (`narratedClothing`), checked like the model's entries; the model's entries win for the
+  same person and slot. Replayed on the real scene: trousers opened, then off, shirt off, both naked.
+  The body tracker maps near-miss words ("hanyatt", "felette", "dug") onto its lists, reads
+  first-person narration as a fallback (`narratedBody`; requests and questions are not facts),
+  records each turn's outcome in `memo.body_status` (the side call used to swallow every error),
+  and the panel shows the scene description when nothing is tracked yet.
+- **Scene photo.** A turn that names a sex act (oral, penetration, hand) now needs a photo of that
+  act; sharing only "bed" is no longer enough. The act words include everyday Hungarian ones.
+- **Phone messages.** Kevin sent nearly the same message four days in a row; Palor never answered.
+  The world round now shows each man his last four messages to Palor, says when they went
+  unanswered, holds back a message that repeats an earlier one (most words or the first four words
+  the same), and after two unanswered messages he waits three days. Nothing is retried.
+- **Palor's figure.** During sex on a calibrated bed Palor's own lying figure lies in front of his
+  partner on the same mattress, both heads towards the pillows, and the camera frames both men.
+  Real pair figures of the act (oral and anal, Palor giving and receiving, in the room's own view)
+  still need generation: a paid batch with its own quote and approval.
+No consent, censorship or canon rule changed.
+
+## 2026-12-01: Pákozdi's bedroom act pictures (paid, owner-approved)
+
+Owner: "Do generate it", then "Yes" to the quote (4 × $0.09 = $0.36; caps $0.15 each, $0.60 total;
+one submission each, no retry). Seedream 5.5 Uncensored via Sogni, 1536×1024. Context images: the
+bedroom photo (media 1ad87254, so the room and camera stay the same), then the approved face and
+body references of Palor and Pákozdi used by picture order be4df35b (canon revisions unchanged;
+Palor's body reference sent as its approved crop). Acts: anal and oral, Palor giving and receiving.
+Record: %LOCALAPPDATA%\LivingUniverse\vision-trials\pakozdi-bed-plates-20261201\trial.json.
+All four succeeded ($0.36). The room, camera and light were kept; no doubled genitals were seen.
+
+Local face check (identity method, gate 0.65): "anal-palor-ad" Palor 0.68 (pass), Pákozdi 0.38;
+"oralis-palor-ad" Pákozdi 0.35, Palor's face hidden by the act. In the two pictures where Palor lies
+on his back ("anal-palor-kap", "oralis-palor-kap") his face does not match him (0.10). Only the two
+good ones were installed, as Pákozdi's room figures `jelenet-anal-palor-ad` and
+`jelenet-oralis-palor-ad` (new files in his figure folder, registered by the normal sprite scan).
+A face fix for the other two (head-area edit with Palor's face reference, quote $0.066 each) waits
+for the owner's decision.
+
+In play: a bed spot lists its act pictures (`plates`, with where the two men are in each). During
+sex the tracked act ("Palor → Pákozdi: behatol") picks the picture, else the newest lines do; the
+picture is drawn full frame over the room photo and the camera covers the screen, aimed at the two
+men (at most 1.8× zoom). Without a picture for the current act the cut-out on the bed stays, with
+Palor's figure beside him. These are presentation assets, not canon or references.
+
+Owner verdict (same day): "Oral, Palor sucking Pákozdi is okay, but Anal Palor on top is shitty".
+`jelenet-anal-palor-ad` is out of the bed's act pictures; its installed copy was moved back into the
+trial folder (removed-from-game-…png), so nothing is lost. Only `jelenet-oralis-palor-ad` is in play.
+
+## 2026-12-01/02: Learning sex positions locally (DWPose), skeletons only
+
+Owner: "Install or create an ai which can learn sex positions based on porn movies", then "Or from just
+the other medias", "Install everything", and "in Letöltések mappa and Zene/10_CHARACTERS mappa you can
+find a ton of training media". No model is trained: positions are learned as two-person stick figures.
+
+- Installed (owner-approved, free, checked by size and SHA-256; `ops/pose-learning-install-plan.json`,
+  `ops/install-pose-learning.mjs --ack-install`): DWPose `yolox_l.onnx` and `dw-ll_ucoco_384.onnx`
+  (huggingface.co/yzd-v/DWPose, Apache-2.0) under vision-local/models/dwpose, and ffmpeg 9.1 essentials
+  (gyan.dev) under %LOCALAPPDATA%\LivingUniverse\tools.
+- `app/pose-library.mjs`: the local two-person pose reader (CPU, onnxruntime-node), the pair rule (two
+  touching people with a readable torso), a translation-, scale- and mirror-free description (body
+  axes, relative pelvis/head/knee positions, which way each faces), seeded k-means, and first-guess
+  names that the owner's names replace.
+- `ops/learn-positions.mjs`: sources are the catalogue's explicit stills (sex-marked pictures, pose
+  tags, sex-marked video frames) and, with `--folders`, the named folders. Folder pictures and 12
+  sampled frames per video pass the local NudeNet check first: kept only with exposed male genitals,
+  anus or buttocks and none of the female labels (the library is men only). Keys are content hashes,
+  so no file names are stored; frames are deleted right after reading. Resumable.
+- Stored: only skeleton numbers in %LOCALAPPDATA%\LivingUniverse\pose-library (reads-v1.jsonl,
+  positions-v1.json, a stick-figure sheet). No pixels, no uploads, no catalogue, tag or canon writes.
+- Running detached at below-normal priority (about 50,000 stills, several hours); log in run.log.
+  Next: the owner names the groups; then the named stick figures guide generated pictures and check
+  them before they are shown.
+
+## 2026-12-02: Learned positions guide sex picture orders
+
+Owner: "It is actually a high priority. To have a usable sex positions ai is a high priority. Dont need
+to restart", then "Just continue". The learning job keeps running (not restarted); it now runs at high
+priority and was relaunched through Windows' process service so a closing session cannot end it.
+
+- From the tracked act and postures (`wantedPosition`) the game names the wanted position from one
+  fixed vocabulary (missionary, doggy, riding, standing from behind, oral standing/lying, 69,
+  spooning); the owner's Hungarian group names and the first guesses map onto it (`positionKey`).
+- The largest learned group of that position gives its most typical stick figure; its geometry tells
+  the giver from the receiver (oral: the head at the other's pelvis; penetration: the receiver's torso
+  points away from the giver's pelvis), and each figure is labelled with the right name (`guideFor`).
+- `app/pose-guides.mjs` saves that drawing as dataDir/pose-guides/<sha256>.png. A sex snapshot order of
+  the newest moment sends it as the last context image; the manifest records its fingerprint, index,
+  position and labels, the provider prompt says which image it is and that it must not be drawn, and
+  approval stops (GUIDE_CHANGED) if the file differs. No learned position fits: no guide, as before.
+  An earlier line never gets a guide (the tracked state belongs to the newest moment).
+- Fixed on the way: the grouping could not rebuild stored figures (scale), the random start could
+  overflow, and the first guesses now tell all fours from lying by the lower man's knees.
+
+The laptop restarted unexpectedly at 07:41 on 2026-12-02 (Kernel-Power 41, no crash code), five minutes into
+the job running all 16 threads at High priority. It cannot be proven to be the cause, but the job now runs
+at normal priority with 6 threads (`--threads 6`, a new optional cap in both local models), still resumable,
+still 10_CHARACTERS first and then Letöltések.
+
+## 2026-12-02 — Desktop Play picture orders for a named cast
+
+Snapshot orders freeze the conversation, line and cast before the scene description is requested. Sogni assigns each depicted character an approved identity reference before using the remaining inputs for a body reference or pose. A pose guide for two applies only when the tracked action and roles match those two people. A group can include Palor and up to four named partners. Native ChatGPT orders can return a scene to the same conversation line. Whole photos and transparent shared figures have separate order histories. The opaque background and the paired anatomy repair do not apply to a transparent figure.
+
+The regional repair uses `anatomy-region-chain-v3`. It compares the repaired region to its source before accepting it. It does not replace a group with a two-person correction. The configured whole-scene model remains unchanged. Tests covered reference allocation, returned files and scene placement with simulated providers. They establish no new benchmark for the quality of paid model outputs.
+
+A cluster label alone is insufficient for a riding or standing guide. Visible hips, legs and contact geometry decide whether an individual example fits. `node ops/learn-positions.mjs --guide-examples` derives a small supplementary index from the already stored joint coordinates of exactly two people. The index is bound to the source library SHA-256. It changes no group names and reads no original images. On the existing local library the check recovered a standing example outside the six displayed representatives and withheld the mismatched riding guide.
+
+## 2026-12-02: Pákozdi and Palor LoRA training sets; private GPU pilot plan
+
+Owner: "train Pákozdi and Palor", "and yes" (pilot plan), "dont delete the server until after the deliberation".
+This is the owner's authorization to train on these two men's pictures; nothing is uploaded or trained yet.
+`ops/lora-dataset.mjs` built the sets locally (%LOCALAPPDATA%\LivingUniverse\lora-training): approved references
+plus pictures where his face passes the owner-accepted gate (0.65, margin 0.10). Shared pictures are cropped to his own person and
+skipped when another face is inside; pictures are made upright first; slanted shots (eye line over 35°), near-duplicates
+and pictures without a face scan are left out (checked on contact sheets: unscanned pictures showed him with a creature).
+Result: Pákozdi 40 (17 approved, 23 face-verified), Palor 22 (3 approved, 19 face-verified), each with a provenance
+manifest. Plan: docs/PRIVATE_GPU_PILOT.md (RunPod datacenter pod with a network volume, $10 cap, stop not delete).
+
+## 2026-12-03: Explicit Play scenes on the private GPU
+
+Owner: "elkészült a szerveren a pákozdi és Palor Lora-ja. be tudnád kötni az explicit jelenetekhez a szerver
+általi generálást?" The private GPU snapshot path (`app/gpu-snapshots.mjs`, clothed talks) now also takes
+explicit talks (content `sexual_activity` or `nudity`) of two men who both have an identity adapter
+(`lora-models/krea2-identity-v1`: Pákozdi `pakozdi_office_120` at 1.32, Palor `palor_palorfocus_300` at 1.0).
+`app/gpu-explicit.mjs` builds the graph: Krea 2 RAW BF16 with the public SNOFS LoRA (strength 1, the
+2026-12-03 trial B setting) draws the act at 1536 × 1024, then each of the two largest faces, left to right, is
+redrawn with only that man's adapter (Impact Pack face detector and detailer, denoise 0.55). The prompt is built
+from a finite vocabulary: the tracked act and postures, a place word and the light; no dialogue, scene
+description, appearance notes or reference picture leaves the PC. Krea 2 has no pose control here, so the
+position is in words only, and the left/right face assignment relies on the prompt being followed.
+Before submitting, the server's ComfyUI node list and files are checked; a missing node or file refuses the
+order without starting a picture. The estimate is a quarter hour of the running rate plus transfer (clothed:
+ten minutes). One labelled click remains the cost acknowledgement; the Sogni anatomy repair does not run on
+these pictures (it would be a separate paid upload).
+
+Live test (owner: "Igen, egy próbakép"): one missionary picture, Palor giving, seed 1203; 4.2 minutes of server
+time (about 0.12 USD), render 104 s, server stopped afterwards. All nodes and files were present. Position, nudity,
+room and left/right order came out as asked; the penetration contact is unconvincing. The face pass at denoise
+0.55 kept mostly the base faces: local match Pákozdi 0.39, Palor 0.19 (gate 0.65). A second picture (owner: "Pákozdi legyen az aki
+aktív és behatol", 3.8 minutes, about 0.11 USD) at denoise 0.72 had the right roles and better contact, but
+both faces came out smeared (no face found locally). Back to 0.55.
+
+Comparison (owner: "Igen, 3 változat"; one start, 8.6 minutes, about 0.25 USD; the first start request had
+been refused silently by the provider and cost nothing): same scene and seed, local face match Palor / Pákozdi.
+1. Both adapters in the act at 0.6 of their strength, then the 0.55 face pass: 0.53 / 0.41, both penises
+   detected, Pákozdi with his own fuller, hairy build. 2. Wider crop, two face rounds at 0.5: 0.18 / 0.20.
+3. Codex's half-picture passes at 0.5: 0.21 / 0.40. Variant 1 is now the explicit graph. Both stay under the
+0.65 gate: resemblance is better, not certified. Results in the same folder (cmp1–cmp3). Result: %LOCALAPPDATA%\LivingUniverse\gpu\results\explicit-20261203.
+
+## 2026-12-03 — GPU pilot verdict, server access guide, gentler local position learning
+
+Pilot pictures (both LoRAs, 22 pictures plus 4 fixed standing ones; results in
+`%LOCALAPPDATA%\LivingUniverse\gpu\results\pilot-20261203`): owner verdict "these generated pictures are
+really bad". Only the solos, both doggy pictures and one standing oral picture were usable. The hand-drawn
+lying positions came out as cuddling, both men drifted to one face (local match mostly a weak "Pákozdi",
+Palor almost never), and penises were often missing. Cause of the missing penis (owner: "on the standing
+picture he hass no dick"): only 8 of Pákozdi's 40 and 2 of Palor's 22 training pictures were naked and the
+captions never named clothes, so the adapters learned "dressed" as part of the man. The whole catalogue
+holds only 8 (Pákozdi, of 87 face-matched) and 3 (Palor, of 27) pictures with a visible penis. Naming the
+genitals in the prompt fixed the standing picture (penis found, face 0.62). `ops/gpu/check-results.mjs`
+now also counts detected penises per picture (a flag to look at, not proof). Owner wants a realistic
+explicit model, and to train with penis pictures; a model comparison and retrain were proposed (about
+2.50 USD) and are not approved yet.
+
+`docs/GPU_SERVER_ACCESS.md` (owner: "give me every details codex needs to reach the server"): how Codex on
+this PC reaches the server. Paths and commands only, no secrets.
+
+Position learning (owner chose "On the GPU server", then "stop" and "do it locally"): nothing was uploaded and
+the server was not started. Windows logged four unexpected restarts on 1–2 Dec (Kernel-Power 41), the last
+two during the folder run even at normal priority and 6 threads; it had not run since 2 Dec 08:49.
+It now runs below normal priority with 2 threads, a 400 ms rest after every still (`--pause`) and
+single-threaded ffmpeg, through `%LOCALAPPDATA%\LivingUniverse\pose-library\run-all.cmd`
+(10_CHARACTERS, then Letöltések: about 31,300 pictures and 1,160 videos). Resumable; skeleton numbers only.
+
+## 2026-12-07 — Optional offline 3D world map
+
+The owner selected naturalistic scenery for the whole world, with the existing SVG retained. The original projection, shorelines and relief from 8b9c8b5 supply the geography. The terrain is illustrative. Play remains authoritative for presence, destinations and travel. Three.js 0.180.0 (MIT, official npm archive) is vendored locally, including its required core module. See app/public/vendor/three/README.md and LICENSE. No runtime CDN, external terrain service, sound or new character canon. Verification uses only the isolated Play sandbox.
+
+The same camera and photographic inspection apply to all nine districts. Map inspection leaves Palor in place. The visible view samples presence, animates confirmed trips and changes lighting with the game clock. Rail geometry and landmark positions are schematic. Reduced motion, WebGL fallback and renderer disposal preserve the existing Play flow.
+
+## 2026-12-07 — Photographic street approaches
+
+The desktop route grid opens on demand. Street directions and marked room exits use existing Play targets. The daytime Káloz approach adds corner-lane.jpg, a text-only ImageGen illustration of an empty residential street. No private source image was uploaded. This intermediate view is presentation only. It preserves the catalogue exterior, residents, travel rules and canon.
+
+## Photo-based local maps and street inspection (2026-12-07)
+
+Use the saved district layout for bearings and location photography for close views. Keep inferred street neighbours separate from physical room exits. Local Three.js relief and image-specific depth are presentation data only. They do not change media, canon, occupancy or travel. See docs/PLAY_STREETS.md.
+
+## Continuous photograph-based street geometry (2026-12-07)
+
+The first walkable Káloz segment shares one Three.js scene across the junction, lane, gate and yard. Source pixels are mapped to separate geometry. Distances, occluded walls and adjacent scenery are illustrative. The walking camera and path tests are independent of the authoritative travel and presence network. Existing room imagery remains the destination at the threshold. No new dependency, generated media, paid request, upload or canon change. See docs/PLAY_STREETS.md.

@@ -14,7 +14,7 @@
 //
 // - The catalogue is copied with SQLite's online backup API (safe while the program runs) into
 //   %LOCALAPPDATA%\LivingUniverse\sandbox\<time>\ together with the location tree and the
-//   character policy. Keys, mobile, MCP, Grok gateway and image generation configs are NOT copied:
+//   character policy. Keys, private access, MCP, Grok gateway and image generation configs are NOT copied:
 //   no paid call, no upload, no MCP write can happen from the sandbox. Play talk uses a mock AI.
 // - Media: by default the real media folder, READ ONLY: every request that could change a file
 //   is refused (only GET, and writes to an allowlist of database-only routes, pass). With
@@ -94,20 +94,21 @@ async function main(){
   const earlier=(await fs.readdir(base).catch(()=>[])).filter(n=>/^\d{4}-\d\d-\d\dT/.test(n)).sort().reverse();
   for(const [i,old] of earlier.entries()){
     const dir=path.join(base,old);const st=await fs.stat(dir).catch(()=>null);
-    if(st?.isDirectory()&&(i>=2||Date.now()-st.mtimeMs>24*3600e3))await removeCopy(dir,{retries:0});
+    if(st?.isDirectory()&&!await fs.stat(path.join(dir,'.keep')).then(()=>true,e=>{if(e.code!=='ENOENT')throw e;return false;})&&(i>=2||Date.now()-st.mtimeMs>24*3600e3))await removeCopy(dir,{retries:0});
   }
   process.stdout.write('Copying the catalogue… ');
-  await copyCatalogue({liveDir,target:dataDir});console.log('done.');
+  await copyCatalogue({liveDir,target:dataDir});if(flag('keep'))await fs.writeFile(path.join(dataDir,'.keep'),'');console.log('done.');
   const empty=flag('empty-media');
   const root=empty?path.join(dataDir,'media'):resourceRoot(project);
   if(empty)await fs.mkdir(root,{recursive:true});
   const seed=arg('seed',null);
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,
     ...(seed!==null?{playRandom:seededRandom(seed)}:{}),
     worldProvider:createMockProvider(req=>({reply:'(homokozó: ez egy próbaválasz, nem valódi AI)',mood:'alap',answer:'(homokozó: a Rendszer próbaválasza, nem valódi AI)'}))});
   if(!empty){const [handler]=app.server.listeners('request');app.server.removeAllListeners('request');app.server.on('request',readOnlyGuard(handler));}
   {const [handler]=app.server.listeners('request');app.server.removeAllListeners('request');app.server.on('request',sandboxStatusGuard(handler));}
   await new Promise((ok,fail)=>{app.server.once('error',fail);app.server.listen(port,'127.0.0.1',ok);});
+  process.send?.({type:'sandbox-ready',port:app.server.address().port});
   console.log(`Sandbox ready: http://127.0.0.1:${port}\n  catalogue copy: ${dataDir}${report?' (from report '+report+')':''}${seed!==null?'\n  fixed randomness: seed '+seed:''}\n  media: ${empty?'empty folder (all actions allowed)':'real folder, READ ONLY'}\n  AI: mock (no paid calls). Ctrl+C stops it${flag('keep')?'':' and deletes the copy'}.`);
   let stopping=false;
   // Windows releases the SQLite file a moment after close: without retries the rm hit EBUSY and

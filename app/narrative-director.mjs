@@ -1,9 +1,10 @@
 // Free-text scenes replace the fixed A-D graph in normal Play; old definitions stay archived.
 // A run freezes existing cast/place identities. Presentation may propose facts, never commit canon.
 import {randomUUID,createHash} from 'node:crypto';
+import {palorAddress} from './play/voice-variety.mjs';
 const clean=(v,n=1800)=>String(v??'').replace(/<[^>]*>/g,'').replace(/[\u0000-\u0008\u000b-\u001f]/g,'').trim().slice(0,n);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-export function installNarrativeDirector({db,one,all,run,transaction,ask,context,policy,now=()=>new Date(),onFinish=()=>null}){
+export function installNarrativeDirector({db,one,all,run,transaction,ask,context,policy,now=()=>new Date(),onFinish=()=>null,onTurn=()=>{}}){
   db.exec(`CREATE TABLE IF NOT EXISTS narrative_runs(id TEXT PRIMARY KEY,story_id TEXT NOT NULL,version INTEGER NOT NULL,status TEXT NOT NULL,context_json TEXT NOT NULL,state_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,rewound_at TEXT);
     CREATE TABLE IF NOT EXISTS narrative_turns(id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES narrative_runs(id),request_key TEXT NOT NULL UNIQUE,input_hash TEXT NOT NULL,expected_version INTEGER NOT NULL,input_text TEXT NOT NULL,output_json TEXT,status TEXT NOT NULL,created_at TEXT NOT NULL,rewound_at TEXT)`);
   const active=new Set(),iso=()=>now().toISOString(),fail=(message,status=409)=>{throw Object.assign(Error(message),{status});};
@@ -33,7 +34,7 @@ export function installNarrativeDirector({db,one,all,run,transaction,ask,context
   function start({id,story,worldDay,soFar=null,path=null}){
     // A written story continued with a free answer plays in the story's own scene: the characters
     // at Palor's current place are not in it (owner, 2026-11-23).
-    const now0=context(),c=soFar?{...now0,place:'',cast:[],story_scene:true}:now0,opening=[c.place?`Itt vagy: ${c.place}.`:'Útközben vagy.',...c.cast.map(p=>`${p.name}: ${p.activity||'itt van'}.`)].join(' ');
+    const now0=context(),c=soFar?{...now0,place:'',cast:[],clothing:undefined,story_scene:true}:now0,opening=[c.place?`Itt vagy: ${c.place}.`:'Útközben vagy.',...c.cast.map(p=>`${p.name}: ${p.activity||'itt van'}.`)].join(' ');
     const state={narration:opening,replies:[],options:[],stakes:'',finished:false};
     run('INSERT INTO narrative_runs VALUES(?,?,1,?,?,?,?,?,NULL)',id,story.id,'open',JSON.stringify({...c,day:worldDay||c.day,theme:clean(story.summary||story.title,300),...(soFar?{story_so_far:clean(soFar,5000)}:{}),...(soFar&&path?{story_nodes:aheadOf(story,path)}:{})}),JSON.stringify(state),iso(),iso());
     return {run_id:id,story:{...story,mode:'narrative',opening,narrative:view(id)}};
@@ -53,25 +54,33 @@ export function installNarrativeDirector({db,one,all,run,transaction,ask,context
     try{
       const system='Szabad szöveges, tartós történet jelenetvezetője vagy. Csak a megadott létező szereplők szólalhatnak meg, mind férfi és felnőtt; új szereplőt, múltbeli tényt, rokont vagy jóváhagyott külsőt nem találhatsz ki. Palor szavait, döntéseit, érzéseit és beleegyezését kizárólag a játékos adja. A helyzet tétje és következménye a tényleges eddigi mondatokból nőjön ki; ne kényszeríts romantikát. A témacím csak archivált inspiráció, nem megtörtént esemény; de ha a context story_so_far mezőt tartalmaz, az a jelenet eddig megtörtént része, és a jelenet a sztori SAJÁT helyszínén játszódik, nem Palor aktuális tartózkodási helyén; a cast ilyenkor üres, a játék más szereplői NINCSENEK jelen, ne is említsd őket; a sztori idegenei a narration-ben szólalnak meg, idézőjelben: abból folytasd, ugyanazokkal a (felnőtt férfi) alakokkal és ugyanazon a helyen, és a megnevezett idegen alakok is megszólalhatnak. Ha a context story_nodes listát is tartalmaz (a még előtte álló megírt blokkok), próbáld a játékos korábbi felkínált lehetőségeit és ezeket a blokkokat felhasználni: amint a sztori engedi, és a jelenet természetesen eljut az egyik blokk helyzetéhez, a narration vezesse oda, és a "rejoin" mezőben add meg annak azonosítóját (különben null), hogy a megírt csapáson folytatódhasson. A játékos bármilyen saját megoldást választhat; nincs A/B gráf. Ne utasítsd a programot adatbázis- vagy canonmódosításra. JSON: {"narration":"rövid látható jelenetleírás","replies":[{"character_id":"csak a résztvevő ID-ja","text":"saját megszólalás"}],"stakes":"mi a jelenetben még nyitott tét, ne új tény legyen","options":["három eltérő történeti továbbhaladás Palor szemszögéből"],"finished":false,"proposed_facts":[]}';
       const user=JSON.stringify({context:c,state:JSON.parse(r.state_json),history:turns.filter(t=>t.status==='done').slice(-6).map(t=>({player:t.input_text,response:JSON.parse(t.output_json)})),player:text});
-      const out=await ask(system,user,900);if(!out||out.__truncated)fail('A válasz hiányos; a hívást nem ismételjük automatikusan.');
+      const addresses=new Map();
+      for(const actor of c.cast){
+        if(!palorAddress(actor.id))continue;
+        const own=turns.filter(t=>t.status==='done').flatMap(t=>JSON.parse(t.output_json).replies||[])
+          .filter(x=>x.character_id===actor.id).map(x=>x.text);
+        addresses.set(actor.id,{name:actor.name,own});
+      }
+      const instruction=[system,...[...addresses].map(([id,a])=>a.name+' saját sorára érvényes. '+palorAddress(id,a.own).hint)].join('\n');
+      const out=await ask(instruction,user,900);if(!out||out.__truncated)fail('A válasz hiányos; a hívást nem ismételjük automatikusan.');
       const replies=(Array.isArray(out.replies)?out.replies:[]).filter(x=>c.cast.some(p=>p.id===x?.character_id)).slice(0,3).map(x=>({character_id:x.character_id,text:clean(x.text,700)})).filter(x=>x.text);
+      for(const r of replies){
+        const a=addresses.get(r.character_id);
+        if(!a)continue;
+        r.text=palorAddress(r.character_id,a.own,{company:c.cast.length>1}).clean(r.text);
+        a.own.push(r.text);
+      }
       const result={narration:clean(out.narration),replies,stakes:clean(out.stakes,300),options:[...new Set((Array.isArray(out.options)?out.options:[]).map(x=>clean(x,180)).filter(Boolean))].slice(0,3),rejoin:typeof out.rejoin==='string'&&(c.story_nodes||[]).some(x=>x.id===out.rejoin)?out.rejoin:null,finished:out.finished===true,proposed_facts:(Array.isArray(out.proposed_facts)?out.proposed_facts:[]).slice(0,6)};
       if(!result.narration&&!replies.length)fail('Nincs használható jelenetválasz.');policy?.assertPrompt?.([result.narration,...replies.map(x=>x.text),...result.options].join('\n'));
       transaction(()=>{
         if(row(id)?.version!==r.version||context().location_id!==c.location_id)fail('A jelenet közben megváltozott.');
         run("UPDATE narrative_turns SET output_json=?,status='done' WHERE id=?",JSON.stringify(result),attempt);
         run('UPDATE narrative_runs SET version=version+1,state_json=?,updated_at=? WHERE id=?',JSON.stringify(result),iso(),id);
-      });return view(id);
+      });onTurn();return view(id);
     }catch(e){run("UPDATE narrative_turns SET status='uncertain' WHERE id=? AND status='pending'",attempt);throw e;}finally{active.delete(id);}
   }
   // resume: the scene led back to the written A–D story, so the story run itself goes on.
   function finish(id,version,{resume=false}={}){if(active.has(id))fail('A jelenet még válaszol.');return transaction(()=>{const r=row(id);if(!r)fail('A jelenet nem elérhető.',404);if(r.status==='finished')return view(id);if(r.version!==version)fail('A jelenet közben megváltozott.');run("UPDATE narrative_runs SET status='finished',version=version+1,updated_at=? WHERE id=?",iso(),id);if(!resume)run("UPDATE play_story_runs SET finished_at=?,ending_kind='narrative',path_json='[]' WHERE id=? AND finished_at IS NULL",iso(),id);onFinish(view(id));return view(id);});}
-  function rewindAfter(time,at){const runs=all('SELECT id FROM narrative_runs WHERE rewound_at IS NULL AND created_at>?',time).map(r=>r.id),turns=all('SELECT id FROM narrative_turns WHERE rewound_at IS NULL AND created_at>?',time).map(r=>r.id),states=[];
-    for(const id of runs)run('UPDATE narrative_runs SET rewound_at=? WHERE id=?',at,id);
-    for(const id of turns)run('UPDATE narrative_turns SET rewound_at=? WHERE id=?',at,id);
-    for(const r of all('SELECT * FROM narrative_runs WHERE rewound_at IS NULL')){if(!turns.some(id=>one('SELECT 1 FROM narrative_turns WHERE id=? AND run_id=?',id,r.id))&&r.updated_at<=time)continue;states.push(r);const last=one("SELECT expected_version,output_json FROM narrative_turns WHERE run_id=? AND status='done' AND rewound_at IS NULL ORDER BY rowid DESC LIMIT 1",r.id);run("UPDATE narrative_runs SET version=?,status='open',state_json=?,updated_at=? WHERE id=?",last?last.expected_version+1:1,last?.output_json||JSON.stringify({narration:'',options:[],replies:[]}),time,r.id);}
-    return {runs,turns,states};}
-  function undoRewind(p){for(const id of p.runs||[])run('UPDATE narrative_runs SET rewound_at=NULL WHERE id=?',id);for(const id of p.turns||[])run('UPDATE narrative_turns SET rewound_at=NULL WHERE id=?',id);for(const r of p.states||[])run('UPDATE narrative_runs SET version=?,status=?,state_json=?,updated_at=? WHERE id=?',r.version,r.status,r.state_json,r.updated_at,r.id);}
   async function handle({p,m,body,json}){const x=p.match(/^\/api\/play\/narratives\/([a-f0-9-]{36})(?:\/(turn|finish))?$/);if(!x)return false;if(m==='GET'&&!x[2]){json(view(x[1]));return true;}if(m==='POST'&&x[2]==='turn'){json(await turn(x[1],body));return true;}if(m==='POST'&&x[2]==='finish'){json(finish(x[1],body.expected_version,{resume:body.resume===true&&!!JSON.parse(row(x[1])?.state_json||'{}').rejoin}));return true;}return false;}
-  return {start,turn,finish,view,handle,rewindAfter,undoRewind,matchWritten,isBusy:()=>active.size>0};
+  return {start,turn,finish,view,handle,matchWritten,isBusy:()=>active.size>0};
 }

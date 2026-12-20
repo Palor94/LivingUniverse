@@ -35,11 +35,11 @@ export function similarity(src,dst){
   const [a,b,tx,ty]=A.map((r,i)=>r[4]/r[i]);return {a,b,tx,ty};
 }
 
-export async function createLocalIdentity(dir=localDir()){
+export async function createLocalIdentity(dir=localDir(),{threads=0}={}){
   if(!localIdentityAvailable(dir))throw Object.assign(Error('Local identity models are not installed.'),{code:'LOCAL_IDENTITY_UNAVAILABLE'});
   const req=createRequire(path.join(dir,'node','package.json'));
   const ort=req('onnxruntime-node'),sharp=req('sharp');
-  const opts={executionProviders:['cpu'],graphOptimizationLevel:'all'};
+  const opts={executionProviders:['cpu'],graphOptimizationLevel:'all',...(threads>0?{intraOpNumThreads:threads,interOpNumThreads:1}:{})};
   const det=await ort.InferenceSession.create(path.join(dir,'models','buffalo_l','det_10g.onnx'),opts);
   const arc=await ort.InferenceSession.create(path.join(dir,'models','buffalo_l','w600k_r50.onnx'),opts);
   const dino=await ort.InferenceSession.create(path.join(dir,'models','dinov2-small.onnx'),opts);

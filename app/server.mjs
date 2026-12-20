@@ -1,4 +1,7 @@
+import {categorizeScene} from './scene-catalogue.mjs';
+import {sogniLibrary,sogniAccountLibrary} from './sogni-library.mjs';
 import {createStaticAssets} from './static-assets.mjs';
+import {installPalorObserver,localCompletion} from './palor-observer.mjs';
 import {installDevTasks} from './dev-tasks.mjs';
 import {installLocationHub} from './location-hub.mjs';
 import {installAssetGeneration} from './asset-generation.mjs';
@@ -9,6 +12,7 @@ import {migrateCharacterRace,raceValue,suggestMaleName,nameCandidates} from './c
 import {installCharacterPolicy} from './character-policy.mjs';
 import {resourceRoot,characterFolder,characterParent} from './storage-layout.mjs';
 import {forgetRemovedReferences} from './reference-retention.mjs';
+import {portraitPreview} from './intimate-portrait.mjs';
 import {installGhostProfiles} from './ghost-profile.mjs';
 import {installProfileProposalMerge} from './profile-proposal-merge.mjs';
 import {installLocationCanvas} from './location-canvas.mjs';
@@ -20,6 +24,7 @@ import { promises as fs, createReadStream, constants, readFileSync, existsSync }
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import {journeyPreview} from './journey-preview.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import {installEnhancements,extraTables} from './enhancements.mjs';
 import {backupBeforeSocialExperiences} from './social-experiences.mjs';
@@ -33,8 +38,7 @@ import {installSuggestions} from './suggestions.mjs';
 import {installFolderSync} from './folder-sync.mjs';
 import {installVideoCovers} from './video-covers.mjs';
 import {installLocations} from './locations.mjs';
-import {createMobileServer} from './mobile.mjs';
-import {createMobileSorting} from './mobile-sorting.mjs';
+import {createPrivateServer} from './private-access.mjs';
 import {installMcpChanges} from './mcp-changes.mjs';
 import {databaseIdentity} from './character-edit.mjs';
 import {installCharacterReferenceCrops,backupBeforeCharacterCrops} from './character-reference-crops.mjs';
@@ -47,6 +51,9 @@ import {createGrokConnections} from './grok-connections.mjs';
 import {imageCredentialEnvironment} from './sogni-credentials.mjs';
 import {installDesktopGeneration} from './desktop-generation.mjs';
 import {installPlayImageWorker} from './play-image-worker.mjs';
+import {loadPortraitIndex} from './play/portrait-index.mjs';
+import {createSceneReview} from './scene-output-review.mjs';
+import {createPoseGuides} from './pose-guides.mjs';
 import {installGenerationSessions} from './generation-sessions.mjs';
 import {createCatalogue as openMcpCatalogue} from '../mcp/catalogue.mjs';
 import {backupBeforeStoryMigration,installStoryEvents} from './story-events.mjs';
@@ -61,28 +68,35 @@ import {installAutoSnapshots} from './auto-snapshots.mjs';
 import {installThumbnails} from './thumbnails.mjs';
 import {createGameClock} from './game-clock.mjs';
 import {installIdentitySuggest,workerAnalyser} from './identity-suggest.mjs';
+import {installAnatomyCheck} from './anatomy-check.mjs';
+import {installAnatomyRepair} from './anatomy-repair.mjs';
+import {Readable} from 'node:stream';
 import {installCharacterOrders} from './character-orders.mjs';
 
 function pickEncoding(header=''){const h=String(header);return /\bbr\b/.test(h)?'br':/\bgzip\b/.test(h)?'gzip':null;}
 import {installMediaReview} from './media-review.mjs';
 import {installWorldEngine} from './world-engine.mjs';
 import {installPlayMode} from './play-mode.mjs';
+import {installFeaturedPhotos} from './featured-photos.mjs';
+import {installProfileGrowth} from './profile-growth.mjs';
 import {installFirstMeetings} from './first-meetings.mjs';
 import {installPlayAssets} from './play-assets.mjs';
 import {installImageWorkshop} from './image-workshop.mjs';
 import {installSystemStatus} from './system-status.mjs';
+import {gpuSnapshots} from './gpu-snapshots.mjs';
+import {privateGpuAccess,gpuGalleryFile} from './private-gpu.mjs';
 import {createRenameExtras} from './rename-play-extras.mjs';
 import {createRenameFinalizer} from './rename-finalize.mjs';
 import {createCharacterOrigin} from './character-origin.mjs';
 import {installLocationBackgrounds} from './location-backgrounds.mjs';
 import {installCharacterSprites} from './character-sprites.mjs';
-import {installWorldRewind} from './world-rewind.mjs';
 import {createLocationTree} from './location-tree.mjs';
-import {readXaiKey,createXaiProvider,createOllamaProvider,DEFAULT_MODEL} from './world-ai.mjs';
+import {readXaiKey,createXaiProvider,createOpenAiPlayProvider,createOllamaProvider,DEFAULT_MODEL} from './world-ai.mjs';
 import {installCharacterGroups} from './character-groups.mjs';
 import {notPlanningSQL} from './media-purpose.mjs';
 import {createErrorLog} from './error-log.mjs';
 import {installDevTools,createRequestLog,createAiTrace,createQueryLog,windowsRestartLauncher,readTailscale,codeFreshness} from './dev-tools.mjs';
+import {voiceTrial} from './voice-trial.mjs';
 import {installDataAudit} from './data-audit.mjs';
 import {createJobLedger} from './job-ledger.mjs';
 import {connectorView} from './connector-check.mjs';
@@ -95,7 +109,7 @@ const types = {'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.web
 // Folder names skipped by the catalogue scan at any depth. Character figures are
 // presentation assets for Play mode, not catalogue media.
 // Town map pictures for the Play town plan (2026-11-13) are presentation assets too.
-const ignored = new Set(['.git','.codex','.agents','node_modules','app','tests','docs','backups','Szereplő-alakok','szereplő-alakok','Játék térképek','játék térképek','Játék sztorik','játék sztorik']);
+const ignored = new Set(['.git','.codex','.agents','node_modules','app','tests','docs','backups','Szereplő-alakok','szereplő-alakok','Játék térképek','játék térképek','Éjszakai nézetek','éjszakai nézetek','Játék sztorik','játék sztorik']);
 const id = () => randomUUID();
 const now = () => new Date().toISOString();
 const fail = (message, status=400) => Object.assign(new Error(message), {status});
@@ -289,7 +303,8 @@ export async function createApp(options={}) {
   // One provider per chosen Grok model (world settings), built on first use; a test provider wins.
   const xaiKey=worldProvider===undefined?await readXaiKey(dataDir):null,xaiProviders=new Map();
   // purpose 'world': background rounds use world_model (the fast one by default); talks use model.
-  const currentProvider=(purpose='play')=>{if(worldProvider!==undefined)return worldProvider;if(purpose==='world'&&worldEngine.settings().world_provider==='ollama')return ollama;if(!xaiKey)return null;let model=DEFAULT_MODEL;try{const s=worldEngine.settings();model=(purpose==='world'?s.world_model:s.model)||DEFAULT_MODEL;}catch{}if(!xaiProviders.has(model))xaiProviders.set(model,createXaiProvider({key:xaiKey,model}));return xaiProviders.get(model);};
+  const openaiPlay=createOpenAiPlayProvider({key:process.env.OPENAI_API_KEY});
+  const currentProvider=(purpose='play')=>{if(worldProvider!==undefined)return worldProvider;if(purpose==='openai-dialogue')return openaiPlay;if(purpose==='world'&&worldEngine.settings().world_provider==='ollama')return ollama;if(!xaiKey)return null;let model=DEFAULT_MODEL;try{const s=worldEngine.settings();model=(purpose==='world'?s.world_model:s.model)||DEFAULT_MODEL;}catch{}if(!xaiProviders.has(model))xaiProviders.set(model,createXaiProvider({key:xaiKey,model}));return xaiProviders.get(model);};
   const locationTree=createLocationTree(dataDir);
   // Game time: real time plus what Palor's actions added (game-clock.mjs); costs keep real days.
   // Break cap (2026-11-23): held at the next morning during a break unless the engine runs all the time.
@@ -298,39 +313,48 @@ export async function createApp(options={}) {
   const profileProposalMerge=installProfileProposalMerge({one,run,transaction,ghostProfiles,provider:currentProvider,settings:worldEngine.settings,ask:worldEngine.internals.ask});
   // Collection-origin declaration; approval, content and provider rules remain separate.
   const characterOrigin=createCharacterOrigin({one,all,root});
-  const sprites=installCharacterSprites({db,root,one,all,run,transaction,fail,castIds:()=>[...worldEngine.internals.meetable().map(c=>c.id),worldEngine.internals.palor()?.id].filter(Boolean),mayUseReferences:characterOrigin.mayUseEverydayReferences,allowedReferences:characterOrigin.everydayReferences});
+  const sprites=installCharacterSprites({db,root,dataDir,one,all,run,transaction,fail,castIds:()=>[...worldEngine.internals.meetable().map(c=>c.id),worldEngine.internals.palor()?.id].filter(Boolean),mayUseReferences:characterOrigin.mayUseEverydayReferences,allowedReferences:characterOrigin.everydayReferences});
   // First meeting with Palor → proposed story event + relationship lines (owner decides).
   const firstMeetings=installFirstMeetings({db,transaction,storyEvents,palorId:()=>enhancements.protagonist()?.id||null});
-  const playMode=installPlayMode({db,one,all,run,transaction,fail,dataDir,root,worldEngine,characterPolicy,sprites,onMeeting:firstMeetings.afterMeeting,locationTree,now:gameClock.now,gameClock,mayUseReferences:characterOrigin.mayUseReferences,mayUseEverydayReferences:characterOrigin.mayUseEverydayReferences,intimateAllowed:characterOrigin.intimateAllowed,...(options.playRandom?{random:options.playRandom}:{})});
-  const rewinds=installWorldRewind({db,one,all,run,transaction,fail,worldEngine,gameClock,now:gameClock.now});
+  // Profile growth (2026-11-23): profiles fill in from Palor's talks; rewound with the world.
+  const profileGrowth=installProfileGrowth({one,all,run,transaction,ghostProfiles,characterPolicy,now:gameClock.now,log:m=>console.error(m)});
+  worldEngine.internals.profileGrowth=profileGrowth;
+  let observerConfig=null;
+  try{observerConfig=JSON.parse(await fs.readFile(path.join(dataDir,'palor-observer.json'),'utf8'));}catch(error){if(error.code!=='ENOENT')observerConfig={enabled:false};}
+  const observer=installPalorObserver({db,all,one,run,provider:options.observerProvider??(observerConfig?localCompletion(observerConfig):ollama)});
+  const featuredPhotos=installFeaturedPhotos({dataDir});
+  const playMode=installPlayMode({observer,profileGrowth,db,one,all,run,transaction,fail,dataDir,root,safeFile,worldEngine,characterPolicy,sprites,onMeeting:firstMeetings.afterMeeting,locationTree,now:gameClock.now,gameClock,mayUseReferences:characterOrigin.mayUseReferences,mayUseEverydayReferences:characterOrigin.mayUseEverydayReferences,intimateAllowed:characterOrigin.intimateAllowed,...(options.playRandom?{random:options.playRandom}:{})});
+  // Legacy catalogues may contain archived branches. Keep their backup schema
+  // and fact-gate exclusions without exposing any clock rollback operation.
+  db.exec('CREATE TABLE IF NOT EXISTS world_rewinds(id TEXT PRIMARY KEY,target_time TEXT NOT NULL,label TEXT NOT NULL,payload_json TEXT NOT NULL,created_at TEXT NOT NULL,undone_at TEXT)');
   let zipReceiving=false; // a background ZIP body is being received (owner, 2026-11-14)
   const backgrounds=installLocationBackgrounds({root,one,all,run,transaction,fail,authenticate:h=>mcpChanges.authenticate(h),approvalMode:()=>mcpWriteConfig?.approval_mode??'review',figures:()=>sprites.overview(),prompts:a=>playMode.prompts(a),extraOps:()=>{const town=playMode.townOps(playAssets.imageBytes),orders=characterOrders.ops(playAssets.imageBytes);return {...playAssets.ops,...ideaBox.ops,...playMode.storyOps,...town,...orders,
     // "nézd meg a nyitott rendeléseket" (2026-11-14): ChatGPT also hears about the map and background orders.
     orders_list:{run:async a=>{const r=await orders.orders_list.run(a);const who=a?.for==='grok'?'grok':'chatgpt';const p=await town.play_orders.run({limit:1,for:who}).catch(()=>null);return p?{...r,play_orders_open:p.open,play_orders_next:'Also open for you: '+(who==='grok'?'background (Háttérgyár) and door orders of the Káloz area, Székesfehérvár, Sárbogárd, Gárdony and Pécs':'map, background (Háttérgyár) and door orders')+'. After the character orders call list_play_orders with for:"'+who+'" and work through them.'}:r;}}};},locationTree,dataDir,...(options.backgroundTestOptions||{})});
   const playAssets=installPlayAssets({db,root,one,all,run,transaction,fail,worldEngine,sprites,backgrounds,scenes:playMode.scenes,locationTree,origin:characterOrigin,dataDir,...(options.assetDownload?{download:options.assetDownload}:{})});
-  const imageWorkshop=installImageWorkshop({db,root,one,all,run,fail,dataDir,playAssets,sprites,worldEngine,origin:characterOrigin});
+  const imageWorkshop=installImageWorkshop({db,root,one,all,run,fail,dataDir,playAssets,sprites,worldEngine,origin:characterOrigin,worldReview});
   playAssets.setFeedback(imageWorkshop.feedbackFor);
   const errorLog=createErrorLog(dataDir,options.errorLog||{});
   const systemStatus=installSystemStatus({projectRoot:path.resolve(appDir,'..'),recentErrors:()=>errorLog.recent(),
-    // Tailscale only matters when the phone or the gateway use it; the code check is cheap (file times).
+    // Tailscale only matters when private approvals or the gateway use it; the code check is cheap (file times).
     tailscale:options.systemStatus?null:()=>readTailscale(),freshness:()=>codeFreshness({projectRoot:path.resolve(appDir,'..'),loadedAt:performance.timeOrigin}),
     // The real program allows the tunnel and gateway 3 minutes to come up after a start.
     startedAt:performance.timeOrigin,startGraceMs:options.systemStatus?0:180_000,...(options.systemStatus||{})});
   // Developer tools (dev-tools.mjs): doctor, logs and the explicit restart. Restart is enabled
   // only for the real service (installProcessGuards), never for tests, sandboxes or copies.
   const requestLog=createRequestLog();let restartLauncher=options.devRestart||null;
-  const busyLabel=()=>worldEngine.internals.narrative?.isBusy()?'szabadjelenet':identityQuality.isBusy()?'arc/test ellenorzes':scanning?'beolvasás':folderSync.isBusy()?'mappaszinkron':reconciliation.isRelinking()?'fájlok újrakapcsolása':mediaImports.isBusy()?'import':imageGeneration.isBusy()?'képgenerálás':permanentDelete.isBusy()?'végleges törlés':characterRename.isBusy()?'átnevezés':moving.size?'áthelyezés':null;
+  const busyLabel=()=>imageWorkshop.isLocalBusy()?'helyi kepelemzes':worldEngine.internals.narrative?.isBusy()?'szabadjelenet':identityQuality.isBusy()?'arc/test ellenorzes':scanning?'beolvasás':folderSync.isBusy()?'mappaszinkron':reconciliation.isRelinking()?'fájlok újrakapcsolása':mediaImports.isBusy()?'import':imageGeneration.isBusy()||playImageWorker.isBusy()?'képgenerálás':permanentDelete.isBusy()?'végleges törlés':characterRename.isBusy()?'átnevezés':moving.size?'áthelyezés':null;
   // Background job ledger (job-ledger.mjs): busy stretches and world rounds become jobs.
   const jobs=createJobLedger({dataDir,all,worldEngine,systemStatus,...(options.jobLedger||{})});
   jobs.watch('world_round',()=>worldEngine.roundState().running);
   jobs.watch('busy',()=>busyLabel());
   const devTools=installDevTools({projectRoot:path.resolve(appDir,'..'),dataDir,mediaRoot:root,db,errorLog,requestLog,aiTrace,queryLog,systemStatus,fail,loadedAt:performance.timeOrigin,restartLauncher:()=>restartLauncher,
-    mobile:()=>({enabled:mobileConfig?.enabled===true,port:mobileConfig?.port??4318,origin:mobileConfig?.origin??null,listening:!!mobileServer?.listening}),
+    privateAccess:()=>({enabled:accessConfig?.enabled===true,port:accessConfig?.port??4318,origin:accessConfig?.origin??null,listening:!!privateServer?.listening}),
     busy:busyLabel,extraChecks:()=>jobs.checks(),
     ...(options.devTools||{})});
   const dataAudit=installDataAudit({one,all,run,transaction,fail,locationTree,root});
   // Szereplőgyár (character-orders.mjs): new character form, open orders for Grok and ChatGPT.
-  const characterOrders=installCharacterOrders({db,one,all,run,transaction,fail,root,dataDir,folderSync,ghostProfiles,characterPolicy,analyse:faceAnalyser});
+  const characterOrders=installCharacterOrders({db,one,all,run,transaction,fail,root,dataDir,folderSync,ghostProfiles,characterPolicy,analyse:faceAnalyser,profileGrowth,seedLife:(cid,a)=>playMode.seedLife(cid,a)});
   // Bug report bundles, connector view and weekly report (debugging package, 2026-11-13).
   const projectRoot=path.resolve(appDir,'..');let sandboxLauncher=options.sandboxLauncher||null;
   const readErrorLines=limit=>{try{return readFileSync(errorLog.file,'utf8').trimEnd().split('\n').slice(-limit).map(l=>{try{return JSON.parse(l);}catch{return null;}}).filter(Boolean).reverse();}catch{return [];}};
@@ -345,19 +369,38 @@ export async function createApp(options={}) {
   if(imageConfig===undefined){try{imageConfig=JSON.parse(await fs.readFile(path.join(dataDir,'image-generation.json'),'utf8'));}catch{imageConfig={};}}
   const imageMigrationBackup=await backupBeforeImageGeneration(db,dataDir);
   let assetGeneration=null;const imageEnv=await imageCredentialEnvironment(dataDir);
-  const imageGeneration=installImageGeneration({db,root,dataDir,one,all,run,transaction,mediaImports,characterPolicy,writeConfig:mcpWriteConfig,config:imageConfig,env:imageEnv,isBusy:()=>assetGeneration?.isBusy()||mediaImports.isBusy()||folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking(),...(options.generationTestOptions||{})});
+  const gpu=options.privateGpu===true?privateGpuAccess():options.privateGpu;
+  const snapshots=options.gpuSnapshots??(options.privateGpu===true?gpuSnapshots({gpu,one}):null);
+  const imageGeneration=installImageGeneration({snapshots,db,root,dataDir,one,all,run,transaction,mediaImports,characterPolicy,characterOrigin,writeConfig:mcpWriteConfig,config:imageConfig,env:imageEnv,isBusy:()=>assetGeneration?.isBusy()||mediaImports.isBusy()||folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking(),...(options.generationTestOptions||{})});
   const permanentDelete=installPermanentMediaDelete({db,root,dataDir,one,all,run,transaction,moving,isBusy:()=>scanning||folderSync.isBusy()||reconciliation.isRelinking()||mediaImports.isBusy()||imageGeneration.isBusy(),...(options.permanentDeleteTestOptions||{})});
   assetGeneration=installAssetGeneration({one,all,run,transaction,dataDir,backgrounds,locationTree,guests:{context:playMode.guestGenerationContext,save:playMode.saveGeneratedGuest},characterPolicy,config:imageConfig,env:imageEnv,isBusy:()=>imageGeneration.isBusy()||mediaImports.isBusy()||folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking(),...(options.assetGenerationTestOptions||{})});
   const locationHub=installLocationHub({all,editor:locations.editor,locationTree});
   const generationSessions=installGenerationSessions({one,all,run,transaction,imageGeneration,viewRun:rid=>one('SELECT id FROM image_generation_runs WHERE id=?',rid)?imageGeneration.view(rid):assetGeneration.view(rid),clock:options.generationTestOptions?.clock});imageGeneration.setSessions(generationSessions);assetGeneration.setSessions(generationSessions);
-  const playImageWorker=installPlayImageWorker({one,all,run,imageGeneration,assetGeneration,sessions:generationSessions,playAssets,playMode,origin:characterOrigin,palor:()=>worldEngine.internals.palor(),identity});
-  const devTasks=installDevTasks({one,run,transaction,authenticate:token=>mcpChanges.authenticate(token)});
+  // Owner 2026-12-01: local anatomy count and the anatomy repair chain for explicit snapshots.
+  const anatomyCheck=options.anatomyCheck===false?null:installAnatomyCheck({one,safeFile});
+  const anatomyRepair=options.anatomyRepair===false||!anatomyCheck?null:installAnatomyRepair({one,safeFile,detector:anatomyCheck.detector,apiKey:()=>imageEnv.SOGNI_API_KEY,
+    importImage:async(png,{runId,index,characterIds,prompt,record})=>{
+      const pending=mediaImports.begin({request_key:'anatomy_repair_'+runId+'_'+index,character_ids:characterIds,provenance:{provider:'sogni',model:record.method+': Krea 2 Identity Edit + Mystic X v4 0.5, then Seedream 5.5 Uncensored',prompt,generation_id:runId}});
+      const fingerprint=createHash('sha256').update(png).digest('hex');
+      const imported=await mediaImports.receive(pending.import_id,'anatomy_repair_01',Readable.from([png]),{name:'anatomy-repair-'+runId+'-'+index+'.png',contentType:'image/png',expectedSha256:fingerprint,source:{kind:'api_generation',repair_method:record.method,source_media_id:record.source_media_id,region:record.region,steps:record.steps,ring_mad:record.ring_mad}});
+      const item=imported.items.find(entry=>entry.slot_key==='anatomy_repair_01');
+      const target=imageGeneration.view(runId).manifest.play_target;
+      transaction(()=>{
+        for(const cid of characterIds)run('INSERT OR IGNORE INTO depictions VALUES(?,?)',item.media_id,cid);
+        if(target?.target==='snapshot')categorizeScene({one,run},item.media_id,target.location_id,new Date().toISOString());
+      });
+      return {media_id:item.media_id};}});
+  const sceneReview=options.sceneReview===false?null:options.sceneReview??createSceneReview({one,safeFile});
+  const playImageWorker=installPlayImageWorker({one,all,run,imageGeneration,assetGeneration,sessions:generationSessions,playAssets,playMode,origin:characterOrigin,palor:()=>worldEngine.internals.palor(),identity,identityQuality,anatomy:anatomyCheck,repair:anatomyRepair,poseGuides:createPoseGuides({dataDir}),sceneReview,portraitIndex:await loadPortraitIndex(dataDir)});
+  const devTasks=installDevTasks({observer,one,run,transaction,authenticate:token=>mcpChanges.authenticate(token)});
   const desktopGeneration=installDesktopGeneration({imageGeneration,assetGeneration,generationSessions,one,all});
   const ideaBox=installIdeaBox({root,db,one,all,run,fail,now,mover:createMediaMover({root,one,run,transaction,fingerprint,moving,now}),isBusy:()=>scanning||folderSync.isBusy()||reconciliation.isRelinking()||mediaImports.isBusy()||imageGeneration.isBusy()});
   const mediaPlacement=installMediaPlacement({root,one,all,run,transaction,fail,fingerprint,moving,now,isBusy:()=>scanning||folderSync.isBusy()||reconciliation.isRelinking()||mediaImports.isBusy()||imageGeneration.isBusy()});
   const newImages=installNewImages({root,one,all,run,transaction,fail,fingerprint,moving,locationTree,now,isBusy:()=>scanning||folderSync.isBusy()||reconciliation.isRelinking()||mediaImports.isBusy()||imageGeneration.isBusy()});
   const characterRename=installCompleteCharacterRename({db,all,one,run,transaction,root,dataDir,characterPolicy,extras:createRenameExtras({root,all,one,run,transaction,canvas:locationCanvas}),finalizer:createRenameFinalizer({all,one,run,transaction,canvas:locationCanvas}),isBusy:()=>folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking()||mediaImports.isBusy()||imageGeneration.isBusy()});
   const renameRoutes=createRenameRoutes({rename:characterRename,authenticate:h=>mcpChanges.authenticate(h),privateOrigin:mcpWriteConfig?.origin,approvalMode:mcpWriteConfig?.approval_mode??'review'});
+  // Only the desktop launchers opt in. Sandboxes and catalogue copies stay offline.
+
   const server=http.createServer(async(req,res)=>{
     // Request id (debugging package): in the answer header, the request log, errors.log and a
     // 500 answer, so a browser error can be matched with the server's entry.
@@ -370,8 +413,11 @@ export async function createApp(options={}) {
       // Both loopback names are accepted; any other Host header (DNS rebinding) is refused.
       if(!/^(127\.0\.0\.1|localhost):\d+$/.test(host||''))throw fail('Use the local application address',403);
       if(req.headers.origin && req.headers.origin!==`http://${host}`)throw fail('Cross-site requests are blocked',403);
-      if(req.headers['sec-fetch-site']==='cross-site')throw fail('Cross-site requests are blocked',403);
+      const publicShellNavigation=req.method==='GET'&&req.url==='/sogni-personas.html'&&req.headers['sec-fetch-mode']==='navigate'&&req.headers['sec-fetch-dest']==='document';
+      if(req.headers['sec-fetch-site']==='cross-site'&&!publicShellNavigation)throw fail('Cross-site requests are blocked',403);
       const url=new URL(req.url,`http://${host}`);const p=url.pathname;
+      if(req.method==='GET'&&p==='/api/sogni-personas/local')return json(await sogniLibrary(all,url.searchParams.get('creator')==='1'));
+      if(req.method==='GET'&&p==='/api/sogni-personas/account')return json(await sogniAccountLibrary(imageEnv.SOGNI_API_KEY));
       const importUpload=p.match(/^\/api\/mcp-imports\/([a-f0-9-]{36})\/items\/([A-Za-z0-9_-]{8,128})$/i);
       if(importUpload&&req.method==='PUT'){
         mcpChanges.authenticate(req.headers.authorization);
@@ -424,12 +470,26 @@ export async function createApp(options={}) {
         for await(const chunk of req){size+=chunk.length;if(size>limit)throw fail('Request is too large',413);chunks.push(chunk);}
         try{body=size?JSON.parse(Buffer.concat(chunks,size).toString('utf8')):{};}catch{throw fail('Invalid JSON');}
       }
+      if(gpu&&req.method==='GET'&&p.startsWith('/api/private-gpu/gallery/')){
+        const item=await gpuGalleryFile(p.slice('/api/private-gpu/gallery/'.length)||'index.html');
+        if(!item)throw fail('Nincs ilyen helyi képpróba.',404);
+        res.writeHead(200,{'Content-Type':item.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+          'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
+        return res.end(item.data);
+      }
+      if(p==='/api/private-gpu'&&req.method==='GET'){
+        return json(gpu?await gpu.status():{state:'disabled',connectable:false});
+      }
+      if(p==='/api/private-gpu/connect'&&req.method==='POST'){
+        if(!gpu)throw fail('A GPU-kapcsolat csak az asztali katalógusban érhető el.',403);
+        return json(await gpu.connect());
+      }
       if(await devTasks.handle({p,req,res,body,json}))return;
       const scopedRead=(p==='/api/mcp-rename'&&['capabilities','get'].includes(body.operation))||(p==='/api/mcp-ghost'&&body.operation==='capabilities')||(p==='/api/mcp-changes'&&['status','get'].includes(body.operation))||(p==='/api/mcp-imports'&&['capabilities','get','upload_get','list'].includes(body.operation));
       const assetGenerationRoute=p.startsWith('/api/background-generation')||p.startsWith('/api/play/guest-generation');
       const desktopGenerationRoute=/^\/api\/characters\/[a-f0-9-]{36}\/generation(?:\/|$)/i.test(p);
       if(mediaImports.isBusy()&&['POST','PUT','PATCH','DELETE'].includes(req.method)&&p!=='/api/mcp-imports'&&p!=='/api/mcp-generation'&&!desktopGenerationRoute&&!scopedRead)throw fail('A verified media import is running. Retry shortly.',409);
-      const parallelPlay=/^\/api\/play\/(?:talk|group-talk|wait|travel|settings|items)(?:\/|$)/.test(p),parallelProfile=/^\/api\/characters\/[a-f0-9-]{36}\/(?:profile-field|ghost\/manual)$/i.test(p);
+      const parallelPlay=/^\/api\/play\/(?:talk|group-talk|wait|travel|solo-activity|settings|items)(?:\/|$)/.test(p),parallelProfile=/^\/api\/characters\/[a-f0-9-]{36}\/(?:profile-field|ghost\/manual)$/i.test(p);
       if((imageGeneration.isBusy()||assetGeneration.isBusy())&&['POST','PUT','PATCH','DELETE'].includes(req.method)&&p!=='/api/mcp-generation'&&!desktopGenerationRoute&&!assetGenerationRoute&&!scopedRead&&!parallelPlay&&!parallelProfile)throw fail('An approved image generation is running. Retry shortly.',409);
       if(await permanentDelete.handle({p,body,req,json}))return;
       if(await worldReview.handle({p,body,req,url,json}))return;
@@ -445,10 +505,10 @@ export async function createApp(options={}) {
       if(await mediaReview.handle({p,req,url,body,json}))return;
       if(await characterGroups.handle({p,body,req,json}))return;
       if(await worldEngine.handle({p,body,req,json}))return;
-      if(await rewinds.handle({p,body,req,json}))return;
+      if(await featuredPhotos.handle({p,req,res,json}))return;
       if(await playMode.handle({p,body,req,res,json}))return;
       if(await backgrounds.handle({p,body,req,json}))return;
-      if(await playImageWorker.handle({p,req,body,url,json}))return;
+      if(await playImageWorker.handle({p,req,res,body,url,json}))return;
       if(await playAssets.handle({p,body,req,json}))return;
       if(await ideaBox.handle({p,req,url,body,json}))return;
       if(await imageWorkshop.handle({p,req,url,body,json}))return;
@@ -459,6 +519,7 @@ export async function createApp(options={}) {
       if(await bugReports.handle({p,req,body,json}))return;
       if(p==='/api/dev/connector'&&req.method==='GET')return json(connectorView({dataDir,projectRoot}));
       if(p==='/api/dev/weekly'&&req.method==='GET')return json(await weekly());
+      if(p==='/api/dev/voice-trial'&&req.method==='GET')return json(voiceTrial(all));
       if(await devTools.handle({p,req,url,body,json}))return;
       if(await sprites.handle({p,req,res,json}))return;
       if(await locationCanvas.handle({p,body,req,json}))return;
@@ -525,7 +586,9 @@ export async function createApp(options={}) {
       }
       if(p==='/api/characters/readiness'&&req.method==='GET'){const tree=await locationTree.load();return json(ghostProfiles.readiness({palorId:worldEngine.internals.palor()?.id||null,placedLocationIds:new Set(tree.nodes.filter(node=>node.placed!==false&&node.location_id).map(node=>node.location_id))}));}
       if(await profileProposalMerge.handle({p,body,req,json}))return;
-      if(ghostProfiles.handle({p,body,req,json}))return;
+      // Seed a character's starting life story (profile growth, 2026-11-23); never overwrites one.
+      {const seedRoute=p.match(/^\/api\/characters\/([a-f0-9-]{36})\/ghost\/seed$/i);if(seedRoute&&req.method==='POST'){character(seedRoute[1]);json({seeded:profileGrowth.seed(seedRoute[1],str(body.description,1500))});return;}}
+      if(ghostProfiles.handle({p,body,req,json,preview:id=>portraitPreview(worldEngine.internals.profile(id))}))return;
       if(storyEvents.handle({p,body,req,url,json}))return;
       if(firstMeetings.handle({p,body,req,json}))return;
       if(await reconciliation.handle({p,body,req,url,json}))return;
@@ -683,47 +746,55 @@ export async function createApp(options={}) {
         if(body.schema_version!==1)throw fail('Unsupported backup version');
         if(one('SELECT COUNT(*) n FROM characters').n||one('SELECT COUNT(*) n FROM media').n)throw fail('Restore requires an empty catalogue. Use a separate data directory to avoid overwriting your work.');
         const tables={characters:['id','name','aliases','biography','personality','appearance','notes','cover_id','created_at','sexuality','speech_style','race'],media:['id','relative_path','folder','kind','size','modified_at','created_at'],depictions:['media_id','character_id'],media_notes:['media_id','tags','notes'],reviews:['id','media_id','character_id','decision','rating','notes','created_at'],canon:['id','character_id','parent_id','appearance','references_json','reason','created_at'],relationships:['id','source_id','target_id','description']};
-        transaction(()=>{taxonomy.prepareRestore(body);for(const [t,cols] of Object.entries(tables)){if(!Array.isArray(body[t]))throw fail('Incomplete backup');for(const row of body[t]){if(!row||typeof row!=='object')throw fail('Incomplete backup');if(t==='media'&&(typeof row.relative_path!=='string'||!row.relative_path||path.isAbsolute(row.relative_path)||path.relative(root,path.resolve(root,row.relative_path)).startsWith('..')))throw fail('Invalid media path in backup');run(`INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map(()=>'?').join(',')})`,...cols.map(c=>c==='race'?raceValue(row[c]):row[c]??(['sexuality','speech_style'].includes(c)?'':null)));}}if(body.sorted_folders!==undefined){if(!Array.isArray(body.sorted_folders))throw fail('Invalid folder assignments in backup');for(const r of body.sorted_folders)run('INSERT INTO sorted_folders VALUES(?,?)',r.folder,r.character_id);}if(body.file_moves!==undefined){if(!Array.isArray(body.file_moves))throw fail('Invalid move history');for(const r of body.file_moves)run('INSERT INTO file_moves VALUES(?,?,?,?,?,?,?)',r.id,r.media_id,r.from_path,r.to_path,r.status,r.sha256,r.created_at);}for(const [t,cols] of Object.entries(extraTables)){if(body[t]===undefined)continue;if(!Array.isArray(body[t]))throw fail('Invalid additional backup records');for(const row of body[t]){/* A column missing from an older backup takes its default (a NOT NULL column with a default, like play_conversations.mode, refused the whole restore). */const present=cols.filter(c=>row?.[c]!==undefined);if(!present.length)throw fail('Invalid additional backup records');run(`INSERT INTO ${t}(${present.join(',')}) VALUES(${present.map(()=>'?').join(',')})`,...present.map(c=>row[c]));}}characterCrops.validateRestore();storyEvents.validateRestore();worldReview.restore(body);mediaImports.uploads.afterRestore();});return json({ok:true});
+        transaction(()=>{taxonomy.prepareRestore(body);
+          // Opening Play in an empty restore target can initialize this cursor.
+          // Import the saved world position atomically with its event history.
+          if(Array.isArray(body.application_settings)&&body.application_settings.some(row=>row?.key==='world:private-life-clock'))
+            run("DELETE FROM application_settings WHERE key='world:private-life-clock'");
+          for(const [t,cols] of Object.entries(tables)){if(!Array.isArray(body[t]))throw fail('Incomplete backup');for(const row of body[t]){if(!row||typeof row!=='object')throw fail('Incomplete backup');if(t==='media'&&(typeof row.relative_path!=='string'||!row.relative_path||path.isAbsolute(row.relative_path)||path.relative(root,path.resolve(root,row.relative_path)).startsWith('..')))throw fail('Invalid media path in backup');run(`INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map(()=>'?').join(',')})`,...cols.map(c=>c==='race'?raceValue(row[c]):row[c]??(['sexuality','speech_style'].includes(c)?'':null)));}}if(body.sorted_folders!==undefined){if(!Array.isArray(body.sorted_folders))throw fail('Invalid folder assignments in backup');for(const r of body.sorted_folders)run('INSERT INTO sorted_folders VALUES(?,?)',r.folder,r.character_id);}if(body.file_moves!==undefined){if(!Array.isArray(body.file_moves))throw fail('Invalid move history');for(const r of body.file_moves)run('INSERT INTO file_moves VALUES(?,?,?,?,?,?,?)',r.id,r.media_id,r.from_path,r.to_path,r.status,r.sha256,r.created_at);}for(const [t,cols] of Object.entries(extraTables)){if(body[t]===undefined)continue;if(!Array.isArray(body[t]))throw fail('Invalid additional backup records');for(const row of body[t]){/* A column missing from an older backup takes its default (a NOT NULL column with a default, like play_conversations.mode, refused the whole restore). */const present=cols.filter(c=>row?.[c]!==undefined);if(!present.length)throw fail('Invalid additional backup records');run(`INSERT INTO ${t}(${present.join(',')}) VALUES(${present.map(()=>'?').join(',')})`,...present.map(c=>row[c]));}}characterCrops.validateRestore();storyEvents.validateRestore();worldReview.restore(body);mediaImports.uploads.afterRestore();});return json({ok:true});
       }
       const fm=p.match(/^\/media\/([^/]+)$/);
       if(fm&&['GET','HEAD'].includes(req.method)){
-        const m=asset(fm[1]);const full=await safeFile(m);const s=await fs.stat(full);let start=0,end=s.size-1,status=200;
+        const m=asset(fm[1]);const full=await safeFile(m);const original=await fs.stat(full);
+        const clip=m.kind==='video'&&url.searchParams.get('journey')==='1'&&one("SELECT 1 FROM media_roles WHERE media_id=? AND role='location'",m.id)?await journeyPreview(full,original):null;
+        const s=clip?{size:clip.length,mtimeMs:original.mtimeMs}:original;
+        let start=0,end=s.size-1,status=200;
         const etag='"'+s.size+'-'+s.mtimeMs+'"';
         // An empty file has no byte range to stream (end would be -1 and the stream throws).
         if(!s.size){res.writeHead(200,{'Content-Type':types[path.extname(full).toLowerCase()]||'application/octet-stream','Content-Length':0,'Cache-Control':'private, no-cache','ETag':etag,'X-Content-Type-Options':'nosniff'});return res.end();}
         if(m.kind==='image'&&!req.headers.range&&req.headers['if-none-match']===etag){res.writeHead(304,{'ETag':etag,'Cache-Control':'private, no-cache'});return res.end();}
         if(req.headers.range){const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);if(!range){res.writeHead(416,{'Content-Range':`bytes */${s.size}`});return res.end();}if(range[1]){start=Number(range[1]);end=range[2]?Math.min(Number(range[2]),end):end;}else{start=Math.max(0,s.size-Number(range[2]));}if(start>end||start>=s.size){res.writeHead(416,{'Content-Range':`bytes */${s.size}`});return res.end();}status=206;}
-        const headers={'Content-Type':types[path.extname(full).toLowerCase()]||'application/octet-stream','Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':m.kind==='image'?'private, no-cache':'private, max-age=60','ETag':etag,'X-Content-Type-Options':'nosniff'};if(status===206)headers['Content-Range']=`bytes ${start}-${end}/${s.size}`;
-        res.writeHead(status,headers);if(req.method==='HEAD')return res.end();const stream=createReadStream(full,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);return;
+        const headers={'Content-Type':clip?'video/mp4':types[path.extname(full).toLowerCase()]||'application/octet-stream','Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':m.kind==='image'?'private, no-cache':'private, max-age=60','ETag':etag,'X-Content-Type-Options':'nosniff'};if(status===206)headers['Content-Range']=`bytes ${start}-${end}/${s.size}`;
+        res.writeHead(status,headers);if(req.method==='HEAD')return res.end();if(clip)return res.end(clip.subarray(start,end+1));const stream=createReadStream(full,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);return;
       }
-      if(req.method==='GET'&&['/generation-queue.js','/studio-reads.js','/dev-tasks.js','/generation-jobs.js','/interactions.js','/interactions.css','/manifest.webmanifest','/play.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png','/app-install.js','/service-worker.js','/app-routes.js','/world-review.js','/world-review.css','/character-rename.html','/character-rename.js','/character-rename.css','/','/style.css','/theme.css','/i18n.js','/quick-tag.js','/media-signals.js','/media-review.js','/image-workshop.js','/world-engine.js','/play.js','/command-palette.js','/upload-image.js','/asset-generation.js','/picture-order.js','/play-scene.js','/play-dialog.js','/talk-transcript.js','/play-travel.js','/play-map.js','/play-map-layout.js','/play-story.js','/place-tools.js','/play-town-map.js','/play-icons.js','/character-factory.js','/debug-trail.js','/layout-check.js','/play-debug.js','/sprite-cutout.js','/sprite-cutout-worker.js','/sprite-cutout-pixels.js','/profile-appearance-guide.js','/ghost-import.js','/ghost-profile.js','/profile-autosave.js','/client.js','/api-json.js','/system-error-summary.js','/character-options.js','/character-readiness.js','/enhancements.js','/picture-crop.js','/character-reference-crops.js','/crop-selection.js','/sorting.js','/sorting-pickers.js','/name-picker.js','/reconciliation.js','/duplicates.js','/image-hash.js','/taxonomy.js','/suggestions.js','/locations.js','/location-editor.js','/story-events.js','/media-form.js','/character-generation.js','/location-canvas.js','/location-hub.js','/location-canvas-model.js','/location-canvas.css','/permanent-media-delete.js','/dev-tools.js','/identity.js','/identity-quality.js','/fact-proposals.js'].includes(p)){
+      if(req.method==='GET'&&['/sogni-personas.html','/sogni-personas.js','/sogni-personas.css','/generation-queue.js','/studio-reads.js','/dev-tasks.js','/generation-jobs.js','/interactions.js','/interactions.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png','/app-install.js','/service-worker.js','/app-routes.js','/world-review.js','/world-review.css','/character-rename.html','/character-rename.js','/character-rename.css','/','/style.css','/theme.css','/i18n.js','/quick-tag.js','/media-signals.js','/media-review.js','/image-workshop.js','/world-engine.js','/play.js','/play-sequence.js','/play-control.js','/play-weekend.js','/command-palette.js','/upload-image.js','/asset-generation.js','/picture-order.js','/visual-profile.js','/play-scene.js','/play-dorm.js','/play-atmosphere.js','/play-visit-expression.js','/play-featured-cast.js','/play-project-art.js','/play-meeting.js','/play-story-photo.js','/play-atmosphere.css','/play-room-objects.js','/play-room-objects.css','/room-calibration.js','/room-layout.js','/gardony-staging.js','/marko-room-poses.js','/dezso-room-poses.js','/pose-player.js','/clothing-continuity.js','/play-dialog.js','/play-replies.js','/play-reply-options.js','/play-approaches.js','/place-mention.js','/narrator-input.js','/talk-transcript.js','/play-travel.js','/play-map.js','/play-map3d.js','/play-map3d-art.js','/play-map3d-relief.js','/play-map3d-route.js','/play-map3d.css','/vendor/three/three.module.min.js','/vendor/three/three.core.min.js','/play-street.js','/play-street-paths.js','/play-walk.js','/play-seating.js','/sprite-plan.js','/sprite-workshop.js','/play-seating.css','/play-side-games.js','/play-side-games.css','/play-sound.js','/play-closeness.js','/play-closeness.css','/play-lighting.js','/play-lighting.css','/play-encounters.js','/play-photo-loader.js','/play-arrival.js','/play-walk-house.js','/play-walk-lane.js','/play-walk-junction.js','/play-walk-sky.js','/play-walk-path.js','/play-photo-camera.js','/play-photo-depth.js','/play-atlas.js','/play-journey.js','/play-door.js','/play-neighborhood.js','/play-neighborhood-graph.js','/play-neighborhood.css','/play-neighborhood-graph.css','/map-terrain.js','/map-paths.js','/three.module.min.js','/three.core.min.js','/play-street.css','/play-atlas.css','/play-journey.css','/play-door.css','/corner-street.jpg','/corner-lane.jpg','/corner-aerial.jpg','/corner-pub.jpg','/corner-garage.jpg','/atlas-valley.jpg','/atlas-valley-night.jpg','/vista-pecs.jpg','/vista-budapest.jpg','/vista-gardony.jpg','/vista-balaton.jpg','/vista-m7.jpg','/vista-sarbogard.jpg','/vista-fehervar.jpg','/vista-countryside.jpg','/world-aerial.jpg','/world-aerial-night.jpg','/play-map-layout.js','/play-story.js','/place-tools.js','/play-town-map.js','/play-icons.js','/character-factory.js','/debug-trail.js','/layout-check.js','/play-debug.js','/sprite-cutout.js','/sprite-cutout-worker.js','/sprite-cutout-pixels.js','/profile-appearance-guide.js','/ghost-import.js','/ghost-profile.js','/profile-autosave.js','/client.js','/api-json.js','/system-error-summary.js','/character-options.js','/character-readiness.js','/enhancements.js','/picture-crop.js','/character-reference-crops.js','/crop-selection.js','/sorting.js','/sorting-pickers.js','/name-picker.js','/reconciliation.js','/duplicates.js','/image-hash.js','/taxonomy.js','/suggestions.js','/locations.js','/location-editor.js','/story-events.js','/media-form.js','/character-generation.js','/location-canvas.js','/location-hub.js','/location-canvas-model.js','/location-canvas.css','/permanent-media-delete.js','/dev-tools.js','/voice-trial.js','/identity.js','/identity-quality.js','/fact-proposals.js','/story-threads-ui.js','/activities-editor.js'].includes(p)){
         const version=url.searchParams.get('v'),name=p==='/'?'index.html':p.slice(1);
         if(version&&version!==publicAssets.version&&!p.endsWith('.html')&&p!=='/'){res.writeHead(307,{'Location':p+'?v='+publicAssets.version,'Cache-Control':'no-store'});return res.end();}
         const immutable=version===publicAssets.version&&!name.endsWith('.html'),cacheControl=immutable?'public, max-age=31536000, immutable':'no-cache';
         const s=publicAssets.get(name,{versioned:immutable}),enc=pickEncoding(req.headers['accept-encoding']);
         // Compressed once per file version; the browser keeps it and only asks "changed?" (304).
         if(req.headers['if-none-match']===s.etag){res.writeHead(304,{'ETag':s.etag,'Cache-Control':cacheControl,'Vary':'Accept-Encoding'});return res.end();}
-        const data=enc?s[enc]:s.raw;res.writeHead(200,{...(enc?{'Content-Encoding':enc}:{}),'Content-Length':data.length,'ETag':s.etag,'Cache-Control':cacheControl,'Vary':'Accept-Encoding','Content-Type':p.endsWith('.webmanifest')?'application/manifest+json':p.endsWith('.svg')?'image/svg+xml':p.endsWith('.png')?'image/png':p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':`default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' ${characterCrops.adminOrigin()||''}; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Cross-Origin-Opener-Policy':'same-origin'});return res.end(data);
+        const data=enc?s[enc]:s.raw;res.writeHead(200,{...(enc?{'Content-Encoding':enc}:{}),'Content-Length':data.length,'ETag':s.etag,'Cache-Control':cacheControl,'Vary':'Accept-Encoding','Content-Type':p.endsWith('.webmanifest')?'application/manifest+json':p.endsWith('.svg')?'image/svg+xml':p.endsWith('.png')?'image/png':p.endsWith('.jpg')?'image/jpeg':p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Content-Security-Policy':`default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' ${characterCrops.adminOrigin()||''}; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Cross-Origin-Opener-Policy':'same-origin'});return res.end(data);
       }
       throw fail('Not found',404);
-    }catch(e){if(!e.status){errorLog.write(e,{method:req.method,route:String(req.url||'').split('?')[0],requestId});if(process.env.LU_DEBUG)console.error(e);}if(!res.headersSent)json({error:e.status?e.message:'The operation could not be completed. Your original media has not been changed.',...(e.status?{}:{request_id:requestId})},e.status||500);else res.destroy();}
+    }catch(e){if(!e.status){errorLog.write(e,{method:req.method,route:String(req.url||'').split('?')[0],requestId});if(process.env.LU_DEBUG)console.error(e);}if(!res.headersSent)json({error:e.status?e.message:'The operation could not be completed. Your original media has not been changed.',...(e.code==='STALE_PLAY_LINE'?{code:e.code}:e.status?{}:{request_id:requestId})},e.status||500);else res.destroy();}
   });
-  let mobileConfig=options.mobile,mobileServer=null;
+  let accessConfig=options.privateAccess,privateServer=null;
   try{
-    if(mobileConfig===undefined){try{mobileConfig=JSON.parse(await fs.readFile(path.join(dataDir,'mobile-access.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}}
-    if(mobileConfig?.enabled===true&&(!Number.isInteger(mobileConfig.port??4318)||(mobileConfig.port??4318)<1024||(mobileConfig.port??4318)>65535))throw Error('Invalid mobile listener port.');
-    const approveMcp=mcpWriteConfig?.enabled===true&&mcpWriteConfig.origin===mobileConfig?.origin&&mcpWriteConfig.login===mobileConfig?.login?.toLowerCase()?mcpChanges:null;
-    const sorting=mobileConfig?.enabled===true?createMobileSorting({root,all,one,run,transaction,catalogue,taxonomy,locations,availability:options.mobileAvailability,makeThumbnail:options.mobileThumbnail}):null;
+    if(accessConfig===undefined){try{accessConfig=JSON.parse(await fs.readFile(path.join(dataDir,'private-access.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}}
+    if(accessConfig?.enabled===true&&(!Number.isInteger(accessConfig.port??4318)||(accessConfig.port??4318)<1024||(accessConfig.port??4318)>65535))throw Error('Invalid private listener port.');
+    const approveMcp=mcpWriteConfig?.enabled===true&&mcpWriteConfig.origin===accessConfig?.origin&&mcpWriteConfig.login===accessConfig?.login?.toLowerCase()?mcpChanges:null;
     let grokConfig=options.grokConfig;
     if(grokConfig===undefined){try{grokConfig=JSON.parse(await fs.readFile(path.join(dataDir,'grok-gateway.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')console.error('Grok connection approval disabled: unreadable local configuration.');}}
-    let grokConnections=null;try{grokConnections=mobileConfig?.enabled===true?createGrokConnections(grokConfig,mobileConfig):null;}catch{console.error('Grok approval disabled: invalid gateway configuration. Existing mobile access remains available.');}
-    previewMedia=async mediaId=>{const reader=await openMcpCatalogue({database:path.join(dataDir,'universe.sqlite'),mediaRoot:root,availability:options.mobileAvailability,makeThumbnail:options.mobileThumbnail});try{const result=await reader.call('get_media',{media_id:mediaId,include_image:true,image_quality:'reference'});if(!result.image)throw fail('No verified media preview is available.',404);return {bytes:Buffer.from(result.image.data,'base64'),mimeType:result.image.mimeType};}finally{reader.close();}};
-    const referencePreview=async(characterId,mediaId,runId,referenceId)=>{if(runId)return imageGeneration.previewReference(runId,characterId,mediaId,referenceId);const reader=await openMcpCatalogue({database:path.join(dataDir,'universe.sqlite'),mediaRoot:root,availability:options.mobileAvailability,makeThumbnail:options.mobileThumbnail,maxInlineImageBytes:20*1024*1024});try{const hasCrop=characterId&&(await reader.call('get_approved_references',{character_id:characterId,media_id:mediaId,...(referenceId?{reference_id:referenceId}:{})})).data.references[0]?.crop;const result=await reader.call(characterId?'get_approved_references':'get_media',{...(characterId?{character_id:characterId}:{}),media_id:mediaId,...(referenceId?{reference_id:referenceId}:{}),include_image:true,image_quality:hasCrop?'reference':'original'});if(!result.image)throw fail('No verified original image is available.',404);return {bytes:Buffer.from(result.image.data,'base64'),mimeType:result.image.mimeType,sha256:result.data.image_info.sha256};}finally{reader.close();}};
-    mobileServer=createMobileServer({config:mobileConfig,all,one,run,transaction,characterCrops:approveMcp?characterCrops:null,desktopOrigin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,characterRename:approveMcp?characterRename:null,ghostProfiles,profileProposalMerge,mcpChanges:approveMcp,mediaImports:approveMcp?mediaImports:null,imageGeneration:approveMcp?imageGeneration:null,grokConnections,referencePreview,locationEditor:locations.editor,sorting,scan,scanRunning:()=>scanning,reconciliation,createCharacter:folderSync.createCharacterWithFolder,isBusy:()=>mediaImports.isBusy()||folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking()});
-  }catch(e){console.error('Mobile access disabled: '+e.message);}
-  if(mobileServer&&mcpWriteConfig?.enabled===true&&mobileConfig.login.toLowerCase()===mcpWriteConfig.login&&mobileConfig.origin===mcpWriteConfig.origin)characterCrops.setAdminOrigin(mobileConfig.origin);
+    let grokConnections=null;try{grokConnections=accessConfig?.enabled===true?createGrokConnections(grokConfig,accessConfig):null;}catch{console.error('Grok approval disabled: invalid gateway configuration. Other private approvals remain available.');}
+    previewMedia=async mediaId=>{const reader=await openMcpCatalogue({database:path.join(dataDir,'universe.sqlite'),mediaRoot:root,availability:options.previewAvailability,makeThumbnail:options.previewThumbnail});try{const result=await reader.call('get_media',{media_id:mediaId,include_image:true,image_quality:'reference'});if(!result.image)throw fail('No verified media preview is available.',404);return {bytes:Buffer.from(result.image.data,'base64'),mimeType:result.image.mimeType};}finally{reader.close();}};
+    const referencePreview=async(characterId,mediaId,runId,referenceId)=>{if(runId)return imageGeneration.previewReference(runId,characterId,mediaId,referenceId);const reader=await openMcpCatalogue({database:path.join(dataDir,'universe.sqlite'),mediaRoot:root,availability:options.previewAvailability,makeThumbnail:options.previewThumbnail,maxInlineImageBytes:20*1024*1024});try{const hasCrop=characterId&&(await reader.call('get_approved_references',{character_id:characterId,media_id:mediaId,...(referenceId?{reference_id:referenceId}:{})})).data.references[0]?.crop;const result=await reader.call(characterId?'get_approved_references':'get_media',{...(characterId?{character_id:characterId}:{}),media_id:mediaId,...(referenceId?{reference_id:referenceId}:{}),include_image:true,image_quality:hasCrop?'reference':'original'});if(!result.image)throw fail('No verified original image is available.',404);return {bytes:Buffer.from(result.image.data,'base64'),mimeType:result.image.mimeType,sha256:result.data.image_info.sha256};}finally{reader.close();}};
+    privateServer=createPrivateServer({config:accessConfig,one,characterCrops:approveMcp?characterCrops:null,desktopOrigin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,characterRename:approveMcp?characterRename:null,ghostProfiles,profileProposalMerge,mcpChanges:approveMcp,mediaImports:approveMcp?mediaImports:null,imageGeneration:approveMcp?imageGeneration:null,grokConnections,referencePreview,isBusy:()=>mediaImports.isBusy()||folderSync.isBusy()||scanning||moving.size>0||reconciliation.isRelinking()});
+  }catch(e){console.error('Private reviews disabled: '+e.message);}
+  if(privateServer&&mcpWriteConfig?.enabled===true&&accessConfig.login.toLowerCase()===mcpWriteConfig.login&&accessConfig.origin===mcpWriteConfig.origin)characterCrops.setAdminOrigin(accessConfig.origin);
+  if(gpu)server.once('close',()=>{snapshots?.close();gpu.close();});
   const closeServer=s=>new Promise(resolve=>{if(!s?.listening)return resolve();s.close(()=>resolve());s.closeIdleConnections();});
-  return {devTools,enableRestart:()=>{restartLauncher??=windowsRestartLauncher({projectRoot:path.resolve(appDir,'..'),dataDir});sandboxLauncher??=processSandboxLauncher({projectRoot,dir:bugReports.dir});},bugReports,worldReview,worldReviewMigrationBackup,autoSnapshots,server,mobileServer,characterRename,characterCropMigrationBackup,storyMigrationBackup,imageMigrationBackup,mediaUploadMigrationBackup,mobilePort:mobileConfig?.port??4318,db,root,dataDir,folderSync,imageGeneration,generationSessions,playImageWorker,assetGeneration,worldEngine,backgrounds,sprites,thumbnails,identity,jobs,close:async()=>{devTools.close();jobs.close();thumbnails.close();identity.close();identityQuality.close();worldEngine.stopScheduler();autoSnapshots.stop();backgrounds.stopWatcher();sprites.stopWatcher();await playImageWorker.settle();await imageGeneration.settle();await assetGeneration.settle();await Promise.all([closeServer(server),closeServer(mobileServer)]);db.close();}};
+  return {playMode,devTools,enableRestart:()=>{restartLauncher??=windowsRestartLauncher({projectRoot:path.resolve(appDir,'..'),dataDir});sandboxLauncher??=processSandboxLauncher({projectRoot,dir:bugReports.dir});},bugReports,worldReview,worldReviewMigrationBackup,autoSnapshots,server,privateServer,characterRename,characterCropMigrationBackup,storyMigrationBackup,imageMigrationBackup,mediaUploadMigrationBackup,privatePort:accessConfig?.port??4318,db,root,dataDir,folderSync,imageGeneration,generationSessions,playImageWorker,assetGeneration,worldEngine,backgrounds,sprites,thumbnails,identity,jobs,close:async()=>{await observer.close();devTools.close();jobs.close();thumbnails.close();identity.close();identityQuality.close();worldEngine.stopScheduler();autoSnapshots.stop();backgrounds.stopWatcher();sprites.stopWatcher();await imageWorkshop.settle();await playImageWorker.settle();sceneReview?.close?.();await imageGeneration.settle();await assetGeneration.settle();await Promise.all([closeServer(server),closeServer(privateServer)]);db.close();}};
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -735,7 +806,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   app.jobs.startSampling();
   app.server.listen(port,'127.0.0.1',()=>console.log(`Living Universe is ready: http://127.0.0.1:${port}\nYour private catalogue: ${app.dataDir}\nOriginal media stays in place. Press Ctrl+C to stop.`));
   app.server.on('error',async e=>{console.error(e.code==='EADDRINUSE'?'Living Universe may already be running. Open http://127.0.0.1:'+port:e.message);process.exitCode=1;await app.close();});
-  if(app.mobileServer){app.mobileServer.on('error',e=>console.error('Mobile editor could not start: '+e.message));app.mobileServer.listen(app.mobilePort,'127.0.0.1',()=>console.log('Restricted mobile editor listening on loopback port '+app.mobilePort+'. Connect only through Tailscale Serve.'));}
+  if(app.privateServer){app.privateServer.on('error',e=>console.error('Private approval service could not start: '+e.message));app.privateServer.listen(app.privatePort,'127.0.0.1',()=>console.log('Private approval service listening on loopback port '+app.privatePort+'. Connect only through Tailscale Serve.'));}
   installProcessGuards(app);
 }
 

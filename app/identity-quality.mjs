@@ -46,14 +46,15 @@ export function installIdentityQuality({db,one,all,run,safeFile,analyse=localQua
   }
   async function compare(body){
     if(busy)throw Object.assign(Error('Már fut minőségellenőrzés.'),{status:409});
-    if(analyse.available&&!analyse.available())throw Object.assign(Error('A helyi modellek nem elérhetők.'),{status:409});
+    const visualOnly=body.visual_only===true;
+    if(!visualOnly&&analyse.available&&!analyse.available())throw Object.assign(Error('A helyi modellek nem elérhetők.'),{status:409});
     const cid=body.character_id,mid=body.media_id,crop=qualityCrop(body.crop),canon=latest(cid);if(!canon)throw Object.assign(Error('Nincs jóváhagyott referencia.'),{status:409});
     const refs=JSON.parse(canon.references_json||'[]').filter(r=>['face','body'].includes(r.role)&&r.media_id!==mid).slice(0,16);
     if(!refs.length)throw Object.assign(Error('Független referencia szükséges.'),{status:409});
     busy=true;
     try{
       const scope=body.single_person===true&&body.body_visible===true;
-      const target=await source(mid),targetResult=await analyse({file:target.file,crop,body:scope});
+      const target=await source(mid),targetResult=visualOnly?{}:await analyse({file:target.file,crop,body:scope});
       const results={face:[],body:[]},bindings=[],references={face:[],body:[]};
       for(const r of refs){
         if(!r.sha256)continue;
@@ -62,7 +63,7 @@ export function installIdentityQuality({db,one,all,run,safeFile,analyse=localQua
         // A whole crowded frame cannot become a per-person body comparison.
         const assigned=one('SELECT count(*) n FROM depictions WHERE media_id=?',r.media_id)?.n;
         if(r.role==='body'&&!rc&&assigned!==1)continue;
-        const v=await analyse({file:s.file,crop:rc,body:r.role==='body'});
+        const v=visualOnly?{}:await analyse({file:s.file,crop:rc,body:r.role==='body'});
         references[r.role].push({media_id:r.media_id,reference_id:r.reference_id||null,crop:rc});
         const vector=r.role==='face'?v.face:v.body,tv=r.role==='face'?targetResult.face:targetResult.body;
         const score=qualitySimilarity(tv,vector);
@@ -70,9 +71,9 @@ export function installIdentityQuality({db,one,all,run,safeFile,analyse=localQua
         bindings.push({media_id:r.media_id,sha256:s.sha256});
       }
       if(latest(cid)?.id!==canon.id)throw Object.assign(Error('A referenciarevízió közben megváltozott.'),{status:409});
-      const id=randomUUID(),report={id,character_id:cid,media_id:mid,canon_id:canon.id,target_sha256:target.sha256,crop,references,
-        face:{method:FACE_QUALITY_METHOD,verdict:results.face.length?'needs_review':'unknown',scores:results.face},
-        body:{method:BODY_QUALITY_METHOD,verdict:results.body.length?'needs_review':'unknown',reason:!scope?'PERSON_SCOPE_REQUIRED':targetResult.faces>1?'MULTIPLE_PEOPLE':'UNCALIBRATED_APPEARANCE_SIMILARITY',scores:results.body},canon_changed:false};
+      const id=randomUUID(),report={id,character_id:cid,media_id:mid,canon_id:canon.id,target_sha256:target.sha256,crop,references,visual_only:visualOnly,
+        face:{method:visualOnly?'human-review':FACE_QUALITY_METHOD,verdict:results.face.length?'needs_review':'unknown',scores:results.face},
+        body:{method:visualOnly?'human-review':BODY_QUALITY_METHOD,verdict:results.body.length?'needs_review':'unknown',reason:!scope?'PERSON_SCOPE_REQUIRED':targetResult.faces>1?'MULTIPLE_PEOPLE':visualOnly?'VISUAL_ONLY':'UNCALIBRATED_APPEARANCE_SIMILARITY',scores:results.body},canon_changed:false};
       for(const [key,p] of pending)if(p.expires<now())pending.delete(key);if(pending.size>=20)pending.delete(pending.keys().next().value);
       pending.set(id,{report,bindings,expires:now()+15*60e3});return report;
     }finally{busy=false;}
@@ -81,8 +82,11 @@ export function installIdentityQuality({db,one,all,run,safeFile,analyse=localQua
     const p=pending.get(body.report_id);if(!p||p.expires<now())throw Object.assign(Error('Lejárt ellenőrzés; hasonlítsd össze újra.'),{status:409});
     if(!['match','mismatch','unknown'].includes(body.face)||!['match','mismatch','unknown'].includes(body.body))throw Object.assign(Error('Külön arc- és testdöntés szükséges.'),{status:400});
     const r=p.report;if(latest(r.character_id)?.id!==r.canon_id)throw Object.assign(Error('A jóváhagyott referencia megváltozott.'),{status:409});
+    if(body.face!=='unknown'&&!r.references.face.length)throw Object.assign(Error('Nincs jóváhagyott arcreferencia.'),{status:400});
+    if(body.body!=='unknown'&&(!r.references.body.length||['PERSON_SCOPE_REQUIRED','MULTIPLE_PEOPLE'].includes(r.body.reason)))throw Object.assign(Error('A testalkat csak egyetlen, jól látható alak és külön testreferencia alapján értékelhető.'),{status:400});
     await source(r.media_id,r.target_sha256);for(const x of p.bindings)await source(x.media_id,x.sha256);
-    const id=randomUUID();run('INSERT INTO identity_quality_reviews VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',id,r.character_id,r.media_id,r.canon_id,r.target_sha256,r.crop?JSON.stringify(r.crop):null,body.face,body.body,String(body.note||'').slice(0,600),'human-review+'+FACE_QUALITY_METHOD+'+'+BODY_QUALITY_METHOD,new Date(now()).toISOString(),'local-creator');
+    const id=randomUUID(),method=r.visual_only?'human-review':'human-review+'+FACE_QUALITY_METHOD+'+'+BODY_QUALITY_METHOD;
+    run('INSERT INTO identity_quality_reviews VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',id,r.character_id,r.media_id,r.canon_id,r.target_sha256,r.crop?JSON.stringify(r.crop):null,body.face,body.body,String(body.note||'').slice(0,600),method,new Date(now()).toISOString(),'local-creator');
     pending.delete(body.report_id);return {id,face_verdict:body.face,body_verdict:body.body,canon_changed:false};
   }
   async function handle({p,req,body,json}){
@@ -90,5 +94,17 @@ export function installIdentityQuality({db,one,all,run,safeFile,analyse=localQua
     if(p==='/api/identity/quality/compare'&&req.method==='POST'){json(await compare(body));return true;}
     if(p==='/api/identity/quality/review'&&req.method==='POST'){json(await review(body));return true;}return false;
   }
-  return {compare,review,handle,isBusy:()=>busy,close:()=>analyse.close?.()};
+  // Only a whole-figure decision on the same bytes and current canon can
+  // accompany a generated figure. A region review is not a full-body verdict.
+  async function figureReview(cid,mid){
+    const revision=latest(cid)?.id;if(!revision)return null;
+    const row=one(`SELECT id,face_verdict,body_verdict,target_sha256 FROM identity_quality_reviews
+      WHERE character_id=? AND media_id=? AND canon_id=? AND crop_json IS NULL
+      AND actor='local-creator' ORDER BY rowid DESC LIMIT 1`,cid,mid,revision);
+    if(!row)return null;
+    await source(mid,row.target_sha256);
+    if(latest(cid)?.id!==revision)throw Object.assign(Error('A referencia közben megváltozott.'),{status:409});
+    return row;
+  }
+  return {compare,review,figureReview,handle,isBusy:()=>busy,close:()=>analyse.close?.()};
 }

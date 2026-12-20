@@ -19,13 +19,13 @@ export const fileSignature=s=>JSON.stringify([s.size,s.mtimeMs,s.ctimeMs]);
 export function distance(a,b){let n=BigInt('0x'+a)^BigInt('0x'+b),count=0;while(n){n&=n-1n;count++;}return count;}
 // BK tree keeps the normal near-neighbour search from comparing every pair.
 export function similarPairs(items,threshold=6,limit=2000){
-  let root;const pairs=[];
+  let root,truncated=false;const buckets=Array.from({length:65},()=>[]);let count=0,worst=64;
   for(const item of items){const hash=item.visual_hash;let node=root;
-    const stack=node?[node]:[];while(stack.length){const current=stack.pop(),d=distance(hash,current.hash);if(d<=threshold)for(const other of current.items){if(item.sha256!==other.sha256){pairs.push({items:[other,item],distance:d});if(pairs.length>=limit)return {pairs,truncated:true};}}for(const [edge,child] of current.children)if(edge>=d-threshold&&edge<=d+threshold)stack.push(child);}
+    const stack=node?[node]:[];while(stack.length){const current=stack.pop(),d=distance(hash,current.hash);if(d<=threshold)for(const other of current.items){if(item.sha256!==other.sha256){buckets[d].push({items:[other,item],distance:d});count++;worst=Math.max(worst,d);if(count>limit){truncated=true;while(!buckets[worst].length)worst--;buckets[worst].pop();count--;}}}for(const [edge,child] of current.children)if(edge>=d-threshold&&edge<=d+threshold)stack.push(child);}
     if(!root){root={hash,items:[item],children:new Map()};continue;}
     while(node){const d=distance(hash,node.hash);if(d===0){node.items.push(item);break;}if(!node.children.has(d)){node.children.set(d,{hash,items:[item],children:new Map()});break;}node=node.children.get(d);}
   }
-  return {pairs:pairs.sort((a,b)=>a.distance-b.distance),truncated:false};
+  return {pairs:buckets.flat(),truncated};
 }
 
 export function installDuplicates({db,all,one,run,fail,safeFile,fingerprint,isBusy,availability=cloudAvailability}){

@@ -1,7 +1,7 @@
 // URL state contains stable IDs and view names only; it never initiates a game action.
 const views=new Set(['tasks','home','characters','ghost-template','world','play','factory','library','inbox','quick-tag','media-review','image-workshop','location-catalogue','locations','system','identity']);
 const tabs=new Set(['profile','media','canon','events','generation']);
-const placeTabs=new Set(['tree','map','backgrounds','doors']);
+const placeTabs=new Set(['tree','map','backgrounds','doors','suggestions']);
 export function parseAppRoute(hash){
   if(hash==='#locations')return {view:'location-catalogue',cid:null,tab:'profile'};
   try{

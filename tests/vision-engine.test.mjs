@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {estimateTagCostUsd,analyzeWorldImage,VISION_TAG_MODEL} from '../app/vision-engine.mjs';
+import {estimateTagCostUsd,analyzeWorldImage,VISION_TAG_MODEL,VISION_PICTURE_MODEL,buildTagPlanFields,buildTagDisclosure} from '../app/vision-engine.mjs';
 import {estimateIdentityCostUsd,validateIdentityResult,compareIdentity} from '../app/vision-identity.mjs';
 import {evaluateAutoCanonCandidate,readAutoCanonConfig,machineActor} from '../app/auto-canon-gates.mjs';
 import {isPlanningSource,notPlanningSQL} from '../app/media-purpose.mjs';
@@ -11,6 +11,25 @@ test('tag cost estimate stays explicit and budget-aware',()=>{
   assert.equal(est.image_count,10);
   assert.ok(est.per_image_usd_estimate>0);
   assert.equal(typeof est.within_budget,'boolean');
+});
+
+test('Luna picture plans use their own model, revision and prices; Sol remains separate',()=>{
+  const luna=estimateTagCostUsd(595,{model:VISION_PICTURE_MODEL,maxTotalUsd:3});
+  assert.equal(luna.estimated_additional_usd,3.03212);
+  assert.equal(luna.within_budget,false);
+  const plan=buildTagPlanFields({},{model:VISION_PICTURE_MODEL});
+  assert.equal(plan.provider.model,'gpt-6-luna');
+  assert.equal(plan.provider.model_revision,'gpt-6-luna');
+  assert.equal(plan.provider.cost.input_usd_per_million,0.1);
+  assert.equal(plan.disclosure.prompt_version,'scene-caption-v3');
+  assert.ok(plan.disclosure.output_schema.properties.world_details.properties.content.properties.level.enum.includes('shirtless'));
+  assert.ok(!buildTagDisclosure().output_schema.properties.world_details.properties.content.properties.level.enum.includes('shirtless'),'legacy video prompt is unchanged');
+  assert.equal(estimateTagCostUsd(595).estimated_additional_usd,60.6424);
+  assert.throws(()=>estimateTagCostUsd(1,{model:'unknown'}),e=>e.code==='UNSUPPORTED_VISION_MODEL');
+  const layout=[{id:'p1',region:null,position:'left'}];
+  const bound=buildTagDisclosure({model:VISION_PICTURE_MODEL,participantLayout:layout});
+  assert.match(bound.prompt,/Existing owner-labelled figure layout/);
+  assert.throws(()=>buildTagDisclosure({model:VISION_PICTURE_MODEL,participantLayout:[{...layout[0],character_id:'secret'}]}),e=>e.code==='INVALID_PARTICIPANT_LAYOUT');
 });
 
 test('identity validator accepts match and rejects forged character ids',()=>{
@@ -76,14 +95,21 @@ test('analyzeWorldImage validates provider JSON and does not retry on failure',a
       content:{level:'non_intimate',evidence:'clothed',uncertain:false}
     }
   };
-  const fetchImpl=async()=>({
+  let posted;
+  const fetchImpl=async(url,init)=>{posted=JSON.parse(init.body);return {
     ok:true,
     headers:{get:()=>'req_1'},
     body:(async function*(){yield Buffer.from(JSON.stringify({id:'resp_1',output_text:JSON.stringify(raw),usage:{input_tokens:100,output_tokens:50,total_tokens:150}}));})()
-  });
-  const out=await analyzeWorldImage({bytes,contentType:'image/jpeg',apiKey:'test-key',fetchImpl});
-  assert.equal(out.model,VISION_TAG_MODEL);
-  assert.equal(out.raw.scene_details.participants[0].id,'p1');
+  };};
+  for(const model of [VISION_TAG_MODEL,VISION_PICTURE_MODEL]){
+    raw.world_details.content.level=model===VISION_PICTURE_MODEL?'shirtless':'non_intimate';
+    const out=await analyzeWorldImage({bytes,contentType:'image/jpeg',apiKey:'test-key',fetchImpl,model});
+    assert.equal(out.model,model);
+    assert.equal(posted.model,model);
+    assert.equal(out.model_revision,model);
+    assert.equal(out.method,`openai-${model}-world-v1${model===VISION_PICTURE_MODEL?'-scene-caption-v3':''}`);
+    assert.equal(out.raw.scene_details.participants[0].id,'p1');
+  }
 });
 
 test('compareIdentity posts multi-image request and validates candidate binding',async()=>{

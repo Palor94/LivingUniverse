@@ -7,11 +7,11 @@ import {createApp} from '../app/server.mjs';
 import {createMockProvider} from '../app/world-ai.mjs';
 
 const entry=value=>({value,kind:'hypothesis',source:'Synthetic fixture',visibility:'creator',interpretation:'Fixture meaning'});
-async function fixture(t,respond,{mobile=false,noProvider=false}={}){
+async function fixture(t,respond,{review=false,noProvider=false}={}){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-proposal-merge-')),calls=[];
   const provider=noProvider?null:createMockProvider(async request=>{calls.push(request);return await respond(request);});
   const login='creator@example.test',origin='https://fixture.example.ts.net';
-  const app=await createApp({root:path.join(dir,'media'),dataDir:path.join(dir,'data'),mobile:mobile?{enabled:true,origin,login}:null,mcpWrites:null,grokConfig:null,worldProvider:provider});
+  const app=await createApp({root:path.join(dir,'media'),dataDir:path.join(dir,'data'),privateAccess:review?{enabled:true,origin,login}:null,mcpWrites:null,grokConfig:null,worldProvider:provider});
   t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});
   await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+app.server.address().port;
   const req=async(route,body)=>{const r=await fetch(url+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -92,9 +92,9 @@ test('merge: concurrent execute dispatches once and the daily cap prevents calls
   assert.equal((await g.execute((await g.prepare()).data)).status,429);assert.equal(g.calls.length,0);
 });
 
-test('merge: private mobile routes require identity, Origin and CSRF; actor is retained',async t=>{
-  const f=await fixture(t,echoNewest,{mobile:true});await f.propose({personality:entry('Old')});await f.propose({personality:entry('New')},'New');
-  await new Promise(resolve=>f.app.mobileServer.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+f.app.mobileServer.address().port,route=f.base+'/merge/prepare';
+test('merge: private review routes require identity, Origin and CSRF; actor is retained',async t=>{
+  const f=await fixture(t,echoNewest,{review:true});await f.propose({personality:entry('Old')});await f.propose({personality:entry('New')},'New');
+  await new Promise(resolve=>f.app.privateServer.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+f.app.privateServer.address().port,route=f.base+'/merge/prepare';
   const post=(path,body,headers={})=>fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
   assert.equal((await post(route,{})).status,403);
   const h={'Tailscale-User-Login':f.login},session=await (await fetch(url+'/api/session',{headers:h})).json();

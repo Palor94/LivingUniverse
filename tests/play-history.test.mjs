@@ -20,7 +20,7 @@ test('play history: shared past grows per save point, reaches the prompt, talk l
         // "Kovács" is ambiguous (two people): abstains; "Géza" is unique; an unknown name is dropped.
         mentioned_people:['Géza','Kovács','Ismeretlen Ödön','Palor'],mentioned_places:['Kórház','Sehol']};}
     return {reply:'Szia, Palor!'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -91,6 +91,12 @@ test('play history: shared past grows per save point, reaches the prompt, talk l
 
     // B3 participant card: shared facts only; no private memories or creator reasons.
     const beforeCard=requests.length;
+    const detail=(await call('/api/play/relationship/'+a.id)).data;
+    assert.equal(detail.encounters.totals.completed,2);
+    assert.equal(detail.encounters.totals.phone,2);
+    assert.equal(detail.encounters.totals.intimate_one_to_one,0);
+    assert.equal(detail.encounters.first.id,c1.id);
+    assert.ok(detail.talks.every(t=>!t.group));
     const card=(await call('/api/play/known-character/'+a.id)).data;
     assert.deepEqual(Object.keys(card).sort(),['appointments','labels','person','talks','threads']);
     assert.equal(card.person.id,a.id);assert.equal(card.talks.length,2);

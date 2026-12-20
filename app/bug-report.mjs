@@ -45,8 +45,14 @@ export function processSandboxLauncher({projectRoot,dir}){
     const free=port=>new Promise(ok=>{const s=net.createServer();s.once('error',()=>ok(false));s.listen(port,'127.0.0.1',()=>s.close(()=>ok(true)));});
     let port=null;for(let p=4330;p<=4339;p++)if(await free(p)){port=p;break;}
     if(!port)throw Object.assign(Error('No free sandbox port (4330–4339). Close a running sandbox and retry.'),{status:409});
-    const child=spawn(process.execPath,[path.join(projectRoot,'ops','sandbox.mjs'),'--from-report',name,'--reports',dir,'--port',String(port)],{cwd:projectRoot,detached:true,stdio:'ignore',windowsHide:true});
-    child.unref();
+    const child=spawn(process.execPath,[path.join(projectRoot,'ops','sandbox.mjs'),'--from-report',name,'--reports',dir,'--port',String(port)],{cwd:projectRoot,detached:true,stdio:['ignore','ignore','ignore','ipc'],windowsHide:true});
+    await new Promise((resolve,reject)=>{
+      const finish=error=>{clearTimeout(timer);child.off('message',onMessage);child.off('exit',onExit);child.off('error',onError);error?reject(error):resolve();};
+      const onMessage=msg=>{if(msg?.type==='sandbox-ready'&&msg.port===port)finish();},onExit=()=>finish(Error('Sandbox startup failed.')),onError=e=>finish(e);
+      const timer=setTimeout(()=>{child.kill();finish(Error('Sandbox startup timed out.'));},120000);
+      child.on('message',onMessage);child.once('exit',onExit);child.once('error',onError);
+    });
+    child.disconnect();child.unref();
     return {started:true,port,url:'http://127.0.0.1:'+port};
   };
 }
@@ -62,8 +68,8 @@ export function installBugReports({dataDir,fail,collect,dir=diagnosticsDir(dataD
     if(clientText&&clientText.length>MAX_CLIENT)clientText=JSON.stringify({truncated:true,size:clientText.length});
     const server=await collect().catch(e=>({error:String(e.message||e)}));
     const report={name,created_at:now().toISOString(),note:String(note||'').slice(0,2000),snapshot:!!snapshot,client:clientText?JSON.parse(clientText):null,server};
-    await fs.writeFile(path.join(target,'report.json'),JSON.stringify(report,null,1),{flag:'wx'});
     if(snapshot)await snapshotCatalogue(dataDir,target);
+    await fs.writeFile(path.join(target,'report.json'),JSON.stringify(report,null,1),{flag:'wx'});
     await fs.writeFile(path.join(target,'OLVASS-EL.txt'),[
       'Living Universe hibajelentés: '+name,'',
       'Megjegyzés: '+(report.note||'(nincs)'),'',
@@ -79,7 +85,7 @@ export function installBugReports({dataDir,fail,collect,dir=diagnosticsDir(dataD
     const out=[];
     for(const name of names.sort().reverse().slice(0,50)){
       let note='',snapshot=false;
-      try{const r=JSON.parse(await fs.readFile(path.join(dir,name,'report.json'),'utf8'));note=r.note;snapshot=r.snapshot;}catch{}
+      try{const r=JSON.parse(await fs.readFile(path.join(dir,name,'report.json'),'utf8'));note=r.note;snapshot=r.snapshot&&await fs.stat(path.join(dir,name,'universe.sqlite')).then(st=>st.isFile(),()=>false);}catch{continue;}
       out.push({name,note,snapshot});
     }
     return out;

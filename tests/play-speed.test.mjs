@@ -24,7 +24,7 @@ const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',vi
 test('play speed: travel returns the state delta; positions follow appointments and the clock',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-speed-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>0.99});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>0.99});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(res=>app.server.listen(0,'127.0.0.1',res));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -66,9 +66,26 @@ test('play speed: travel returns the state delta; positions follow appointments 
   // Next trip's delta sees it too.
   assert.equal((await call('/api/play/travel',{node_id:'n-pub'})).data.state.people[0].location_id,pub.id);
 
-  // Two day parts later (evening) the morning date no longer holds: he is home, in the house's
-  // entry room, where Palor can actually meet him (2026-11-15; the house itself is never a room).
+  // A newer phone conversation must not mask the in-person talk that the scene can resume.
+  const scene=await call('/api/play/talk',{character_id:sanyi.id,opener:true});
+  assert.equal(scene.status,200);
+  const phone=await call('/api/play/talk',{character_id:sanyi.id,channel:'phone',text:'Szia a telefonon!'});
+  assert.equal(phone.status,200);
+  assert.notEqual(phone.data.id,scene.data.id);
+  const resumable={id:scene.data.id,character_id:sanyi.id};
+  assert.deepEqual((await call('/api/play')).data.open_conversation,resumable);
+  assert.deepEqual((await call('/api/play/travel',{node_id:'n-pub'})).data.state.open_conversation,resumable);
+  assert.equal((await call('/api/play/conversations/'+phone.data.id)).data.status,'open');
+
+  // The morning booking no longer holds at shift end. He crosses the town
+  // before reaching his home's entry room, even without an explicit grid.
   for(let i=0;i<2;i++)assert.equal((await call('/api/play/wait',{until:'next_slot'})).status,200);
-  assert.equal((await call('/api/play')).data.clock.slot_index,2);
+  const evening=(await call('/api/play')).data;
+  assert.equal(evening.clock.slot_index,2);
+  const commuter=evening.people.find(p=>p.id===sanyi.id);
+  assert.equal(commuter.street_node_id,'t-fv');
+  assert.equal(commuter.location_id,null);
+  assert.ok(commuter.street_walk.ends_at>commuter.street_walk.started_at);
+  assert.equal((await call('/api/play/wait',{until:'minutes',minutes:30})).status,200);
   assert.equal(await where(),living.id);
 });

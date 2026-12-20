@@ -27,7 +27,7 @@ export function createTrail({storage=true,clock=()=>Date.now(),makeId=()=>crypto
     note(kind,text,{measure=true}={}){if(kind==='click'&&measure)countClick();push(data.steps,{at:now(),kind,text:short(text,120)},MAX_STEPS);},
     countClick,
     startTask(task,surface='desktop'){
-      if(data.task||!['talk','background','other'].includes(task)||!['desktop','phone'].includes(surface))return false;
+      if(data.task||!['talk','background','other'].includes(task)||surface!=='desktop')return false;
       data.task={id:makeId(),task,surface,started:clock(),clicks:0};persistTask();return true;
     },
     activeTask:()=>data.task?{...data.task,ms:Math.max(0,clock()-data.task.started)}:null,

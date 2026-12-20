@@ -11,7 +11,7 @@ test('"only while I play": no round without play, a round when the play screen i
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-while-playing-')),root=path.join(temp,'resources');await fs.mkdir(root);let app;
   let real=new Date(2026,10,12,10,0);
   try{
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>real});
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>real});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const base='http://127.0.0.1:'+app.server.address().port;
     const api=async(route,body)=>{const r=await fetch(base+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),v=await r.json();if(!r.ok)throw Object.assign(Error(v.error),{status:r.status});return v;};
@@ -29,7 +29,12 @@ test('"only while I play": no round without play, a round when the play screen i
     await new Promise(r=>setTimeout(r,200));
     const s=we.settings();assert.equal(s.last_day,'2026-11-12');assert.equal(s.resumed.from_day,'2026-11-10');
     assert.equal((await api('/api/world-engine')).playing,true);
-    // 30 minutes after the last action it no longer counts as playing.
+    // Automatic reads, even immediately before expiry, cannot renew the lease.
+    for(let n=1;n<=30;n++){
+      real=new Date(2026,10,12,10,n);
+      await api('/api/play/unread');
+      if(n%5===0)await api('/api/play/map-presence');
+    }
     real=new Date(2026,10,12,10,31);assert.equal((await api('/api/world-engine')).playing,false);
     real=new Date(2026,10,12,13,0);assert.equal(await we.maybeRun(),null,'the afternoon is due, but nobody plays');
     // Switching the mode off: playing changes nothing.

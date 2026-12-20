@@ -26,6 +26,6 @@ test('B9 concurrent cutout consumers share one worker job and worker failure fal
   const a=ctx.cutout('/api/sprites/fixture?v=one'),b=ctx.cutout('/api/sprites/fixture?v=one');assert.equal(a,b);
   await new Promise(resolve=>setImmediate(resolve));assert.equal(jobs.length,1);
   worker.onmessage({data:{id:jobs[0].id,blob:new Blob(['fixture'],{type:'image/webp'})}});assert.match(await a,/^data:image\/webp/);
-  const failed=ctx.cutout('/api/sprites/other?v=two');await new Promise(resolve=>setImmediate(resolve));worker.onerror();assert.equal(await failed,'/api/sprites/other?v=two');
-  assert.equal(await ctx.cutout('/api/sprites/third'),'/api/sprites/third');assert.equal(jobs.length,2);
+  const failed=ctx.cutout('/api/sprites/other?v=two');await new Promise(resolve=>setImmediate(resolve));worker.onerror();assert.equal(await failed,null);
+  const next=ctx.cutout('/api/sprites/third');await new Promise(resolve=>setImmediate(resolve));assert.equal(jobs.length,3);worker.onmessage({data:{id:jobs[2].id,blob:new Blob(['ok'],{type:'image/webp'})}});assert.match(await next,/^data:image\/webp/);
 });

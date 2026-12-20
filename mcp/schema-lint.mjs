@@ -9,6 +9,7 @@
 // Warned (marked "warn:"): a plain free-form object ({type:'object'}). ChatGPT accepted the two
 // existing ones (propose_ghost_profile.values, propose_story_event.event), so they are listed in
 // the test as known; a NEW free-form object must be looked at before it ships.
+import {sogniTools} from './sogni-bridge.mjs';
 import {tools as readTools} from './server.mjs';
 import {writeTools} from './writes.mjs';
 import {importTools} from './imports.mjs';
@@ -49,7 +50,7 @@ export function lintTool(tool){
 // backgrounds), each name once.
 export function allTools(){
   const seen=new Map();
-  for(const [group,list] of [['read',readTools],['write',writeTools],['import',importTools],['generation',generationTools],['backgrounds',backgroundTools]])
+  for(const [group,list] of [['read',readTools],['write',writeTools],['import',importTools],['generation',generationTools],['backgrounds',backgroundTools],['sogni',sogniTools]])
     for(const t of list)if(!seen.has(t.name))seen.set(t.name,{group,tool:t});
   return [...seen.values()];
 }

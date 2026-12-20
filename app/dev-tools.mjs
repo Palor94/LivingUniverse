@@ -1,10 +1,9 @@
 // Developer tools (2026-11-12): one place to see what the running program is doing, so
 // debugging no longer depends on guessing. Everything here is local (loopback desktop only,
-// never the mobile listener) and read-only, except diagnostic writes and explicit restart.
-// The phone may POST only numeric task measurements through its authenticated CSRF proxy.
+// never the private approval listener) and read-only, except diagnostic writes and explicit restart.
 //
 //   GET  /api/dev/doctor[?deep=1]       checks: process, code freshness, database, disks,
-//                                       media root, mobile listener, Tailscale, startup tasks
+//                                       media root, private approval listener, Tailscale, startup tasks
 //   GET  /api/dev/log?kind=errors|requests|restart|ai|queries[&limit=n]
 //   POST /api/dev/client-error          a browser error, written to errors.log (source: client)
 //   POST /api/dev/restart {confirm:true} runs ops/lu-control.ps1 restart outside this process
@@ -194,7 +193,7 @@ export function windowsRestartLauncher({projectRoot,dataDir}){
   };
 }
 
-export function installDevTools({projectRoot,dataDir,mediaRoot,db,errorLog,requestLog,aiTrace=createAiTrace(),queryLog=createQueryLog(),systemStatus=null,mobile=()=>null,busy=()=>null,restartLauncher=()=>null,tailscale=null,platform=process.platform,loadedAt=Date.now(),now=()=>Date.now(),fail,extraChecks=()=>[]}){
+export function installDevTools({projectRoot,dataDir,mediaRoot,db,errorLog,requestLog,aiTrace=createAiTrace(),queryLog=createQueryLog(),systemStatus=null,privateAccess=()=>null,busy=()=>null,restartLauncher=()=>null,tailscale=null,platform=process.platform,loadedAt=Date.now(),now=()=>Date.now(),fail,extraChecks=()=>[]}){
   let lastRestart=0,clientErrors=[];
   // Event-loop delay (cycle 3): a synchronous scan or a huge query freezes every screen at once.
   // The histogram covers the time since the previous doctor call (or start), then starts over.
@@ -237,9 +236,9 @@ export function installDevTools({projectRoot,dataDir,mediaRoot,db,errorLog,reque
     const disks=await timed('disks',async()=>({data:await freeBytes(dataDir),media:media?await freeBytes(mediaRoot):null}));
     for(const [id,free] of Object.entries(disks))checks.push(check('disk_'+id,free===null?'unknown':free<LOW_DISK?'warn':'ok',{free_gb:free===null?null:+(free/1024**3).toFixed(1)}));
 
-    const mob=mobile();
-    checks.push(check('mobile',!mob?.enabled?'off':mob.listening?'ok':'bad',{port:mob?.port??null,origin:mob?.origin??null}));
-    const ts=mob?.enabled?await timed('tailscale',()=>tailscale?tailscale():readTailscale(platform)):null;
+    const access=privateAccess();
+    checks.push(check('private_access',!access?.enabled?'off':access.listening?'ok':'bad',{port:access?.port??null,origin:access?.origin??null}));
+    const ts=access?.enabled?await timed('tailscale',()=>tailscale?tailscale():readTailscale(platform)):null;
     // "backend", not "state": the check's own state (ok/bad) must not be overwritten by Tailscale's.
     if(ts)checks.push(check('tailscale',!ts.installed?'bad':ts.state==='Running'?'ok':'bad',{backend:ts.state,name:ts.name}));
 

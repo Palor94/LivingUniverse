@@ -70,7 +70,7 @@ test('legacy database migration defaults to Human and makes a verified, unchange
 
 test('database-backed suggestions, race create/read/edit, conflict protection, restart, MCP and old/new restore',async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-character-create-')),root=path.join(temp,'resources');await fs.mkdir(root);let app,base;
-  async function start(name){app=await createApp({root,dataDir:path.join(temp,name),mobile:{enabled:false},mcpWrites:null,characterPolicy:{reject_female_characters:true}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;}
+  async function start(name){app=await createApp({root,dataDir:path.join(temp,name),privateAccess:{enabled:false},mcpWrites:null,characterPolicy:{reject_female_characters:true}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;}
   async function request(route,body,method=body?'POST':'GET'){const response=await fetch(base+route,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:response.status,data:await response.json()};}
   try{
     await start('data');

@@ -35,7 +35,7 @@ async function main(){
   try{await backup(source,path.join(work,'universe.sqlite'));}finally{source.close();}
   // The location tree lives beside the catalogue; the copy needs it for Play routes.
   for(const f of ['location-canvas.json'])await fs.copyFile(path.join(liveDir,f),path.join(work,f)).catch(()=>{});
-  const app=await createApp({root:resourceRoot(project),dataDir:work,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,
+  const app=await createApp({root:resourceRoot(project),dataDir:work,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,
     worldProvider:createMockProvider(()=>({reply:'…'})),systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

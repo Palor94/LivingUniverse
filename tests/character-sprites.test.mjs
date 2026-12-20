@@ -18,7 +18,7 @@ test('character figures: folder per cast member, picked up, served, kept out of 
   await fs.mkdir(root,{recursive:true});
   const requests=[];
   const provider=createMockProvider(req=>{requests.push(req);return {reply:'Szia!',mood:'mosoly'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -40,11 +40,25 @@ test('character figures: folder per cast member, picked up, served, kept out of 
   scan=(await call('/api/sprites/scan',{})).data;assert.equal(scan.added,2);
   assert.equal((await call('/api/sprites/scan',{})).data.added,0,'unchanged files are not re-read');
 
+  const oral=path.join(root,a.name,'oral');
+  await fs.mkdir(oral,{recursive:true});
+  for(const file of ['pose-1.png','pose-2.png'])await fs.writeFile(path.join(oral,file),png);
+  assert.equal((await call('/api/sprites/scan',{})).data.added,2);
+
   // The catalogue scan skips the figures folder entirely.
   await call('/api/scan',{});
   assert.equal(app.db.prepare("SELECT count(*) n FROM media WHERE relative_path LIKE '%Szereplő-alakok%'").get().n,0);
 
   const place=(await call('/api/play/travel',{node_id:'n-work'})).data;
+  assert.equal(app.db.prepare("SELECT count(*) n FROM media WHERE relative_path LIKE '%oral%'").get().n,0);
+  const partner=place.people.find(p=>p.id===a.id);
+  assert.equal(partner.oral_sprites.length,2);
+  const {recliningConversationSprite:pick}=await import('../app/public/play-scene.js');
+  const conversation={id:'session',status:'open',channel:'in_person',character:partner,scene_label:'Orális szex',lines:[{speaker:'character',beat:'sex'}]};
+  assert.ok(partner.oral_sprites.includes(pick(partner,conversation)));
+  assert.equal(pick(partner,{...conversation,scene_label:'Ölelés'}),null);
+  assert.equal(pick(partner,{...conversation,lines:[{speaker:'character',beat:'after'}]}),null);
+  assert.equal(pick({...partner,id:other.id},conversation),null);
   const figures=place.people.find(p=>p.id===a.id).sprites;
   assert.deepEqual(figures.map(s=>s.expression),['alap','mosoly'],'base pose first');
   const served=await call('/api/sprites/'+figures[0].id);assert.equal(served.status,200);assert.deepEqual(served.data,png);
@@ -54,9 +68,13 @@ test('character figures: folder per cast member, picked up, served, kept out of 
   const talk=(await call('/api/play/talk',{character_id:a.id,text:'Szia!'})).data;
   assert.equal(talk.mood,'mosoly');assert.ok(requests.at(-1).system.includes('"mood":"alap|mosoly"'));
   // Consistent figure prompt: from approved data only, green screen, one outfit for all.
-  // No approved collection reference yet: text only, no reference input.
+  // Indexed sprites are already references before the first canon revision.
   let prompt=(await call('/api/sprites/prompt/'+a.id)).data;
-  assert.equal(prompt.reference_policy,'text_only');assert.match(prompt.base,/do not use or imitate a photograph/);
+  assert.equal(prompt.reference_policy,'character_sprites');assert.match(prompt.base,/character sprites/);
+  assert.ok(prompt.sprite_references.length>=2);
+  assert.ok(prompt.sprite_references.every(r=>r.character_id===a.id&&!r.canon_approved));
+  const gallery=(await call('/api/sprites/references/'+a.id)).data;
+  assert.deepEqual(gallery.references,prompt.sprite_references);
   // Approve an assigned collection image; legacy metadata is irrelevant to eligibility.
   await fs.mkdir(path.join(root,'Refs'),{recursive:true});await fs.writeFile(path.join(root,'Refs','gen.png'),generatedPng);await call('/api/scan',{});
   const ref=app.db.prepare('SELECT id FROM media WHERE relative_path=?').get(path.join('Refs','gen.png'));
@@ -86,7 +104,40 @@ test('character figures: folder per cast member, picked up, served, kept out of 
   assert.deepEqual(person.sprites_shirtless.map(s=>s.expression),['alap','mosoly']);
   assert.ok(person.sprites_shirtless.every(s=>s.outfit==='shirtless'));
   assert.deepEqual(person.sprites_intimate.map(s=>[s.expression,s.outfit]),[['alap','intimate']]);
+  await fs.mkdir(path.join(folder,'alsónemű'));await fs.writeFile(path.join(folder,'alsónemű','alap.png'),png);
+  await fs.mkdir(path.join(folder,'úszónadrág'));await fs.writeFile(path.join(folder,'úszónadrág','alap.png'),png);
+  assert.equal((await call('/api/sprites/scan',{})).data.added,2);
+  const variants=(await call('/api/play/place/n-work')).data.people[0];
+  assert.deepEqual(variants.sprites_underwear.map(s=>s.outfit),['underwear']);
+  assert.deepEqual(variants.sprites_swimwear.map(s=>s.outfit),['swimwear']);
   const again=(await call('/api/play/talk',{conversation_id:talk.id,text:'Hogy vagy?'})).data;
   assert.ok(!requests.at(-1).system.includes('"mood"'),'shirtless files never become moods (one dressed figure: no mood choice)');
   assert.deepEqual(again.character.sprites_shirtless.map(s=>s.expression),['alap','mosoly']);
+  // A posed racing brief supplies the base expression with a calibrated height.
+  const swimDir=path.join(folder,'úszónadrág');
+  await fs.mkdir(swimDir,{recursive:true});
+  await fs.writeFile(path.join(swimDir,'alap-uszofecske-ulo.png'),png);
+  await fs.writeFile(path.join(swimDir,'alap.png'),png);
+  const sameTime=new Date('2026-11-28T12:00:00Z');
+  for(const name of ['alap.png','alap-uszofecske-ulo.png'])await fs.utimes(path.join(swimDir,name),sameTime,sameTime);
+  await call('/api/sprites/scan',{});
+  const swimmer=app.sprites.forCharacter(a.id,{outfit:'swimwear'})[0];
+  assert.equal(swimmer.expression,'alap');
+  assert.equal(swimmer.swim_cut,'racing_briefs');
+  assert.equal(swimmer.pose_scale,.55);
+  const roomPoses=path.join(folder,'pózok');
+  await fs.mkdir(roomPoses,{recursive:true});
+  const baseFile=path.join(roomPoses,'allo-zuhany.png');
+  await fs.writeFile(baseFile,png);
+  await call('/api/sprites/scan',{});
+  const queue=async()=>(await call('/api/sprites/fitted-queue')).data.find(c=>c.character_id===a.id);
+  assert.equal((await queue()).missing.length,2);
+  await fs.writeFile(path.join(roomPoses,'allo-zuhany-nude-flaccid.png'),png);
+  await call('/api/sprites/scan',{});
+  assert.deepEqual((await queue()).done.map(x=>x.state),['flaccid']);
+  assert.deepEqual((await queue()).missing.map(x=>x.state),['erect']);
+  await fs.writeFile(baseFile,generatedPng);
+  await call('/api/sprites/scan',{});
+  assert.equal((await queue()).missing.length,2);
+  assert.equal((await queue()).done.length,0);
 });

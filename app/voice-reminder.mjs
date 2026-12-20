@@ -8,8 +8,14 @@ import {clip} from './world-common.mjs';
 
 const val=(p,id)=>{const v=p?.values?.[id]?.value;return v===undefined||v===null?'':String(v).trim();};
 
-export function voiceFacts(p){
-  const voice=val(p,'play_voice')||val(p,'speech');
+// Some older profiles have sample lines embedded directly in their voice
+// description. Only skip a labelled sequence of quotes, never a rule.
+export function withoutVoiceExamples(text){
+  return String(text).replace(/(?:^|(?<=\s))(?:Példa|Példák|Példamondatok|Examples?)\s*:\s*(?:(?:„[^”]+”|“[^”]+”|"[^"]+"|«[^»]+»)\s*)+/giu,'').trim();
+}
+export function voiceFacts(p,{omitSamples=false}={}){
+  const raw=val(p,'play_voice')||val(p,'speech');
+  const voice=omitSamples?withoutVoiceExamples(raw):raw;
   return {voice:clip(voice,170),rules:clip(val(p,'play_rules'),240),contradiction:clip(val(p,'play_contradiction'),170)};
 }
 const parts=(f,pl)=>[f.voice&&`${pl?'Hangja':'Hangod'}: ${f.voice}`,f.rules&&`${pl?'Szabályai':'Szabályaid'}: ${f.rules}`,f.contradiction&&`${pl?'Ellentmondása':'Ellentmondásod'}: ${f.contradiction}`].filter(Boolean);
@@ -18,8 +24,8 @@ export const REMINDER_HEAD='EMLÉKEZTETŐ, MIELŐTT VÁLASZOLSZ (akármilyen hos
 export const GROUP_REMINDER_HEAD='EMLÉKEZTETŐ, MIELŐTT VÁLASZOLTOK (akármilyen hosszú a jelenet, mindenki a saját hangján szól; ne hasonlítsanak egymásra):';
 const NOT_GENERIC='Ne válj általános, udvarias, mindenbe beleegyező segítővé: maradj ez a konkrét ember.';
 
-export function voiceReminder(p){
-  const lines=parts(voiceFacts(p),false);
+export function voiceReminder(p,options){
+  const lines=parts(voiceFacts(p,options),false);
   return lines.length?[REMINDER_HEAD,...lines,NOT_GENERIC].join('\n'):'';
 }
 // people: [{name, profile}]; people with no card or speech text are left out.

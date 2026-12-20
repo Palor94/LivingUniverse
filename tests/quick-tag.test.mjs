@@ -23,7 +23,7 @@ test('quick tagging groups pictures, pre-fills only from linked characters and s
   const files={single:'egy.png',pair:'ketto.png',other:'harom.png'};
   for(const [k,name] of Object.entries(files))await fs.writeFile(path.join(root,'Kepek',name),Buffer.from('synthetic-'+k));
   await fs.writeFile(path.join(root,'Kepek','negy-vonaton.png'),Buffer.from('synthetic-no-analysis'));
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldReviewAvailability:async()=>'local'});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldReviewAvailability:async()=>'local'});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body,method)=>{const r=await fetch(origin+route,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -63,6 +63,20 @@ test('quick tagging groups pictures, pre-fills only from linked characters and s
     assert.equal(reviewed.document.identity_reviewed,true);
     assert.deepEqual(reviewed.document.participants.map(p=>[p.id,p.character_id,p.identity_state]),[['p1',b.id,'reviewed'],['p2',a.id,'reviewed']]);
     assert.equal((await call('/api/media/'+byName[files.pair].id)).data.characters.length,2);
+
+    // A new machine caption never replaces or renumbers reviewed people.
+    const oldSources=app.db.prepare('SELECT count(*) n FROM world_review_sources').get().n;
+    const newCaption=analysis(['p2','p1']);newCaption.description.hu='Két férfi nyújtózik.';newCaption.world_details.content.level='shirtless';
+    const captions=[{media_id:byName[files.pair].id,source_sha256:pair.source_sha256,raw:newCaption,provenance:{model:'gpt-6-luna',method:'caption-test'}}];
+    const cp=await app.worldReview.previewImport(captions);await app.worldReview.importCaptions(captions,cp.preview_hash);
+    assert.equal(app.db.prepare('SELECT count(*) n FROM world_review_sources').get().n,oldSources);
+    assert.deepEqual((await app.worldReview.view(pair.source_id)).document,reviewed.document);
+    assert.equal(app.db.prepare('SELECT count(*) n FROM media_scene_captions').get().n,1);
+    await app.worldReview.importCaptions(captions,cp.preview_hash);
+    assert.equal(app.db.prepare('SELECT count(*) n FROM media_scene_captions').get().n,1,'caption imports are idempotent');
+    const exported=app.worldReview.exportData();assert.equal(exported.media_scene_captions.length,1);
+    app.db.exec('BEGIN');app.worldReview.restore({...exported,world_review_schema_version:1});app.db.exec('COMMIT');
+    assert.deepEqual((await app.worldReview.view(pair.source_id)).document,reviewed.document,'reviewed mappings survive caption export/restore');
 
     // Reviewed pictures leave the queue; a stale version is refused per item.
     assert.deepEqual((await call('/api/quick-tag?group=single')).data.counts,{single:0,pair:0,other:0});

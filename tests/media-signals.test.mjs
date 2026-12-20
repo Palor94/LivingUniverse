@@ -61,4 +61,15 @@ test('signals: browser results are stored, near-duplicates grouped per cast, sti
   await s.ingest([{media_id:'v2',duration:40,frames:[{t:0,data_url:'data:image/jpeg;base64,'+jpeg}]}]);
   assert.equal(one("SELECT count(*) n FROM media_video_frames WHERE media_id='v2'").n,0);
   assert.equal(s.status().videos.too_long,1);assert.equal(s.status().estimate.videos,1);
+  run("UPDATE media_video_frames SET level='shirtless' WHERE media_id='v1' AND t=0");
+  assert.equal(s.videoEstimate().plans.lock.stills,1);
+  const old=one("SELECT * FROM media_video_frames WHERE media_id='v1' AND t=0");
+  const changed='data:image/jpeg;base64,'+Buffer.from([255,216,1,255,217]).toString('base64');
+  await assert.rejects(s.ingest([{media_id:'v1',duration:15,frames:[{t:0,data_url:changed},{t:4,data_url:'invalid'}]}]));
+  assert.equal((await fs.readFile(path.join(dataDir,'video-frames',old.file))).toString('base64'),jpeg);
+  await s.ingest([{media_id:'v1',duration:15,frames:[{t:0,data_url:changed}]}]);
+  assert.equal(one("SELECT level FROM media_video_frames WHERE media_id='v1'").level,null);
+  assert.equal(one("SELECT count(*) n FROM media_video_frames WHERE media_id='v1'").n,1);
+  assert.deepEqual(framePlan(4.9),[0,4,4.7]);
+  s.flush();
 });

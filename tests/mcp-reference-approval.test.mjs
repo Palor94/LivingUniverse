@@ -14,9 +14,9 @@ test('private reference approval saves canon immediately, retries safely, and en
   const database=path.join(dataDir,'universe.sqlite'),config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://laptop.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(database)};
   let app;
   try{
-    app=await createApp({root,dataDir,mcpWrites:config,mobile:{enabled:true,origin:config.origin,login:config.login}});
-    await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.mobileServer.listen(0,'127.0.0.1',r));
-    const base='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.mobileServer.address().port,writeConfig=path.join(dataDir,'mcp-writes.json');
+    app=await createApp({root,dataDir,mcpWrites:config,privateAccess:{enabled:true,origin:config.origin,login:config.login}});
+    await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.privateServer.listen(0,'127.0.0.1',r));
+    const base='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.privateServer.address().port,writeConfig=path.join(dataDir,'mcp-writes.json');
     await fs.writeFile(writeConfig,JSON.stringify({...config,app_url:base}));
     const writer=await createWriteClient({database,writeConfig}),call=async(name,args)=>(await writer.call(name,args)).data;
     const cid=randomUUID(),mid=randomUUID(),filename='reference.png',png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=','base64'),now=new Date().toISOString();

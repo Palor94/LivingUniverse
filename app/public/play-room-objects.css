@@ -1,0 +1,126 @@
+/* The mark is deliberately smaller than the hit area, leaving the photograph visible. */
+.play .vn-room-objects{position:absolute;inset:0;pointer-events:none;z-index:3}
+/* When a resident stands in the doorway, Play docks its exit at the right
+   edge. Leave the model and the lamp accessible above that fallback. */
+.play .vn:has(> .vn-room-objects [data-room-object="model"]) .vn-edge-right:has(> button:only-child){top:64%}
+.play .vn-room-objects:has(.vn-object-panel){z-index:6}
+.play .vn-room-objects button{cursor:pointer;pointer-events:auto;font:inherit;color:var(--photo-paper)}
+.play .vn-room-objects [data-room-object]{
+  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:40px;height:40px;padding:0;border:none;border-radius:50%;box-shadow:none;background:none
+}
+.play [data-room-object]::before{
+  content:"";width:8px;height:8px;border:1.5px solid var(--photo-paper);border-radius:50%;
+  background:#281d10a6;box-shadow:0 0 0 3px #18120e66;opacity:.8;transition:opacity .15s,scale .15s
+}
+.play [data-room-object]:is(:hover,:focus-visible,[aria-expanded=true])::before{
+  opacity:1;scale:1.24;background:var(--photo-focus)
+}
+.play [data-room-object] span{
+  position:absolute;left:50%;bottom:100%;padding:5px 9px;border-radius:8px;
+  background:var(--photo-glass);border:1px solid var(--photo-focus);
+  color:var(--photo-paper);font-size:14px;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .15s
+}
+.play [data-room-object][aria-expanded=false]:is(:hover,:focus-visible) span{opacity:1}
+.play [data-room-object][data-followup]::before{
+  width:11px;height:11px;background:var(--photo-focus);opacity:1;
+  box-shadow:0 0 0 4px #18120e80,0 0 0 5px var(--photo-focus)
+}
+.play .vn-room-objects:not(:has(.vn-object-panel,button:hover,button:focus-visible)) [data-followup] span{opacity:1}
+.play .vn-object-panel{
+  position:absolute;pointer-events:auto;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  width:clamp(282px,24%,340px);max-height:calc(100% - 24px);padding:10px 14px 14px;
+  background:var(--photo-glass);color:var(--photo-paper);border:1px solid var(--photo-line);
+  border-radius:14px;box-shadow:0 10px 32px var(--photo-shadow);
+  backdrop-filter:blur(8px);font-size:14px;line-height:1.35
+}
+.play .vn-object-panel>div:first-child{display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.play .vn-object-panel>div>button{padding:0 6px;font-size:22px;border:none;background:none}
+.play .vn-object-detail{position:relative;overflow:hidden;border-radius:7px;aspect-ratio:3;margin-top:6px}
+.play .vn-object-crop{position:absolute;left:50%;top:50%}
+.play .vn-object-crop img{display:block;width:100%;max-width:none;height:auto}
+.play .vn-miniature{
+  position:absolute;display:block;height:auto;pointer-events:none;
+  filter:drop-shadow(1px 2px 1.6px #16090378)
+}
+.play .vn-sky-2 .vn-miniature{filter:sepia(.2) brightness(.93) drop-shadow(2px 2px 2px #19080291)}
+.play .vn-sky-3 .vn-miniature{filter:brightness(.55) saturate(.77) drop-shadow(1px 2px 1.5px #090711a1)}
+.play .vn > .vn-room-prop{
+  position:absolute;pointer-events:none;overflow:hidden;
+  left:var(--room-camera-x);top:var(--room-camera-y);
+  width:var(--room-camera-width);height:var(--room-camera-height);
+  transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease
+}
+.play .vn-sky-2 .vn-object-canopy{filter:sepia(.22) saturate(1.3)}
+.play .vn-sky-3 .vn-object-canopy{filter:brightness(.62) saturate(.72)}
+.play .vn-object-panel p{margin:10px 0 0}
+.play .vn-object-panel p:has(+button){color:var(--photo-focus);font-size:13px;font-weight:600}
+.play .vn-object-panel [data-room-choice]{
+  display:flex;align-items:center;gap:10px;text-align:left;width:100%;margin-top:7px;
+  background:#fff1;border:1px solid var(--photo-line);border-radius:9px;padding:8px 10px
+}
+.play .vn-object-panel [data-room-choice] kbd{font:600 13px system-ui;color:var(--photo-focus)}
+.play .vn-object-panel button:is(:hover,:focus-visible){color:var(--photo-focus);border-color:currentColor}
+.play .vn-room-objects button:focus-visible{outline:2px solid var(--photo-focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .play [data-room-object]::before,.play [data-room-object] span,.play .vn > .vn-room-prop{transition:none}
+}
+
+/* An invitation from a man in the scene, separate from the activity text. */
+.play-person-card:has(.play-project-note){width:min(476px,calc(100vw - 42px))}
+.play-personal-choice .play-project-note,.vn-object-panel .play-project-note{
+  display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center;gap:12px;
+  margin:0 0 11px;padding:3px 0 12px;border-bottom:1px solid #e8bc7636;
+}
+.play-project-note svg,.vn-personal-gesture p>svg{
+  background:radial-gradient(ellipse at 42% 42%,#c6874d22,#392a3f44);
+  border:1px solid #edc48535;border-radius:12px;
+}
+.vn-object-panel .play-project-note{margin-top:12px}
+.vn-object-panel .play-project-note strong,.play-personal-choice .play-project-note strong{
+  display:block;font:600 16px/1.26 Georgia,serif;color:#ffdaa3;margin-bottom:4px;
+}
+.play-person-card .play-project-note p,.vn-object-panel .play-project-note p{
+  margin:0;line-height:1.4;font-size:14px;color:#f5eaea;text-wrap:pretty;
+}
+.vn-personal-gesture p>svg{float:left;width:68px;height:54px;margin-right:12px}
+.vn-personal-gesture p:has(svg){display:flow-root}
+.play-personal-choice .play-project-note:has(.play-story-photo){grid-template-columns:132px minmax(0,1fr)}
+.play-person-card .play-personal-choice button.play-story-photo{
+  cursor:zoom-in;position:relative;width:132px;height:88px;margin:0;padding:0;
+  overflow:hidden;border-radius:10px;border:1px solid #e8bc7655
+}
+.play-story-photo img{width:100%;height:100%;display:block;object-fit:cover}
+.play-story-photo span{
+  position:absolute;right:3px;bottom:3px;color:#fff;background:#151018bd;
+  width:21px;height:21px;line-height:21px;border-radius:6px;text-align:center
+}
+.play-photo-view[open]{
+  padding:0;max-width:min(94vw,1536px);max-height:94vh;overflow:hidden;
+  color:#faf2e9;background:#19141e;border:1px solid #584254;border-radius:16px
+}
+.play-photo-view::backdrop{background:#0d0811d9}
+.play-photo-view img{display:block;width:auto;max-width:100%;max-height:calc(94vh - 56px);object-fit:contain}
+.play-photo-view span{display:block;padding:13px 20px;font:18px Georgia,serif}
+.play-photo-view button{
+  position:absolute;top:14px;right:14px;background:#120d16d9;border:1px solid #ffffff54;
+  border-radius:50%;color:white;font-size:26px;width:42px;height:42px;padding:0;cursor:pointer
+}
+.play-personal-choice{margin-top:14px;padding:13px 15px;border:1px solid #e8bc763f;border-radius:12px;background:#d49b4f0e}
+.play-personal-choice p{margin:0 0 7px;font-size:15px;line-height:1.45;text-wrap:pretty}
+.play-personal-choice strong,.vn-personal-gesture b{color:var(--photo-focus,#f5d399)}
+.play-personal-choice small{display:block;color:#d6c6d9;margin-bottom:8px;font-size:12px}
+.play-person-card .play-personal-choice button{
+  display:block;margin-top:6px;padding:9px 11px;text-align:left;width:100%;height:auto;
+  white-space:normal;line-height:1.35;color:inherit;background:#ffffff0b;
+  border:1px solid #ffffff26;border-radius:9px;font-size:14px;text-wrap:pretty
+}
+.play-person-card .play-personal-choice button:is(:hover,:focus-visible){
+  border-color:#efc888;background:#edba6717;outline:1px solid transparent
+}
+.play .vn-personal-gesture [data-personal-open]{background:var(--photo-focus);color:var(--photo-dark)}
+.vn-figure .vn-name[data-returning]::before{
+  content:'';display:inline-block;width:7px;height:7px;background:var(--photo-focus,#efc888);
+  border-radius:50%;margin-right:6px;vertical-align:2px;box-shadow:0 0 6px #f4c7839c
+}

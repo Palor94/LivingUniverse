@@ -3,12 +3,12 @@
 //  - inline style="" / on…="" attributes and <style> tags: the CSP (style-src 'self',
 //    script-src 'self') drops them without a visible error;
 //  - $('#id') for an id that no code ever creates: the button is dead (null.onclick);
-//  - a client module the desktop or the phone server does not serve: the whole screen is blank;
+//  - a client module the desktop server does not serve: the whole screen is blank;
 //  - t('prefix.'+x) whose prefix has no Hungarian text at all, or a known value without text.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {isPlayRoute} from '../app/mobile.mjs';
+import {posix} from 'node:path';
 
 const dir=new URL('../app/public/',import.meta.url);
 const read=f=>readFileSync(new URL(f,dir),'utf8');
@@ -54,23 +54,19 @@ function closure(entries){
   while(pending.length){
     const f=pending.pop();if(seen.has(f))continue;seen.add(f);
     const src=read(f);
-    for(const m of src.matchAll(/\bimport\s*(?:[^'";]*?\sfrom\s*)?\(?\s*['"]\.\/([^'"?]+)(?:\?[^'"]*)?['"]/g))pending.push(m[1]);
+    // 2026-12-07: Minified modules can omit whitespace between } and from.
+    for(const m of src.matchAll(/\bimport\s*(?:[^'";]*?\bfrom\s*)?\(?\s*['"]\.\/([^'"?]+)(?:\?[^'"]*)?['"]/g))pending.push(posix.join(posix.dirname(f),m[1]));
   }
   return seen;
 }
 
 test('every module the desktop pages load is on the desktop allowlist',()=>{
   const server=readFileSync(new URL('../app/server.mjs',import.meta.url),'utf8');
-  const listed=new Set([...server.matchAll(/'\/([\w.-]+\.(?:js|css|html))'/g)].map(m=>m[1]));
-  // The main page (index.html); the other pages belong to the phone and private-review servers.
+  const listed=new Set([...server.matchAll(/'\/([\w./-]+\.(?:js|css|html))'/g)].map(m=>m[1]));
+  // The main page (index.html); the other pages belong to the private review server.
   const entries=[...read('index.html').matchAll(/<script[^>]+src="\/?([\w.-]+\.js)/g)].map(m=>m[1]).filter(f=>files.includes(f));
   const needed=[...closure(['client.js',...entries])];
   assert.deepEqual(needed.filter(f=>!listed.has(f)),[]);
-});
-
-test('every module the phone play page loads passes the phone allowlist',()=>{
-  const served=f=>isPlayRoute('/'+f,'GET')||['play-mobile.js','i18n.js'].includes(f);
-  assert.deepEqual([...closure(['play-mobile.js'])].filter(f=>!served(f)),[]);
 });
 
 test('dynamic text keys have Hungarian texts',()=>{

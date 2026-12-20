@@ -18,6 +18,20 @@ const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCod
 export const townSize=name=>({budapest:'city',szekesfehervar:'town',pecs:'town'})[fold(name)]||'village';
 export const KIND_ICON={transit:'🚏',room:'🚪',home:'🏠',shop:'🛒',public:'🏛',work:'🏢',leisure:'🍺',nature:'🌳',vehicle:'🚗',place:'📍',area:'🏘'};
 const KIND_TONE={transit:'#7d8798',room:'#c9a46a',home:'#d9845a',shop:'#4f9fd6',public:'#8f7fd6',work:'#5fa585',leisure:'#d95f88',nature:'#55a658',vehicle:'#7d8798',place:'#b8a07a',area:'#c9824f'};
+// Simple line symbols remain readable over photographic maps without covering the place artwork.
+const PIN_SYMBOL={
+  home:'<path d="M2 9 10 2l8 7M4 8v10h12V8M8 18v-6h4v6"/>',
+  room:'<path d="M5 19V3h10v16M3 19h14M12 11h.1"/>',
+  shop:'<path d="M3 8h14l-1-5H4L3 8Zm1 0v10h12V8M7 18v-6h6v6"/>',
+  public:'<path d="M2 7 10 2l8 5M3 18h14M4 8v8m4-8v8m4-8v8m4-8v8"/>',
+  work:'<path d="M4 18V4h12v14M2 18h16M7 7h1m4 0h1M7 11h1m4 0h1M9 18v-4h2v4"/>',
+  leisure:'<path d="M4 4h9v7a4.5 4.5 0 0 1-9 0V4Zm9 2h2a2 2 0 0 1 0 4h-2M4 18h10"/>',
+  nature:'<path d="M10 18V9M10 13 6 9m4 2 4-4M10 2C5 2 3 6 5 9c-2 4 2 6 5 5 3 1 7-1 5-5 2-3 0-7-5-7Z"/>',
+  transit:'<path d="M5 17V4h10v13M5 13h10M7 7h6M7 17l-2 2m8-2 2 2"/>',
+  vehicle:'<path d="m3 11 2-5h10l2 5v5H3v-5Zm0 0h14M6 16v2m8-2v2"/>',
+  area:'<path d="M2 10 7 5l5 5M4 9v7h6V9m1 0 4-4 4 4m-7 1v6h5V9"/>',
+  place:'<path d="M10 18s-6-5-6-10a6 6 0 0 1 12 0c0 5-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>'
+};
 const STYLE={
   village:{land:'#dfe6c4',road:22,street:13,casing:'#c9bf9e',roof:['#c0603f','#b5553a','#a8644a','#cf7b52','#9e5b45'],wall:'#f1e6d2',step:34,rows:1,garden:true},
   town:{land:'#e3dfcf',road:30,street:16,casing:'#bdb6a2',roof:['#b8664a','#9a968e','#a77a5a','#8b8a86','#c27b5c'],wall:'#ece5d6',step:25,rows:2,garden:false},
@@ -151,30 +165,144 @@ function ground(net,{slot,town,pins}){
 }
 // pins: [{id,name,kind,count,avatars:[url],here,rooms}]; image: optional map picture URL.
 // height: the plan height for a map picture (its own proportions, 1200 wide); 720 otherwise.
-export function townMapSvg({town,pins,saved,image,slot,esc,ariaLabel,editing=false,height=TM_H}){
-  const H=image?height:TM_H;
-  // Pins without a saved place on a picture start where the drawn plan would put them, scaled.
-  const free=Object.fromEntries(Object.entries(saved||{}));const {net,pos:auto}=layoutPins(town,pins,free);
-  const pos=new Map([...auto].map(([id,[x,y]])=>[id,saved?.[id]?[x,y]:[x,Math.round(y*H/TM_H)]]));
+export function townMapSvg({town,pins,saved,image,nightImage=null,slot,esc,ariaLabel,editing=false,height=TM_H}){
+  const selectedImage=slot===3&&nightImage?nightImage:image;
+  const H=selectedImage?height:TM_H;
+  const {net,pos}=projectedPins(town,pins,saved,H);
   const labels=townLabelLayout(pins,pos,{width:TM_W,height:H});
-  const bg=image?`<rect x="${X0}" y="${Y0}" width="${XW}" height="${H+720}" fill="#2a2430"/><image href="${esc(image)}" x="0" y="0" width="${TM_W}" height="${H}" preserveAspectRatio="none"/>${slot===3?`<rect width="${TM_W}" height="${H}" fill="#0b1030" opacity=".3"/>`:''}`:ground(net,{slot,town,pins:[...pos.values()]});
+  const bg=selectedImage?`<rect x="${X0}" y="${Y0}" width="${XW}" height="${H+720}" fill="#2a2430"/><image href="${esc(selectedImage)}" x="0" y="0" width="${TM_W}" height="${H}" preserveAspectRatio="none"/>${slot===3&&!nightImage?`<rect width="${TM_W}" height="${H}" fill="#0b1030" opacity=".3"/>`:''}`:ground(net,{slot,town,pins:[...pos.values()]});
   const pin=p=>{const [x,y]=pos.get(p.id),tone=KIND_TONE[p.kind]||KIND_TONE.place,label=labels.get(p.id),name=label.name,w=label.width,dx=label.x+w/2-x,dy=label.y-y;
     const presence=t('play.peopleHereCount',{count:p.count||0}),rooms=t('play.roomsCount',{count:p.rooms||0});
     return `<g class="tm-pin${p.here?' tm-here':''}${editing?' tm-drag':''}" data-town-pin="${esc(p.id)}" transform="translate(${x},${y})" role="button" tabindex="0" aria-label="${esc(p.name+' — '+presence+(p.rooms?' · '+rooms:''))}">
-      <title>${esc(p.name)}</title>
-      ${p.here?'<circle r="34" class="tm-ring"/>':''}<g filter="url(#tm-shadow)"><circle r="22" fill="#fff"/><circle r="18.5" fill="${tone}" class="tm-dot"/></g><text y="7" text-anchor="middle" font-size="19" class="tm-icon">${KIND_ICON[p.kind]||KIND_ICON.place}</text>
+      <title>${esc(p.name)}</title><g class="tm-symbols">
+      ${p.here?'<circle r="34" class="tm-ring"/>':''}<g filter="url(#tm-shadow)"><circle r="21" fill="#f6edda"/><circle r="18.5" fill="#29262a" class="tm-dot"/></g><g class="tm-icon" transform="translate(-10,-10)" fill="none" stroke="#f8e7c5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PIN_SYMBOL[p.kind]||PIN_SYMBOL.place}</g>
       ${Math.abs(dx)>1||dy!==27?`<path d="M0 0L${dx.toFixed(1)} ${(dy+10).toFixed(1)}" fill="none" stroke="${tone}" stroke-width="2" opacity=".7"/>`:''}
       <g class="tm-pin-label" transform="translate(${dx.toFixed(1)},${dy.toFixed(1)})"><rect x="${(-w/2).toFixed(1)}" width="${w.toFixed(1)}" height="21" rx="10.5" class="tm-label-bg"/><text y="15" text-anchor="middle" class="tm-label">${esc(name)}</text></g>
       ${p.rooms?`<g class="tm-rooms-badge" transform="translate(-20,-18)" role="img" aria-label="${esc(rooms)}"><title>${esc(rooms)}</title><circle r="9" class="tm-rooms-bg"/><text y="4" text-anchor="middle" class="tm-rooms">${p.rooms}</text></g>`:''}
-      ${p.count?`<g class="tm-people-badge" transform="translate(21,-19)" role="img" aria-label="${esc(presence)}"><title>${esc(presence)}</title>${p.avatars?.[0]?`<clipPath id="tmc-${esc(p.id)}"><circle r="13"/></clipPath><image href="${esc(p.avatars[0])}" x="-13" y="-13" width="26" height="26" clip-path="url(#tmc-${esc(p.id)})" preserveAspectRatio="xMidYMid slice"/><circle r="13" fill="none" stroke="#ffd166" stroke-width="2.5"/>`:''}<circle cx="11" cy="-10" r="9" class="tm-count-bg"/><text x="11" y="-6" text-anchor="middle" class="tm-count">${p.count}</text></g>`:''}
-    </g>`;};
-  const c=net.cross[Math.floor(net.cross.length/2)],px=c.x-70,palor=[px,net.yAt(px)];
+    </g></g>`;};
+  // Presence is its own control: inspecting people must not enter the location or start travel.
+  const presence=p=>{if(editing&&!p.count)return '';const [x,y]=pos.get(p.id),text=t('play.peopleHereCount',{count:p.count||0});
+    return `<g class="tm-people-badge" transform="translate(${x},${y})" ${!p.count?'display="none" ':''}${editing?'pointer-events="none"':`data-map-people="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name+' — '+text)}"`}><title>${esc(text)}</title><g class="tm-symbols"><g transform="translate(21,-19)"><circle r="17" fill="transparent"/><circle r="11" class="tm-count-bg"/><text y="4" text-anchor="middle" class="tm-count">${p.count||0}</text></g></g></g>`;};
   // Filters are always defined: a pin pointing to a missing filter would not be drawn at all.
   const defs=`<defs><filter id="tm-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="${hash(town.id)%97}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
     <filter id="tm-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".35"/></filter></defs>`;
-  return `<svg class="tm-map" viewBox="0 0 ${TM_W} ${H}" data-plan-height="${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(ariaLabel)}">${defs}${bg}
-    <g class="tm-palor" transform="translate(${palor[0].toFixed(0)},${palor[1].toFixed(0)})" filter="url(#tm-shadow)"><circle r="14" fill="#ffd166" stroke="#5a3d00" stroke-width="3"/><text y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#5a3d00">★</text></g>
-    ${pins.map(pin).join('')}</svg>`;
+  return `<svg class="tm-map" viewBox="0 0 ${TM_W} ${H}" data-plan-height="${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(ariaLabel)}">${defs}${bg}
+    ${pins.map(pin).join('')}${pins.map(presence).join('')}</svg>`;
+}
+// A change of shift can affect several locations at once. Keep the viewport,
+// current selection and keyboard focus while updating all their badges.
+export function updateTownPresence(svg,view){
+  const pins=new Map([...svg.querySelectorAll('[data-town-pin]')].map(pin=>[pin.dataset.townPin,pin]));
+  for(const badge of svg.querySelectorAll('.tm-people-badge[data-map-people]')){
+    const id=badge.dataset.mapPeople,pin=pins.get(id),count=view.onPin(id).length;
+    const value=badge.querySelector('.tm-count');
+    if(!pin||Number(value.textContent)===count)continue;
+    value.textContent=count;
+    if(count)badge.removeAttribute('display');else badge.setAttribute('display','none');
+    const text=t('play.peopleHereCount',{count}),title=badge.querySelector('title');
+    for(const element of [pin,badge])element.setAttribute('aria-label',element.getAttribute('aria-label').replace(title.textContent,text));
+    title.textContent=text;
+  }
 }
 // Converts a pointer position to map units (for dragging pins).
 export function toMap(svg,e){const H=Number(svg.dataset.planHeight)||TM_H,pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const m=svg.getScreenCTM();if(!m)return [0,0];const p=pt.matrixTransform(m.inverse());return [Math.round(Math.max(30,Math.min(TM_W-30,p.x))),Math.round(Math.max(40,Math.min(H-40,p.y)))];}
+
+// 2026-12-07 — Both views use the editor's coordinate system. Only automatic pins scale.
+function projectedPins(town,pins,saved,height){
+  const {net,pos:auto}=layoutPins(town,pins,{...saved});
+  const pos=new Map([...auto].map(([id,[x,y]])=>[id,[x,saved?.[id]?y:Math.round(y*height/TM_H)]]));
+  return {net,pos};
+}
+export function regionPositions(town,pins,extra={}){
+  const saved=Object.fromEntries(Object.entries(extra.positions||{}).map(([id,xy])=>[id,Array.isArray(xy)?xy.slice():xy]));
+  // 2026-12-07: Keep the unsurveyed hut group beside the forest on both maps.
+  if(town.region&&extra.image){
+    const forest=saved['734b5982-9647-4c1d-91ed-0e1be0adef92'];
+    const hut='766e7519-0312-43e3-a3ea-76bc7a911952';
+    if(forest&&pins.some(p=>p.id===hut)){
+      saved[hut]??=[forest[0]+124,forest[1]+36];
+      const [x,y]=saved[hut];
+      saved['1ae4ca9e-9d23-4f96-84c9-cbec0e3f3fba']??=[x-38,y+62];
+      saved['271b1483-5193-4ccc-9b29-602c6aa05ccc']??=[x+46,y-45];
+    }
+  }
+  if(town.region&&!extra.image){
+    const spots=[[/^tó$/i,864,403],[/parkoló/i,720,288],[/^erdő$/i,480,432],
+      [/mountain|hegy$/i,288,144],[/kiránduló/i,168,274]];
+    for(const {id,name} of pins){
+      const spot=spots.find(([pattern])=>pattern.test(name));
+      if(spot&&!saved[id])saved[id]=spot.slice(1);
+    }
+  }
+  return saved;
+}
+
+const idOrder=(a,b)=>a<b?-1:a>b?1:0;
+function separation(points,a,b){
+  const [x,y]=points.get(a),[u,v]=points.get(b);
+  return Math.hypot(x-u,y-v);
+}
+
+// 2026-12-07 — These links guide browsing between pins and never create room exits.
+export function streetPlan(town,pins,extra={}){
+  const image=extra.image||null,nightImage=extra.night_image||null;
+  const height=(image||(extra.slot===3&&nightImage))?(extra.height||TM_H):TM_H;
+  const saved=regionPositions(town,pins,extra);
+  const {pos:points}=projectedPins(town,pins,saved,height);
+  const ids=[...points.keys()].sort(idOrder),near=new Map(ids.map(id=>[id,[]]));
+  const link=(a,b)=>{near.get(a).push(b);near.get(b).push(a);};
+
+  // Coincident pins share one junction. Chain them in stable order to avoid a clique.
+  const sites=[],last=new Map();
+  for(const id of ids){
+    const key=points.get(id).join(',');
+    if(last.has(key))link(last.get(key),id);
+    else sites.push(id);
+    last.set(key,id);
+  }
+  const distance=(a,b)=>separation(points,a,b),edges=[];
+  for(let i=0;i<sites.length;i++)for(let j=i+1;j<sites.length;j++){
+    const a=sites[i],b=sites[j];
+    edges.push({a,b,d:distance(a,b)});
+  }
+  edges.sort((p,q)=>p.d-q.d||idOrder(p.a,q.a)||idOrder(p.b,q.b));
+  // Keep relative neighbours and the minimum spanning tree, including equal-length ties.
+  const parent=new Map(sites.map(id=>[id,id]));
+  function root(id){
+    while(parent.get(id)!==id)id=parent.get(id);
+    return id;
+  }
+  for(const {a,b,d} of edges){
+    const u=root(a),v=root(b);
+    if(u!==v)parent.set(u,v);
+    else if(sites.some(c=>distance(a,c)<d&&distance(b,c)<d))continue;
+    link(a,b);
+  }
+  for(const [id,list] of near)list.sort((a,b)=>distance(id,a)-distance(id,b)||idOrder(a,b));
+  return {points,near,height,image,nightImage};
+}
+
+// 2026-12-07 — Solve equal routes in the same direction so the return walk retraces them.
+export function routeBetween({points,near},from,to){
+  if(!points.has(from)||!points.has(to))return [];
+  const reverse=idOrder(from,to)>0,[start,end]=reverse?[to,from]:[from,to];
+  const pending=new Set([...points.keys()].sort(idOrder)),cost=new Map([[start,0]]),previous=new Map();
+  while(pending.size){
+    let current,best=Infinity;
+    for(const id of pending)if(cost.get(id)<best){current=id;best=cost.get(id);}
+    if(best===Infinity)break;
+    if(current===end){
+      const path=[end];
+      while(path.at(-1)!==start)path.push(previous.get(path.at(-1)));
+      return reverse?path:path.reverse();
+    }
+    pending.delete(current);
+    for(const next of near.get(current)||[]){
+      const total=best+separation(points,current,next);
+      if(pending.has(next)&&total<(cost.get(next)??Infinity)){
+        cost.set(next,total);previous.set(next,current);
+      }
+    }
+  }
+  return [];
+}

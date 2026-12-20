@@ -19,7 +19,7 @@ export function installSorting(ctx){
   const labels={location:t('sort.status.location'),unassigned:t('sort.status.unassigned'),pending:t('sort.status.pending'),multiple:t('sort.status.multiple'),complete:t('sort.status.complete')};
   function reset(){selected.clear();anchor=null;page=[];queueUrl='';scope='';queue=[];queueScope='';status='';ctx.onSelectionChange?.([]);}
   function setPage(items,url,nextScope){if(scope!==nextScope){selected.clear();anchor=null;queue=[];queueScope='';}scope=nextScope;page=items;queueUrl=url;const visible=new Set(page.map(m=>m.id));for(const id of selected)if(!visible.has(id))selected.delete(id);}
-  function updateSelection(){ctx.onSelectionChange?.(page.filter(m=>selected.has(m.id)));for(const tile of $$('.media-tile')){const checked=selected.has(tile.dataset.item);tile.classList.toggle('selected',checked);$('.media-select',tile).checked=checked;}
+  function updateSelection(){$('.bulk-toolbar')?.classList.toggle('has-selection',selected.size>0);ctx.onSelectionChange?.(page.filter(m=>selected.has(m.id)));for(const tile of $$('.media-tile')){const checked=selected.has(tile.dataset.item);tile.classList.toggle('selected',checked);$('.media-select',tile).checked=checked;}
     if($('#selection-count'))$('#selection-count').textContent=t('sort.selectedOnPage',{count:selected.size});
     for(const b of $$('[data-bulk-action]')){b.disabled=!selected.size;b.title=selected.size?t('sort.appliesToSelected'):t('sort.selectFirst');}
   }

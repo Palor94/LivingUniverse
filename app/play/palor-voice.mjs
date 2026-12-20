@@ -74,11 +74,34 @@ export function palorCard(profile){
 
 export const PALOR_VOICE_HEAD='PALOR BESZÉDMÓDJA (ahhoz, hogy a "choices" Palor saját hangján szóljon):\n';
 
-// The suggested lines (owner, 2026-11-21, replacing 2026-11-15's "one direct reaction"): all
-// three only move the story on, each in a clearly different direction; no plain reply to the last
-// line. Pose and sexual-mood examples only inside an intimate scene.
-export function CHOICE_RULES(intimate,{group=false}={}){
-  return `"choices": három rövid javaslat arra, mivel vihetné tovább Palor a történetet most${group?' a társaságban':''}, Palor szájából, a saját beszédmódján (ha meg van adva), magyarul, legfeljebb 16 szó; lehet mondat, *cselekvés csillagok között*, vagy a kettő együtt. Mindhárom kizárólag a történet továbbhaladását szolgálja: ne puszta válasz vagy reakció arra, amit ${group?'az előbb mondtak vagy tettek':'te épp mondtál vagy tettél'}, hanem egy lépés, ami után másképp áll a jelenet. A három három egymástól jól eltérő irányba vigyen (például ${intimate?'két különböző pózváltás, egy hangulatváltás – vadabb, indulatosabb vagy érzékibb –, ':'egy javaslat vagy meghívás, egy helyszín- vagy tevékenységváltás, '}egy új fejlemény, vagy egy váratlan történeti csavar); ezek csak példák, főként saját, a helyzethez illő ötleteid legyenek. Ne ismételd a korábbi javaslatokat, és Palor korábbi mondatait se.`;
+// The suggested lines (owner, 2026-11-24, replacing 2026-11-21's "no reply, only a step"): each
+// one answers what was just said or done AND moves the story on, strictly in Palor's own words
+// (the model writing them also plays the other man, so the perspective is spelled out: lines in
+// his voice, about his age or wishes, or that walk away from the scene were the failures).
+// Pose and sexual-mood examples only inside an intimate scene.
+// Fixed slots (owner review 2026-11-24): the three suggestions were polite questions handing the
+// decision to the partner (36 of 138 asked him what he wants). Now: a narrated move, a direct line,
+// a bolder turn. `hot` is the scene's heat (an intimate mode, an intimate guest scene or a sexual beat).
+// Owner 2026-11-30 (Pákozdi scene): Pákozdi was inside Palor, yet the suggestions read "*még
+// erősebben nyomom a farkam beléd*" and "Érzed, hogy teljesen benned vagyok?" – the partner's own
+// lines put into Palor's mouth, the roles silently swapped. In a hot scene the roles are kept as
+// the lines show them; a swap comes only as a narrated move that says so.
+export const ROLE_RULE='SZEREPEK: a szexben ki kibe hatol, ki van felül vagy alul, és ki mit csinál kivel, az maradjon pontosan úgy, ahogy az utolsó sorok és Palor narrációja mutatják. Ha Palor harmadik személyben a másik tettét írja le (például „*X keményen dugni kezd*”), az X tette, nem Palor-é. Palor minden javaslata a saját mostani szerepéből szól: akibe épp behatolnak, az nem beszél úgy, mintha ő hatolna a másikba, és fordítva. Minden javaslat Palor SAJÁT tette vagy szava, Palor az alanya: nem azt írja le, mit csinál a másik, és nem Palor csinálja azt, amit a jelenetben a másik csinál (ha a másik dugja Palort, Palor tette például a csípője megemelése, a lába szélesebbre tárása, a másik hátának megmarkolása vagy egy nyögés, nem a behatolás). Amit a másik csinál vele, azt Palor a saját oldaláról írja, a másikat te-nek szólítva („a farkad mélyebben csúszik belém”), és nem veszi át a másik saját mondatait („nyomom magam beléd”, „teljesen benned vagyok”). Szerepcsere csak LÉPÉS lehet, amely ki is mondja a váltást (például „*lefordulok rólad, és most én kerülök fölül*”).';
+const phoneRule='Telefonon kizárólag üzenetben megtehető lépést ajánlj. Közös mozdulat helyett egyeztess találkozót vagy küldj személyes üzenetet.';
+export const SIX_DIRECTIONS='Legfeljebb hat különböző, kivitelezhető irányt kínálj. A slot jelentése sorrendben folytatás (ami már tart), reakció (a legutóbbi tettre), szó (természetes megszólalás), változtatás (finom igazítás), kezdeményezés (új lépés), ötlet (személyes fordulat). Ami nem illik ide, hagyd ki. Ha kérdezték, közvetlenül válaszoljon a feltett kérdésre. A javaslatot Palor saját nézőpontjából írd, a partner reakcióját hagyd nyitva.';
+export function SLOT_RULE(hot,{phone=false,role=null,six=false}={}){
+  // Once the pair is known, do not prime the model with the opposite
+  // perspective or offer a role swap as a routine way to vary the buttons.
+  const roles=role?'SZEREPEK: kövesd a jelenetnél megadott aktív és passzív szerepet. Palor saját tettét vagy szavait írd. A másik férfi E/1-es mondatát ne másold át. Aki felül van vagy a tempót irányítja, attól még lehet passzív.':ROLE_RULE;
+  if(six&&!phone)return SIX_DIRECTIONS+(hot?' '+(role?roles:'SZEREPEK: csak ismert szerepre támaszkodj. A kezdeményezés, a testhelyzet és a tempó önmagában nem határozza meg, ki az aktív fél. Ne feltételezz szerepcserét.'):'');
+  const move=phone?'üzenet vagy konkrét meghívás':!hot?'hely, közelség, tevékenység':role?'pózváltás, tempó, érintés':'pózváltás, szerepcsere, tempó, ki mit csinál kivel';
+  return `A három irány legyen különböző. (1) LÉPÉS *Palor saját tette* E/1-ben (${move}). (2) SZÓ Palor szájából, természetes élőbeszédben. Ha kérdezték, közvetlenül válaszoljon a feltett kérdésre. (3) CSAVAR a mostani helyzet egy konkrét részletéből kínáljon másik irányt. A választásnak más-más következménye legyen. Egyik se kérdezze meg a másikat, mit csináljon Palor. Kerüld a feltételes udvariaskodást, a sablonokat és a már megtörtént tetteket. Palor a saját nevét nem mondja ki.${phone?' '+phoneRule:''}${hot?' '+roles:''}`;
+}
+export function CHOICE_RULES(intimate,{group=false,phone=false,role=null,six=false}={}){
+  if(six&&!phone)return '"choices": rövid magyar lehetőségek (max. 16 szó), csak Palor E/1-es szavai vagy *saját mozdulatai*. Közvetlenül kapcsolódjanak a válasz utáni helyzethez. '+SLOT_RULE(intimate,{role,six})+(group?' Nevezd meg a címzettet.':'');
+  if(!intimate)return '"choices": 3 magyar sor (max. 16 szó), KIZÁRÓLAG Palor saját szava vagy tette E/1-ben. Mind érdemben reagáljon az utolsó részletre, másfelé vigye előre, kizárólag a történet továbbhaladását szolgálja. 1. '+(phone?'Telefonon kizárólag üzenetben tett ajánlat.':'*Tett* (hely, közelség, tevékenység).')+' 2. Vélemény vagy közvetlen válasz a feltett kérdésre. 3. Fordulat. Egyik se kérdezze meg a másikat, mit tegyen Palor. Ne ismételjen. Búcsú nélkül ne javasolja, hogy szétváljatok.'+(group?' Legyen világos, kihez szól.':'');
+  const them=group?'a többiek':'te';
+  return `"choices": három rövid javaslat Palor következő megszólalására vagy tettére${group?' a társaságban':''}, magyarul, legfeljebb 16 szó; lehet mondat, *cselekvés csillagok között*, vagy a kettő együtt. NÉZŐPONT: mindhárom KIZÁRÓLAG Palor saját szava vagy tette, az ő szájából, a saját beszédmódján (ha meg van adva); az „én” mindig Palor, a „te” ${group?'az, akihez Palor szól':'te vagy'}. Soha ne ${group?'a többiek':'a te'} mondatod, gondolatod, vágyad, életkorod vagy tulajdonságod kerüljön Palor szájába, és Palor ne beszéljen magáról úgy, mintha ${group?'valamelyikük':'te'} lenne. Mindhárom egyszerre két dolgot tegyen: (1) érdemben reagáljon arra, amit ${group?'az előbb mondtak vagy tettek':'te épp mondtál vagy tettél'}, és (2) vigye előre a történetet egy lépéssel, ami után másképp áll a jelenet – a közös jelenetet mélyítse, ne bontsa meg: ne javasolja, hogy szétváljatok, elmenjen vagy lezárja a találkozást, hacsak ${them} nem épp búcsúzik. Így mindhárom kizárólag a történet továbbhaladását szolgálja, de mindig ahhoz kapcsolódva, ami most történt. ${SLOT_RULE(intimate,{phone,role})} Ne ismételd a korábbi javaslatokat, és Palor korábbi mondatait se.`;
 }
 
 // The speech text of a Szellemprofil: the filled "speech" field, else the older speech text.

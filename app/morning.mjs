@@ -51,7 +51,5 @@ export function installMorning({db,one,all,run,now=()=>new Date()}){
     }
     return {people:list.length,updated,plans};
   }
-  function rewindAfter(time,at){const ids=all('SELECT id FROM day_plans WHERE rewound_at IS NULL AND created_at>?',time).map(r=>r.id);for(const id of ids)run('UPDATE day_plans SET rewound_at=? WHERE id=?',at,id);return ids;}
-  function undoRewind(ids=[]){for(const id of ids)run('UPDATE day_plans SET rewound_at=NULL WHERE id=?',id);}
-  return {due,runFor,planFor,done,rewindAfter,undoRewind};
+  return {due,runFor,planFor,done};
 }

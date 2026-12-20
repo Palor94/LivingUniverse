@@ -1,11 +1,11 @@
 import {confirmBox,undoWindow} from './interactions.js';
 import {anatomyGenerationGuide} from './profile-appearance-guide.js';
-import {normalizeGhostValues,MANUAL_SOURCE} from './ghost-import.js';
+import {normalizeGhostValues,MANUAL_SOURCE,intimateFieldLimits,portraitText,profileTextLimit,preferenceDirections,preferenceWeights,parseTastes} from './ghost-import.js';
 import {t} from './i18n.js';
 import {createProfileAutosave} from './profile-autosave.js';
 // One open group is remembered per browser; profiles start in reading mode.
 const DEFAULT_OPEN_GROUPS=new Set(['Alapok']);
-const INTIMATE_GROUPS=new Set(['Intimitás','Szexuális preferenciák']);
+const INTIMATE_GROUPS=new Set(['Intimitás','Szexuális preferenciák','Intim személyiség','Palorhoz kötődő vágyak','Intim jelzések']);
 const OPEN_KEY='lu-profile-open-group-v2';
 function openGroups(){try{const v=JSON.parse(localStorage.getItem(OPEN_KEY)||'null');return Array.isArray(v)?new Set(v):null;}catch{return null;}}
 function rememberOpen(group,open){try{localStorage.setItem(OPEN_KEY,JSON.stringify(open?[group]:[]));}catch{}}
@@ -30,6 +30,11 @@ export const profileQuestionGuides={
   identity:{question:'Milyen háttértörténete és életútja legyen?',parts:[['background','Családi háttér és felnövekedés'],['education','Tanulmányok, munka és életkörülmények'],['turning_points','Meghatározó élmények és fordulópontok'],['present','Hogyan jutott a jelenlegi helyzetébe?']]},
   personality:{question:'Milyen személyisége és hétköznapi viselkedése legyen?',parts:[['traits','Főbb vonások, erősségek és gyengeségek'],['social','Viselkedése társaságban és közeli kapcsolatokban'],['stress','Konfliktusok és stressz kezelése'],['contradictions','Humor, érzékeny pontok és ellentmondások']]},
   sexuality:{question:'Milyen legyen a szexualitása és az intimitáshoz való viszonya?',parts:[['orientation','Orientáció és önmeghatározás'],['attractions','Megélt vonzalmak és esetleges ambivalencia'],['desire','Libidó és kezdeményezőkészség'],['preferences','Preferenciák, nyitottság és kísérletezés'],['intimacy','Érzelmi közelség, határok és intimitás']]},
+  sexual_role:{question:'Melyik szerepet kedveli általában?',parts:[]},
+  fetishes:{question:'Milyen fétisei vannak?',parts:[]},
+  turn_offs:{question:'Mi szerepel a tiltólistáján?',parts:[]},
+  penis_size:{question:'Mekkora a farka a rögzített adatok szerint?',parts:[]},
+  pubic_hair:{question:'Milyen a fanszőrzete?',parts:[]},
   sexual_penis_use:{question:'Milyen preferenciái vannak a pénisze használatával kapcsolatban?',parts:[]},
   sexual_anal_use:{question:'Milyen preferenciái vannak a végbéltájékát érintően?',parts:[]},
   sexual_tongue_use:{question:'Milyen preferenciái vannak a nyelve használatával kapcsolatban?',parts:[]},
@@ -56,8 +61,70 @@ export function buildProfileGenerationPackage(c,g){
     character_id:c.id,name:c.name,template_version:g.template.version,template:g.template,
     reference_context:{approved_revision_id:c.canon?.id??null,approved_appearance:c.canon?.appearance??'',images_included:false,note:'A csomag képfájlokat nem tartalmaz. Csak ténylegesen megtekintett referencia látható jellemzőire hivatkozz; a kép hiányát ne helyettesítsd feltételezett megfigyeléssel.'},
     required_sections:['identity','personality','sexuality','speech','appearance_summary'].filter(id=>g.template.fields.some(f=>f.id===id)),
-    optional_preference_fields:['sexual_penis_use','sexual_anal_use','sexual_tongue_use','sexual_hand_use'].filter(id=>g.template.fields.some(f=>f.id===id)),
+    optional_preference_fields:['sexual_role','fetishes','turn_offs','sexual_penis_use','sexual_anal_use','sexual_tongue_use','sexual_hand_use'].filter(id=>g.template.fields.some(f=>f.id===id)),
+    optional_short_fields:Object.fromEntries(Object.entries(intimateFieldLimits).filter(([id])=>g.template.fields.some(f=>f.id===id&&f.type==='text'))),
     questions:profileQuestionGuides,legacy:g.legacy,relationships:c.relationships||[],values:g.values
+  };
+}
+// Share the short editor between the profile and proposal review. Preserve
+// pre-existing longer custom values. Reject an oversized paste as a whole,
+// otherwise the browser silently drops the end before autosave runs.
+function portraitPanel(preview,esc){
+  if(!preview?.items)return '';
+  const titles={manual:'Kézi súlyozás',fetish:'Fétislista',description:'Leírásból felismert ízlés'};
+  const sections=Object.entries(titles).map(([source,label])=>{
+    const rows=preview.items.filter(t=>t.source===source);
+    return rows.length?'<p><b>'+label+'</b></p><ul>'+rows.map(t=>'<li>'+[t.tag,t.level,t.direction].filter(Boolean).map(s=>esc(s)).join(' · ')+'</li>').join('')+'</ul>':'';
+  }).join('');
+  return '<details class="panel pf-intimate"><summary>Mit használ a játék? · '+preview.items.length+' preferencia</summary>'+
+    '<div class="pf-portrait-content"><p>'+(preview.direct?'A játék a legutóbbi érvényes szexualitásleírást használja. ':'')+
+    'A felismert ízlés a megfogalmazásból következik. A kézi súlyozás elsőbbséget kap. Tiltott tételek száma '+preview.limits+'.</p>'+
+    (sections||'<p>Nincs külön felismerhető tétel. A saját leírás ettől még alakíthatja a választ.</p>')+'</div></details>';
+}
+function tasteEditor(input){
+  const bar=document.createElement('div'),note=document.createElement('small');
+  bar.className='pf-taste-picker';
+  const tag=document.createElement('input'),add=document.createElement('button');
+  tag.placeholder='Például masszázs';tag.maxLength=60;tag.setAttribute('aria-label','Preferencia neve');
+  bar.append(tag);
+  const select=(label,items,index)=>{
+    const el=document.createElement('select');el.setAttribute('aria-label',label);
+    for(const s of items)el.add(new Option(s,s));el.selectedIndex=index;bar.append(el);return el;
+  };
+  const weight=select('Erősség',preferenceWeights,3),direction=select('Irány',preferenceDirections,3);
+  add.type='button';add.textContent='Tétel hozzáadása';bar.append(add);
+  note.setAttribute('role','status');input.rows=4;input.before(bar,note);
+  const check=()=>{
+    const {errors,rows}=parseTastes(input.value);
+    note.textContent=errors.length?'Javítsd a hibás vagy ismételt tételt. Sorok: '+errors.join(', '):rows.length+' tétel · az alábbi sorok közvetlenül szerkeszthetők.';
+  };
+  input.addEventListener('input',check);queueMicrotask(check);
+  add.onclick=()=>{
+    const name=tag.value.trim(),value=[input.value.trim(),[name,weight.value,direction.value].join(' | ')].filter(Boolean).join('\n');
+    if(!name||parseTastes(value).errors.length||value.length>input.maxLength){
+      note.textContent='Adj meg egy rövid, egyedi nevet vessző, pontosvessző és függőleges vonal nélkül. Ellenőrizd a sorokat és a karakterkorlátot.';tag.focus();return;
+    }
+    input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));tag.value='';tag.focus();
+  };
+  tag.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click();}};
+}
+function setupShortField(input,field){
+  if(field.type!=='text'||!Object.hasOwn(intimateFieldLimits,field.id)&&!Object.hasOwn(portraitText,field.id))return;
+  const limit=profileTextLimit(field.id),hint=document.createElement('small');
+  input.maxLength=limit;
+  hint.id=(input.id||'wizard-answer')+'-help';
+  hint.textContent=field.guidance||'Legfeljebb '+limit+' karakter.';
+  input.setAttribute('aria-describedby',hint.id);
+  input.before(hint);
+  if(field.id==='weighted_tastes')tasteEditor(input);
+  input.onpaste=event=>{
+    const text=event.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n');
+    if(text&&input.value.length-(input.selectionEnd-input.selectionStart)+text.length>limit){
+      event.preventDefault();
+      input.setCustomValidity('A beillesztés nem fér el. Legfeljebb '+limit+' karaktert adhatsz meg.');
+      input.reportValidity();
+      input.setCustomValidity('');
+    }
   };
 }
 // Accept both the complete model response and a standalone values object.
@@ -117,9 +184,10 @@ export function installGhostProfile({$,esc,api,action,toast}){
     if(pendingHost)pendingHost.innerHTML=pendingHtml;
     const filledCount=fields.filter(filled).length;
     host.innerHTML=`${pendingHost?'':pendingHtml}<div class="pf-view-controls"><span>${t('pf.completion',{percent:Math.round(filledCount/fields.length*100),filled:filledCount,total:fields.length})}</span><button type="button" id="ghost-edit"${editing?' hidden':''}>${t('common.edit')}</button><button type="button" id="ghost-read"${editing?'':' hidden'}>${t('pf.readMode')}</button><label>${t('pf.filterLabel')}<select id="ghost-filter"><option value="all">${t('pf.filterAll')}</option><option value="hypothesis">${t('pf.filterHypotheses')}</option><option value="empty">${t('pf.filterEmpty')}</option></select></label></div><nav class="pf-nav" aria-label="Profilrészek">${groups.map((group,i)=>`<button type="button" data-jump="${i}" class="${INTIMATE_GROUPS.has(group)?'pf-intimate':''}">${esc(group)}</button>`).join('')}</nav>
-<section id="ghost-overview" class="profile-overview"${editing?' hidden':''}>${readGroups}</section><form id="ghost-form" class="pf-form"${editing?'':' hidden'}>${groups.map(groupHtml).join('')}<div class="pf-savebar" hidden><span id="pf-dirty"></span><button type="button" id="pf-discard">Elvetés</button><button class="primary">Mentés</button></div></form>
+<section id="ghost-overview" class="profile-overview"${editing?' hidden':''}>${portraitPanel(g.intimate_preview,esc)}${readGroups}</section><form id="ghost-form" class="pf-form"${editing?'':' hidden'}>${groups.map(groupHtml).join('')}<div class="pf-savebar" hidden><span id="pf-dirty"></span><button type="button" id="pf-discard">Elvetés</button><button class="primary">Mentés</button></div></form>
 <details class="panel pf-tools"><summary>AI-eszközök és javaslatok előzménye</summary><div class="actions"><button type="button" id="ghost-legacy">Meglévő szövegek átvételének javaslata</button><button type="button" id="ghost-export">Teljes profilgenerálási csomag letöltése</button><button type="button" id="ghost-empty-template">Üres profilsablon letöltése</button></div><details><summary>AI-javaslat betöltése</summary><label>Modell / forrás<input id="ghost-model" placeholder="Például ChatGPT, Grok vagy szerző"></label><label>JSON-fájl feltöltése<input id="ghost-file" type="file" accept=".json,application/json"></label><p id="ghost-file-status" role="status" aria-live="polite"></p><label>Vagy JSON-szöveg beillesztése<textarea id="ghost-import" rows="8" placeholder='{"values":{…}}'></textarea></label><button type="button" id="ghost-load">Javaslat betöltése</button></details><h3>Javaslatok</h3>${g.proposals.slice().reverse().map(p=>`<details><summary>${esc(p.model)} · ${esc(({pending:'Jóváhagyásra vár',accepted:'Elfogadva',rejected:'Elutasítva',superseded:'Összefésülve új javaslatba'})[p.status]||p.status)} · ${esc(p.at)}</summary><pre class="prose">${esc(JSON.stringify(p.values,null,2))}</pre>${p.status==='pending'?`<button type="button" data-review="${p.id}">Áttekintés kérdésenként</button><button type="button" data-reject="${p.id}">Elutasítás</button>`:''}</details>`).join('')||'<p>Még nincs javaslat.</p>'}<p>Elfogadott verzió: ${g.version}. Korábbi változatok: ${g.history.length}.</p><div class="actions"><button type="button" id="ghost-history">Teljes előzmény letöltése</button><select id="ghost-restore-version" aria-label="Korábbi verzió"><option value="">Korábbi verzió…</option>${g.history.filter(h=>Object.keys(h.values).length).map(h=>`<option value="${h.version}">${h.version}. verzió</option>`).join('')}</select><button type="button" id="ghost-restore">Visszaállítási javaslat</button></div></details>`;
     const form=host.querySelector('#ghost-form'),bar=form.querySelector('.pf-savebar');
+    for(const input of form.querySelectorAll('textarea[data-value]'))setupShortField(input,byId.get(input.closest('[data-ghost]').dataset.ghost));
     const inputs=[...form.querySelectorAll('[data-value]')];for(const input of form.querySelectorAll('[data-value],[data-kind],[data-visibility]'))input.dataset.initial=input.value;
     const changed=()=>inputs.filter(input=>input.value!==input.dataset.initial||[...input.closest('[data-ghost]').querySelectorAll('[data-kind],[data-visibility]')].some(meta=>meta.value!==meta.dataset.initial));
     const collect=()=>Object.fromEntries(changed().map(input=>{const f=byId.get(input.closest('[data-ghost]').dataset.ghost),raw=input.value;
@@ -301,6 +369,7 @@ export function openGhostWizard({character,proposal,profile,esc,api,base,onSaved
     }else{
       const f=fields[state.index],a=state.answers[f.id],e=a?.entry||proposal.values[f.id],current=profile.values[f.id];
       $('#wizard-body').innerHTML=`<p class="ghost-wizard-group">${esc(f.group)}</p><h2 id="ghost-question-title" tabindex="-1">${esc(profileQuestionGuides[f.id]?.question||f.label+' — így legyen?')}</h2><p>A javaslatot elfogadhatod, átírhatod vagy kihagyhatod. Az ismeretlen adat maradhat üres.</p>${current?`<details><summary>Jelenleg elfogadott érték</summary><p class="ghost-wizard-text">${esc(current.value??'Ismeretlen')}</p></details>`:''}<label>Javasolt válasz${f.type==='scale'?`<input data-answer type="number" min="0" max="${f.max}" step="any" value="${esc(e.value)}" placeholder="Ismeretlen (0–${f.max})">`:`<textarea data-answer rows="5">${esc(e.value)}</textarea>`}</label>${profileQuestionGuides[f.id]?.parts.length?`<details><summary>Főbb kérdések részletesebben</summary><p>A fenti javaslatot itt is kiegészítheted. A kitöltött válaszok a jóváhagyott profilszöveg részei lesznek.</p>${profileQuestionGuides[f.id].parts.map(([id,label])=>`<label>${esc(label)}<textarea data-narrative="${id}" rows="2" maxlength="4000">${esc(a?.narrative?.[id]||'')}</textarea></label>`).join('')}</details>`:''}${f.guidance?`<details><summary>Közös sablon kitöltési útmutatója</summary><p class="prose">${esc(f.guidance)}</p></details>`:''}${f.id==='anatomy'?`<details open><summary>Intim anatómia és méretek · opcionális</summary><p>Csak ismert vagy általad megadott adatok. Az üres mezőket nem töltjük ki találgatással.</p>${anatomy.map(([id,label])=>`<label>${label}<input data-anatomy="${id}" maxlength="1000" value="${esc(a?.anatomy?.[id]||'')}" placeholder="Ismeretlen / nincs megadva"></label>`).join('')}</details>`:''}<label>Mit jelent ez a karakternél?<textarea id="wizard-interpretation" maxlength="4000" rows="2">${esc(e.interpretation)}</textarea></label><details><summary>Forrás és tudáshatár · ${esc(names[e.kind]||e.kind)} · ${e.visibility==='public'?'Nyilvános':'Csak szerző'}</summary><label>Állítás típusa<select id="wizard-kind">${Object.entries(names).map(([id,label])=>`<option value="${id}" ${e.kind===id?'selected':''}>${label}</option>`).join('')}</select></label><label>Forrás<input id="wizard-source" maxlength="4000" value="${esc(e.source)}"></label><label>Ki tudhat róla?<select id="wizard-visibility"><option value="creator">Csak szerző</option><option value="public" ${e.visibility==='public'?'selected':''}>Nyilvános világbeli adat</option></select></label></details><div class="ghost-wizard-actions"><button type="button" id="wizard-back" ${state.index===0?'disabled':''}>Vissza</button><button type="button" id="wizard-skip">Kihagyom</button><button type="button" id="wizard-accept" class="primary">${state.index===fields.length-1?'Elfogadom · összefoglaló':'Elfogadom · következő'}</button><button type="button" id="wizard-summary">Összefoglaló</button></div><p class="ghost-wizard-hint">Még nem mentünk profiladatot. Bezárás után ugyanebben a böngészőlapban folytathatod.</p>`;
+      setupShortField($('[data-answer]'),f);
       const advance=accept=>{const invalid=dialog.querySelector(':invalid');if(invalid){invalid.reportValidity();return;}capture();state.answers[f.id].accept=accept;if(state.index+1===fields.length)state.summary=true;else state.index++;store();draw();};
       $('#wizard-accept').onclick=()=>advance(true);$('#wizard-skip').onclick=()=>{capture();state.answers[f.id].accept=false;if(state.index+1===fields.length)state.summary=true;else state.index++;store();draw();};
       $('#wizard-back').onclick=()=>{capture();state.index--;store();draw();};$('#wizard-summary').onclick=()=>{capture();state.summary=true;store();draw();};

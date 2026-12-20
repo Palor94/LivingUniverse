@@ -13,7 +13,7 @@ const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',vi
 test('a week of positions follows appointment > event > schedule > place, with reasons; gaps are listed',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-where-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   let now=new Date('2026-11-16T10:00:00');const requests=[];
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(r=>{requests.push(r);return {reply:'Szia!'};}),worldClock:()=>now});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(r=>{requests.push(r);return {reply:'Szia!'};}),worldClock:()=>now});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};

@@ -8,10 +8,10 @@ const args=process.argv.slice(2);if(args.some(a=>!['--enable','--preview'].inclu
 const mcpFile=process.env.LU_MCP_CONFIG||path.join(process.env.LOCALAPPDATA,'LivingUniverse','mcp-config.json');
 const mcp=JSON.parse(await fs.readFile(mcpFile,'utf8')),dataDir=path.dirname(mcp.database);
 if(!(await fs.stat(mcp.database)).isFile())throw Error('Existing catalogue required. No replacement will be created.');
-const mobile=JSON.parse(await fs.readFile(path.join(dataDir,'mobile-access.json'),'utf8'));
+const access=JSON.parse(await fs.readFile(path.join(dataDir,'private-access.json'),'utf8'));
 const writes=JSON.parse(await fs.readFile(mcp.writeConfig,'utf8'));
-if(mobile.enabled!==true||writes.enabled!==true||writes.origin!==mobile.origin||writes.login!==mobile.login.toLowerCase())throw Error('The existing private mobile editor and authenticated write configuration must match.');
-const privateUrl=new URL(mobile.origin);if(privateUrl.protocol!=='https:'||!privateUrl.hostname.endsWith('.ts.net')||privateUrl.port)throw Error('Use the existing private Tailscale origin.');
+if(access.enabled!==true||writes.enabled!==true||writes.origin!==access.origin||writes.login!==access.login.toLowerCase())throw Error('The existing private approval service and authenticated write configuration must match.');
+const privateUrl=new URL(access.origin);if(privateUrl.protocol!=='https:'||!privateUrl.hostname.endsWith('.ts.net')||privateUrl.port)throw Error('Use the existing private Tailscale origin.');
 const publicUrl=new URL(privateUrl);publicUrl.port='8443';
 const file=process.env.LU_GROK_CONFIG||path.join(dataDir,'grok-gateway.json'),runtime=path.join(dataDir,'grok-runtime');
 const plan={enabled:true,public_origin:publicUrl.origin,private_origin:privateUrl.origin,port:4320,redirect_hosts:['grok.com','www.cursor.com'],state_file:path.join(runtime,'oauth-state.json')};

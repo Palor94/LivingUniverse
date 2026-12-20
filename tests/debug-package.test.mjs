@@ -15,13 +15,12 @@ import {changeRisk} from '../ops/test.mjs';
 import {seededRandom} from '../ops/sandbox.mjs';
 import {createTrail,controlLabel} from '../app/public/debug-trail.js';
 import {weeklyMarkdown} from '../app/weekly-report.mjs';
-import {isPlayRoute} from '../app/mobile.mjs';
 
 test('request ids, steps, statistics, connector, weekly report and bug reports',async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-debug-'));let app;
   const launched=[];
   try{
-    app=await createApp({root:temp,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,imageGeneration:{},
+    app=await createApp({root:temp,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,imageGeneration:{},
       diagnosticsDir:path.join(temp,'diag'),sandboxLauncher:async name=>{launched.push(name);return {started:true,url:'http://127.0.0.1:4330'};}});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const origin='http://127.0.0.1:'+app.server.address().port;
@@ -155,11 +154,9 @@ test('B7 counts tasks across the bounded trail and reload; debugger clicks and c
     assert.equal(trail.finishTask(),null);
     assert.equal(trail.measurements()[0].saved,undefined);trail.taskSaved(record.id);
     assert.equal(trail.measurements()[0].saved,true);
-    assert.equal(trail.startTask('other','phone'),true);trail.cancelTask();
+    assert.equal(trail.startTask('other','phone'),false);
+    assert.equal(trail.startTask('other'),true);trail.cancelTask();
     assert.equal(trail.measurements().length,1);
     assert.equal(trail.activeTask(),null);assert.equal(trail.startTask('private text'),false);
-    assert.equal(isPlayRoute('/api/dev/ux-measurements','POST'),true);
-    assert.equal(isPlayRoute('/api/dev/ux-measurements','GET'),false);
-    assert.equal(isPlayRoute('/api/dev/weekly','GET'),false);
   }finally{globalThis.sessionStorage=old;}
 });

@@ -1,6 +1,7 @@
 // Phone threads, the journal and Palor's relationship list for play mode (split from
 // play-mode.mjs, 2026-11-11).
 import {SLOTS,LEVELS} from '../world-common.mjs';
+import {createJournal} from './journal.mjs';
 
 export function createPlayRecords({one,all,run,w,director,playSettings,iso,clock=null}){
   // Phone: one thread per contact, mixing his messages and phone conversations, oldest first.
@@ -23,25 +24,6 @@ export function createPlayRecords({one,all,run,w,director,playSettings,iso,clock
     run('UPDATE world_messages SET read_at=? WHERE read_at IS NULL AND rewound_at IS NULL AND from_character_id=?',iso(),cid);
     return items.sort((a,b)=>a.at.localeCompare(b.at));
   }
-  // Journal with pictures: the newest 40 story events get the picture that fits them best
-  // (all of the event's people in it, at that place, at the event's level of intimacy).
-  async function journalWithMedia(){
-    const j=journal();
-    for(const e of j.events.slice(0,40)){
-      if(e.status==='proposed')continue;
-      const row=one('SELECT id,title,summary,payload_json FROM world_events WHERE id=?',e.id);
-      try{e.media=row?await director.forEvent(row):null;}catch{e.media=null;}
-    }
-    return j;
-  }
-  // Journal: the world's recent story (newest first), with pending serious decisions.
-  function journal(){
-    const names=new Map(all('SELECT id,name FROM characters').map(c=>[c.id,c.name])),adult=playSettings().adult;
-    return {events:all("SELECT id,world_day,kind,status,title,summary,payload_json FROM world_events WHERE rewound_at IS NULL AND status<>'refused' ORDER BY world_day DESC,created_at DESC,rowid DESC LIMIT 80").map(e=>{const p=JSON.parse(e.payload_json);
-      // With adult content off, intimate moments stay in the story but without details.
-      const hide=p.intimate&&!adult;
-      return {id:e.id,world_day:e.world_day,slot:SLOTS.find(s=>s.id===p.slot)?.label||(p.slot==='nap'?'egész nap':''),kind:e.kind,status:e.status,title:hide?'Intim pillanat':e.title,summary:hide?'(A részletek rejtve, mert a felnőtt tartalom ki van kapcsolva.)':e.summary,intimate:!!p.intimate,with_palor:!!p.with_palor,characters:(p.character_ids||[]).map(id=>names.get(id)||'?')};})};
-  }
   // Relationships from Palor's side of the story: who he knows, how they stand.
   function relationships(){
     const pid=w.palor()?.id;if(!pid)return {people:[]};
@@ -57,5 +39,5 @@ export function createPlayRecords({one,all,run,w,director,playSettings,iso,clock
     return {people,labels:LEVELS};
   }
   function markMessagesRead(){run('UPDATE world_messages SET read_at=? WHERE read_at IS NULL AND rewound_at IS NULL',iso());return {ok:true};}
-  return {phoneContacts,phoneThread,journalWithMedia,journal,relationships,markMessagesRead};
+  return {phoneContacts,phoneThread,relationships,markMessagesRead,...createJournal({one,all,w,director,playSettings})};
 }

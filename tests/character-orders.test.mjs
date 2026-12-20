@@ -29,7 +29,7 @@ test('Szereplőgyár: one form, Grok profile accepted and checked, avatars and g
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-orders-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});await fs.mkdir(dataDir,{recursive:true});
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null,identityAnalyser:fakeAnalyser});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null,identityAnalyser:fakeAnalyser});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -73,7 +73,7 @@ test('Szereplőgyár: one form, Grok profile accepted and checked, avatars and g
   assert.equal(first.status,'accepted');assert.equal(first.character_order.profile_complete,false);assert.ok(first.character_order.missing_fields.length>30);
   // The rest: every field filled with real text (scales with a number in range).
   g=await ghost();
-  const all={};for(const f of g.template.fields){if(['birth_date','origin'].includes(f.id))continue;all[f.id]=entry(f,f.type==='scale'?(f.min??1):f.id==='gender'?'férfi, egyértelműen férfiként azonosítja magát':'Részletes, valódi szöveg a(z) '+f.id+' mezőhöz.');}
+  const all={};for(const f of g.template.fields){if(['birth_date','origin'].includes(f.id))continue;all[f.id]=entry(f,f.type==='scale'?(f.min??1):f.id==='weighted_tastes'?'masszázs | kedveli | adni':f.id==='gender'?'férfi, egyértelműen férfiként azonosítja magát':'Részletes, valódi szöveg a(z) '+f.id+' mezőhöz.');}
   const second=(await mcp('propose',{character_id:cid,expected_version:g.version,template_version:g.template.version,profile_version:g.profile_version,values:all,model:'Grok'},'/api/mcp-ghost')).data;
   assert.equal(second.character_order.profile_complete,true,JSON.stringify(second.character_order||second).slice(0,400));
 

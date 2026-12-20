@@ -15,7 +15,7 @@ test('schedules: grid save drives where he is; proposal only from his text and k
   const provider=createMockProvider(req=>{if(req.system.includes('heti napirendjét javasolod')){asked.push(req);
       return {cells:[{day:2,slot:'este',place:'Edzőterem',why:'kedd esténként edz'},{day:3,slot:'este',place:'Kitalált Bár',why:'x'},{day:9,slot:'este',place:'Edzőterem'}]};}
     return {};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-17T19:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-17T19:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -36,7 +36,7 @@ test('schedules: grid save drives where he is; proposal only from his text and k
   g=(await call('/api/play/schedules/'+a.id+'/propose',{})).data;
   assert.match(asked[0].user,/HETI RUTIN:\nKedd esténként edzeni jár\./);assert.match(asked[0].user,/ISMERT HELYEI: Aladár háza, Edzőterem/);
   assert.deepEqual(g.proposal.grid,{'2|este':cell(gym)});assert.deepEqual(g.grid,{'2|este':cell(pub),'4|este':cell(pub)});
-  g=(await call('/api/play/schedules/'+a.id+'/proposal/accept',{})).data;assert.deepEqual(g.grid,{'2|este':cell(gym)});assert.equal(g.proposal,null);
+  g=(await call('/api/play/schedules/'+a.id+'/proposal/accept',{expected_proposal:g.proposal.version})).data;assert.deepEqual(g.grid,{'2|este':cell(gym)});assert.equal(g.proposal,null);
   ev=(await call('/api/play/whereabouts')).data.slots[2].people.find(p=>p.id===a.id);assert.equal(ev.location_id,gym);
   g=(await call('/api/play/schedules/'+a.id+'/undo',{})).data;assert.deepEqual(g.grid,{'2|este':cell(pub),'4|este':cell(pub)});
   assert.equal((await call('/api/play/schedules/'+a.id+'/proposal/reject',{})).status,409);

@@ -14,7 +14,7 @@ test('A22 sends the original File once, reports real byte progress and retains u
  await assert.rejects(uploadImage({url:'/',file:{...file,size:21*1024*1024},XHR}));assert.equal(requests.length,2);
 });
 test('A22 binary background and scene uploads preserve decoded original bytes and deduplicate repeated files',async t=>{
- const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-binary-upload-')),root=path.join(temp,'media');await fs.mkdir(root);const app=await createApp({root,dataDir:path.join(temp,'data'),mobile:null});t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+app.server.address().port;
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-binary-upload-')),root=path.join(temp,'media');await fs.mkdir(root);const app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:null});t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+app.server.address().port;
  const json=async(route,body)=>(await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
  const location=await json('/api/locations',{name:'Synthetic upload room',kind:'tag'}),character=await json('/api/characters',{name:'Synthetic upload man'});
  const upload=async(route,bytes=png,type='image/png')=>{const response=await fetch(base+route,{method:'POST',headers:{'Content-Type':type,'X-LU-Filename':encodeURIComponent('teszt.png')},body:bytes});return {status:response.status,value:await response.json()};};

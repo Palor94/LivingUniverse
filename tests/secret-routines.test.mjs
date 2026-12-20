@@ -1,4 +1,4 @@
-// 2026-11-22: secret routines – Palor catches him there once; the discovery is remembered, shown, rewindable.
+// 2026-11-22: secret routines – Palor catches him there once; the discovery is remembered, shown.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {promises as fs} from 'node:fs';
@@ -9,14 +9,14 @@ import {createMockProvider} from '../app/world-ai.mjs';
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',visibility:'creator'});
 
-test('secret routine: caught the first time Palor finds him there, then Palor knows; others unaffected; rewind undoes it',async t=>{
+test('secret routine: caught the first time Palor finds him there, then Palor knows; others unaffected',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-sec-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   const requests=[];let now=new Date('2026-11-10T09:00:00');
   const provider=createMockProvider(req=>{requests.push(req);
     if(req.system.includes('Egy beszélgetést foglalsz össze'))return {title:'x',summary:'x',character_memory:'x',level_delta:0,mentioned_places:['Kocsma']};
     return {reply:'Szia!'};});
   // This fixture injects logical game days; real-time break capping is tested separately.
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -50,8 +50,4 @@ test('secret routine: caught the first time Palor finds him there, then Palor kn
   assert.doesNotMatch(u,/RAJTAKAPOTT/);assert.match(u,/PALOR TUDJA RÓLAD \(korábban rajtakapott\): egy nős férfival találkozik titokban/);
   await call(`/api/play/conversations/${talk.id}/end`,{});
   assert.equal(app.db.prepare('SELECT count(*) n FROM secret_discoveries').get().n,1);
-  // Rewind takes the discovery back.
-  const ids=app.worldEngine.internals.secretDiscoveries.rewindAfter('2026-01-01T00:00:00Z',new Date().toISOString());assert.equal(ids.length,1);
-  now=new Date('2026-11-24T09:00:00');
-  talk=(await call('/api/play/talk',{character_id:a.id,text:'Szia!'})).data;assert.match(requests.at(-1).user,/RAJTAKAPOTT/,'caught again after rewind');
 });

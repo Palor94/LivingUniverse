@@ -79,10 +79,10 @@ test('Grok type alias and unknown text values import without invented metadata; 
 test('private ghost review supports authenticated uploads and explicit field decisions; unauthorized and cross-site writes fail',async t=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'lu-ghost-review-')),root=path.join(dir,'media');await mkdir(root);
  const origin='https://fixture.example.ts.net',login='creator@example.test';
- const app=await createApp({root,dataDir:path.join(dir,'data'),mobile:{enabled:true,origin,login},mcpWrites:null});
+ const app=await createApp({root,dataDir:path.join(dir,'data'),privateAccess:{enabled:true,origin,login},mcpWrites:null});
  t.after(async()=>{await app.close();await rm(dir,{recursive:true,force:true});});
- await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.mobileServer.listen(0,'127.0.0.1',r));
- const local='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.mobileServer.address().port;
+ await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.privateServer.listen(0,'127.0.0.1',r));
+ const local='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.privateServer.address().port;
  const c=await (await fetch(local+'/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Synthetic review'})})).json();
  const route='/api/characters/'+c.id+'/ghost',headers={'Tailscale-User-Login':login};
  assert.equal((await fetch(remote+'/ghost-profile/'+c.id)).status,403);
@@ -107,7 +107,7 @@ test('private ghost review supports authenticated uploads and explicit field dec
 test('ghost profile: shared template, preserved legacy/canon, explicit review, stale conflict, export/restore and private MCP projection',async t=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'lu-ghost-')),root=path.join(dir,'media');await mkdir(root);
  const apps=[];t.after(async()=>{for(const app of apps)await app.close();await rm(dir,{recursive:true,force:true});});
- async function start(name){const app=await createApp({root,dataDir:path.join(dir,name),mobile:{enabled:false},mcpWrites:null});apps.push(app);await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;return {app,async req(p,body,method=body?'POST':'GET'){const r=await fetch(base+p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};}};}
+ async function start(name){const app=await createApp({root,dataDir:path.join(dir,name),privateAccess:{enabled:false},mcpWrites:null});apps.push(app);await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;return {app,async req(p,body,method=body?'POST':'GET'){const r=await fetch(base+p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};}};}
  const f=await start('first'),req=f.req;
  const a=(await req('/api/characters',{name:'Synthetic A'})).data,b=(await req('/api/characters',{name:'Synthetic B'})).data;
  await req('/api/characters/'+a.id,{...a,biography:'Keep exact original.',personality:'Existing personality',speech_style:'Original example'},'PUT');

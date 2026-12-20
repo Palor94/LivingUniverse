@@ -19,7 +19,7 @@ test('scene guests: a new man joins a 1:1 scene, speaks in the reply, the narrat
     if(req.system.includes('összefoglal'))return {title:'Találkozás',summary:'Beszélgettek.'};
     return {reply:'Szia!',guests:[{name:'Vendel',text:'*bólint* Jó estét.'},{name:'Senki',text:'nem szerepel'}],choices:['a','b','c'],intimate:replyIntimate};});
   let replyIntimate=false;
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -78,13 +78,15 @@ test('scene guests: a new man joins a 1:1 scene, speaks in the reply, the narrat
     try{
       guestName='Teszt Vendel';
       guestName='Teszt Ödön';v=(await call('/api/play/guests',{conversation_id:v.id,portrait:true})).data;
-      for(let i=0;i<40&&app.db.prepare("SELECT bare_status s FROM play_guests WHERE name='Teszt Ödön'").get().s==='pending';i++)await new Promise(r=>setTimeout(r,25));
+      for(let i=0;i<40&&app.db.prepare("SELECT intimate_status s FROM play_guests WHERE name='Teszt Ödön'").get().s==='pending';i++)await new Promise(r=>setTimeout(r,25));
     }finally{globalThis.fetch=realFetch;delete process.env.OPENAI_API_KEY;}
-    assert.deepEqual(openai.map(o=>o.url.split('/').at(-1)),['generations','edits']);
+    assert.deepEqual(openai.map(o=>o.url.split('/').at(-1)),['generations','edits','edits']);
     assert.match(openai[0].body.prompt,/fully clothed/);assert.match(openai[1].body.prompt,/shirtless/);assert.equal(openai[1].body.images.length,1);
     v=(await call('/api/play/conversations/'+v.id)).data;
-    const odon=v.guests.find(g=>g.name==='Teszt Ödön');assert.deepEqual([odon.image,odon.bare],['done','done']);
-    for(const q of ['','?bare=1']){const r=await fetch(origin+`/api/play/guests/${odon.id}/image${q}`);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/jpeg');}
+    const odon=v.guests.find(g=>g.name==='Teszt Ödön');assert.deepEqual([odon.image,odon.bare,odon.intimate],['done','done','done']);
+    assert.match(openai[2].body.prompt,/well below the navel/);assert.match(openai[2].body.prompt,/No waistband/);assert.match(openai[2].body.prompt,/without changing his build or adding muscles/);assert.equal(openai[2].body.images[0].image_url,'data:image/jpeg;base64,'+jpeg.toString('base64'));
+    const canonBefore=app.db.prepare('SELECT COUNT(*) n FROM canon').get().n;
+    for(const q of ['','?bare=1','?intimate=1']){const r=await fetch(origin+`/api/play/guests/${odon.id}/image${q}`);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/jpeg');}
     // A guest without a shirtless picture (older guest, or a failed edit) gets one on request:
     // one edit of his dressed picture.
     app.db.prepare("UPDATE play_guests SET bare_status='failed',bare_file=NULL WHERE id=?").run(odon.id);
@@ -99,16 +101,16 @@ test('scene guests: a new man joins a 1:1 scene, speaks in the reply, the narrat
     process.env.OPENAI_API_KEY='test-key';openai.length=0;
     globalThis.fetch=async(url,opts)=>{if(String(url).startsWith('https://api.openai.com/')){openai.push({url:String(url),body:JSON.parse(opts.body)});return new Response(JSON.stringify({data:[{b64_json:jpeg.toString('base64')}]}),{status:200});}return realFetch(url,opts);};
     try{await call(`/api/play/guests/${odon.id}/pictures`,{});
-      for(let i=0;i<40&&app.db.prepare('SELECT bare_status s FROM play_guests WHERE id=?').get(odon.id).s==='pending';i++)await new Promise(r=>setTimeout(r,25));}
+      for(let i=0;i<40&&app.db.prepare('SELECT intimate_status s FROM play_guests WHERE id=?').get(odon.id).s==='pending';i++)await new Promise(r=>setTimeout(r,25));}
     finally{globalThis.fetch=realFetch;delete process.env.OPENAI_API_KEY;}
-    assert.deepEqual(openai.map(o=>[o.url.split('/').at(-1),o.body.size]),[['generations','1024x1536'],['edits','1024x1536']]);
-    for(const o of openai)assert.match(o.body.prompt,/no waistband, belt or trousers visible[\s\S]*background/);
+    assert.deepEqual(openai.map(o=>[o.url.split('/').at(-1),o.body.size]),[['generations','1024x1536'],['edits','1024x1536'],['edits','1024x1536']]);
+    for(const o of openai.slice(0,2))assert.match(o.body.prompt,/no waistband, belt or trousers visible[\s\S]*background/);
     assert.match(openai[0].body.prompt,/A man in hunting clothes/,'the stored picture description is reused');
     assert.equal((await call('/api/play/guests',{conversation_id:v.id})).status,409,'at most two guests');
     // Save: a real male character with the description as working text, both pictures in his
     // folder; twice is the same.
-    const so=(await call(`/api/play/guests/${odon.id}/save`,{})).data;assert.equal(so.saved.pictures.length,2);
-    assert.deepEqual((await fs.readdir(path.join(root,'10_CHARACTERS','Teszt Ödön'))).map(f=>f.split(' - ')[1]).sort(),['félmeztelen','profilkép']);
+    const so=(await call(`/api/play/guests/${odon.id}/save`,{})).data;assert.equal(so.saved.pictures.length,3);
+    assert.deepEqual((await fs.readdir(path.join(root,'10_CHARACTERS','Teszt Ödön'))).map(f=>f.split(' - ')[1]).sort(),['félmeztelen','intim','profilkép']);
     const gid=v.guests.find(g=>g.name==='Teszt Vendel').id;
     const s=(await call(`/api/play/guests/${gid}/save`,{})).data;assert.equal(s.saved.name,'Teszt Vendel');assert.deepEqual(s.saved.pictures,[]);
     const row=app.db.prepare("SELECT biography,appearance FROM characters WHERE name='Teszt Vendel'").get();assert.equal(row.biography,'Nem: férfi.');assert.match(row.appearance,/vadászruhában/);
@@ -118,10 +120,20 @@ test('scene guests: a new man joins a 1:1 scene, speaks in the reply, the narrat
     // Without a key nothing is called and both pictures fail quietly.
     guestName='Teszt Zoltán';v=(await call('/api/play/guests',{conversation_id:v.id,portrait:true})).data;
     for(let i=0;i<20&&app.db.prepare("SELECT image_status s FROM play_guests WHERE name='Teszt Zoltán'").get().s==='pending';i++)await new Promise(r=>setTimeout(r,25));
-    const z=(await call('/api/play/conversations/'+v.id)).data.guests.find(g=>g.name==='Teszt Zoltán');assert.deepEqual([z.image,z.bare],['failed','failed']);
+    const z=(await call('/api/play/conversations/'+v.id)).data.guests.find(g=>g.name==='Teszt Zoltán');assert.deepEqual([z.image,z.bare,z.intimate],['failed','failed','failed']);
+    assert.equal(app.db.prepare('SELECT COUNT(*) n FROM canon').get().n,canonBefore);
     assert.equal((await call(`/api/play/guests/${z.id}/shirtless`,{})).status,409,'no shirtless picture without a dressed one');
+    // An explicitly requested missing intimate image gets one attempt; a refusal stays failed.
+    app.db.prepare("UPDATE play_guests SET intimate_status='off',intimate_file=NULL WHERE id=?").run(odon.id);
+    process.env.OPENAI_API_KEY='test-key';openai.length=0;
+    globalThis.fetch=async(url,opts)=>{if(String(url).startsWith('https://api.openai.com/')){openai.push({url:String(url),body:JSON.parse(opts.body)});return new Response('{}',{status:400});}return realFetch(url,opts);};
+    try{await call(`/api/play/guests/${odon.id}/intimate`,{});
+      for(let i=0;i<40&&app.db.prepare('SELECT intimate_status s FROM play_guests WHERE id=?').get(odon.id).s==='pending';i++)await new Promise(r=>setTimeout(r,25));}
+    finally{globalThis.fetch=realFetch;delete process.env.OPENAI_API_KEY;}
+    assert.equal(openai.length,1);assert.equal(app.db.prepare('SELECT intimate_status s FROM play_guests WHERE id=?').get(odon.id).s,'failed');
+    assert.equal((await fetch(origin+`/api/play/guests/${odon.id}/image?intimate=1`)).status,404);
     // Sogni is explicitly selected, so missing/unavailable Sogni never falls back to OpenAI.
     await call('/api/play/settings',{guest_image_provider:'sogni'});assert.equal((await call('/api/play/settings',{guest_image_provider:'unknown'})).status,400);
-    assert.equal((await call(`/api/play/guests/${odon.id}/pictures`,{})).status,409);assert.equal((await call(`/api/play/guests/${odon.id}/shirtless`,{})).status,409);
+    assert.equal((await call(`/api/play/guests/${odon.id}/intimate`,{})).status,409);assert.equal((await call(`/api/play/guests/${odon.id}/pictures`,{})).status,409);assert.equal((await call(`/api/play/guests/${odon.id}/shirtless`,{})).status,409);
   }finally{await app.close?.();app.server.close();if(savedKey!==undefined)process.env.OPENAI_API_KEY=savedKey;}
 });

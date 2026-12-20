@@ -16,7 +16,7 @@ test('missing report offers page-scoped selection and requires preview before re
 });
 
 test('missing cleanup is recoverable, page-selection scoped, revalidated and protects canon, moved and unavailable media',async()=>{
-  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-missing-cleanup-')),root=path.join(temp,'media');await fs.mkdir(root);const app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-missing-cleanup-')),root=path.join(temp,'media');await fs.mkdir(root);const app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;
   async function request(route,body,headers={}){const r=await fetch(base+route,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined});return{status:r.status,data:await r.json()};}
   async function call(...args){const r=await request(...args);assert(r.status<300,JSON.stringify(r));return r.data;}
   try{

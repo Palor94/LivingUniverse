@@ -12,14 +12,19 @@ import {pathToFileURL} from 'node:url';
 import {installWorldReview} from './world-review.mjs';
 import {reviewDigest} from './world-review-fields.mjs';
 import {VISION_TAG_MODEL,buildTagDisclosure} from './vision-engine.mjs';
+import {recordsFromLocalReport} from './local-media-analysis.mjs';
 
 export function recordsFromReport(report,relativePath){
+  if(report?.kind==='local-media-analysis-result')return recordsFromLocalReport(report,relativePath);
   if(report?.kind!=='vision-tag-trial-result'||!Array.isArray(report.results))throw Object.assign(Error('INVALID_REPORT'),{code:'INVALID_REPORT'});
-  const manifest={kind:'vision-tag-trial-import',method:report.method,provider:{model:VISION_TAG_MODEL},disclosure:buildTagDisclosure()};
+  // Old reports predate provider metadata and were produced by Sol. Never
+  // attribute them to the currently selected picture model.
+  const model=report.provider?.model||VISION_TAG_MODEL;
+  const manifest={kind:'vision-tag-trial-import',method:report.method,provider:report.provider||{model},disclosure:report.disclosure||buildTagDisclosure()};
   const manifestId=reviewDigest(manifest);
   const records=report.results.filter(r=>r.status==='ok'&&r.raw&&r.media_id).map(r=>({media_id:r.media_id,source_sha256:r.source_sha256,source_path:relativePath(r.media_id),
     // Usage kept in the stored result, as earlier imports did, so measured costs stay comparable.
-    raw:{...r.raw,...(r.usage?{usage:r.usage}:{})},provenance:{model:VISION_TAG_MODEL,method:report.method,manifest_id:manifestId,request_id:r.request_id||null,finished_at:report.finished_at}}));
+    raw:{...r.raw,...(r.usage?{usage:r.usage}:{})},provenance:{model:r.model||model,model_revision:r.model_revision||report.provider?.model_revision||model,method:r.method||report.method,manifest_id:manifestId,request_id:r.request_id||null,finished_at:report.finished_at,prompt_hash:r.prompt_hash||null,schema_hash:r.schema_hash||null,prompt_version:r.prompt_version||report.disclosure?.prompt_version||'world-v1',participant_layout:r.participant_layout||[]}}));
   return {manifest,records};
 }
 
@@ -46,7 +51,9 @@ async function main(){
     if(approved.kind!=='vision-tag-import-preview'||approved.database!==database||approved.preview_hash!==preview.preview_hash)throw Error('IMPORT_PREVIEW_CHANGED');
     const backupFile=path.join(path.dirname(database),'backups','before-vision-tag-import-'+randomUUID()+'.sqlite');await fs.mkdir(path.dirname(backupFile),{recursive:true});await backup(db,backupFile);
     const check=new DatabaseSync(backupFile,{readOnly:true});try{if(check.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('BACKUP_INTEGRITY_FAILED');}finally{check.close();}
-    service.registerManifest(manifest);await service.importRecords(records,approved.preview_hash);
+    service.registerManifest(manifest);
+    if(report.kind==='local-media-analysis-result'||report.disclosure?.prompt_version?.startsWith('scene-caption-'))await service.importCaptions(records,approved.preview_hash);
+    else await service.importRecords(records,approved.preview_hash);
     console.log(JSON.stringify({mode:'applied',summary:preview.summary,backup:backupFile,integrity:db.prepare('PRAGMA integrity_check').get().integrity_check,external_calls:0}));
   }finally{db?.close();if(temporary)for(const s of ['','-wal','-shm'])await fs.unlink(temporary+s).catch(()=>{});}
 }

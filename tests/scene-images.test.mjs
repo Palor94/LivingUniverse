@@ -11,7 +11,7 @@ const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',vi
 test('shared scene pictures: folder, upload, content marks, prompts and the insert log',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-scenes-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

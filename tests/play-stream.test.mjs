@@ -37,11 +37,11 @@ test('streamed talk: reply lines while he writes, then the full view; early chec
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-stream-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   let next={reply:'Szia, Palor! Rég láttalak, hogy vagy mostanában?',beat:'talk',spark:1,choices:['Jól.','Hiányoztál.','Gyere velem!']};
   const provider=createMockProvider(()=>{if(next==='FAIL')throw Object.assign(new Error('x'),{code:'AI_UNCERTAIN'});return next;});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-11T10:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-11T10:00:00')});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
-  const stream=async body=>{const r=await fetch(origin+'/api/play/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true})});
+  const stream=async (body,route='/api/play/talk')=>{const r=await fetch(origin+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,stream:true})});
     const type=r.headers.get('content-type')||'';if(!type.includes('ndjson'))return {status:r.status,error:(await r.json()).error};
     return {status:r.status,lines:(await r.text()).trim().split('\n').map(l=>JSON.parse(l))};};
   try{
@@ -72,5 +72,20 @@ test('streamed talk: reply lines while he writes, then the full view; early chec
     next={reply:'Itt vagyok.',beat:'talk',spark:0,choices:[]};
     const plain=(await call('/api/play/talk',{conversation_id:done.id,text:'Szia!'})).data;
     assert.equal(plain.lines.length,before+2,'the failed turn saved nothing; the plain JSON route still works');
+    assert.ok(!s.lines.some(l=>l.reply_complete),'no draft for an opener');
+    next={reply:'*Bólint.* Azt mondta, "holnap". Hozzam a térképet is?',beat:'talk',spark:0,choices:[]};
+    const early=await stream({conversation_id:done.id,text:'Mikor jön a futár?',defer_choices:true});
+    assert.deepEqual(early.lines.slice(0,-1).filter(l=>l.reply_complete).map(l=>l.reply),[next.reply]);
+    assert.equal(early.lines.at(-1).done.lines.at(-1).text,next.reply);
+    const b=(await call('/api/characters',{name:'Teszt Béla'})).data;
+    app.db.prepare('INSERT INTO application_settings(key,value) VALUES(?,?)').run('ghost:character:'+b.id,JSON.stringify({version:1,values:{goals:entry('Dolgozni.')},history:[],proposals:[]}));
+    await call('/api/world-engine/places',{character_id:b.id,location_id:cafe.id,role:'work'});
+    next={replies:[{name:'Aladár',text:'Szia, örülök hogy itt vagy.'},{name:'Béla',text:'Én is.'},{name:'Aladár',text:'Mesélj!'}],beat:'talk'};
+    const group=await stream({opener:true,character_ids:[a.id,b.id]},'/api/play/group-talk');
+    assert.equal(group.status,200);
+    assert.ok(group.lines.slice(0,-1).some(line=>line.speaker==='Teszt Aladár'&&next.replies[0].text.startsWith(line.reply)));
+    const bubbles=new Map(group.lines.slice(0,-1).map(l=>[l.index,[l.speaker_id,l.reply]]));
+    assert.deepEqual([...bubbles],next.replies.map((r,i)=>[i,[i===1?b.id:a.id,r.text]]));
+    assert.deepEqual(group.lines.at(-1).done.lines.map(line=>line.speaker_name),['Teszt Aladár','Teszt Béla','Teszt Aladár']);
   }finally{await new Promise(r=>app.server.close(r));app.db.close();}
 });

@@ -67,7 +67,7 @@ export function installCharacterPolicy({db,dataDir,config,one}){
   const description=enabled?{reject_female_characters:true,unknown_gender_default:'male',instructions:policyMessage}:null;
   if(enabled){
     // Connection-local triggers cover all application writers, including restore,
-    // reconciliation, mobile, MCP and any future SQL path in this process.
+    // reconciliation, private approvals, MCP and any future SQL path in this process.
     db.function('lu_profile_policy',(id,name,aliases,biography,appearance,create)=>{assertProfile({id,name,aliases,biography,appearance},{create:!!create});return 1;});
     db.function('lu_ghost_policy',(key,value)=>{if(key.startsWith('ghost:character:')){const record=JSON.parse(value);assertValues(record.values);for(const p of record.proposals??[])if(p.status==='pending')assertValues(p.values);}return 1;});
     for(const operation of ['INSERT','UPDATE']){

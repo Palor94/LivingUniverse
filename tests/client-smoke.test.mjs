@@ -20,7 +20,7 @@ test('every client file parses',async()=>{
 
 test('the main page and every module it imports are served',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-smoke-'));
-  const app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,
+  const app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,
     systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));

@@ -1,0 +1,98 @@
+/* The base renderer samples the actual photo. Add the window/lamp colour
+   and a second wide penumbra, keeping contact at the feet. A seated figure
+   must never acquire a standing floor shadow. */
+.vn[data-dorm-light] {
+  --dorm-light:brightness(.99) saturate(.98);
+  --dorm-edge:#deefff48;
+  --dorm-penumbra:#20191383;
+}
+.vn[data-dorm-light=evening] {
+  --dorm-light:brightness(.91) sepia(.13) saturate(1.06);
+  --model-light:sepia(.4) saturate(1.42) brightness(1.04);
+  --dorm-edge:#ffd59669;
+  --dorm-penumbra:#27140fc4;
+}
+.vn[data-dorm-light=night] {
+  --dorm-light:brightness(.69) saturate(.81);
+  --model-light:brightness(.315) saturate(.52);
+  --dorm-edge:#9bcaff68;
+  --dorm-penumbra:#071426da;
+}
+.vn[data-dorm-light] > .vn-dorm-prop {
+  position:absolute;
+  pointer-events:none;
+  left:var(--room-camera-x);
+  top:var(--room-camera-y);
+  width:var(--room-camera-width);
+  height:var(--room-camera-height);
+  max-width:none;
+  mask-image:radial-gradient(ellipse 8% 8.5% at 90.8% 50.8%,black 78%,transparent);
+  filter:var(--model-light,var(--dorm-light));
+  transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease;
+}
+@media(prefers-reduced-motion:reduce){
+  .vn[data-dorm-light] > .vn-dorm-prop {transition:none}
+}
+.play .vn[data-dorm-light] .vn-stage .vn-figure[data-light] {
+  --lu-night:var(--dorm-light);
+  --lu-edge:var(--dorm-edge);
+}
+.play .vn[data-dorm-light] .vn-stage .vn-furniture-pose[data-light]:has([data-room-pose="makett-munka"])::after,
+.play .vn[data-dorm-light] .vn-stage .vn-furniture-pose[data-light]:has([data-room-pose="napi-magyar-szavakat-gyakorol"])::after {
+  display:block;
+  left:9%;bottom:0;
+  width:36%;height:4%;
+  transform:none;
+  background:radial-gradient(ellipse,#191008c7,transparent 71%);
+  pointer-events:none;
+}
+.play .vn[data-dorm-light] .vn-stage .vn-furniture-pose[data-light]:has([data-room-pose="napi-magyar-szavakat-gyakorol"])::after {
+  left:0;bottom:-1%;width:92%;
+  background:radial-gradient(ellipse 20% 50% at 15% 50%,#191008c7,transparent),
+    radial-gradient(ellipse 22% 45% at 67% 10%,#1910089c,transparent);
+}
+/* The desk cutouts include their own contact surfaces. Follow the alpha
+   outline below a hand or an elbow instead of painting a floor ellipse. */
+.play .vn[data-dorm-light]:not(.vn-closeup) .vn-stage .vn-furniture-pose[data-light][data-contact=none] {
+  --lu-night:var(--dorm-light) drop-shadow(0 2px 2px color-mix(in srgb,var(--dorm-penumbra) 52%,transparent));
+}
+.play .vn[data-dorm-light]:not(.vn-closeup) .vn-stage .vn-figure[data-light][data-contact=floor]::after {
+  background:
+    radial-gradient(ellipse at 50% 45%,#120c0ccf 0%,transparent 54%),
+    radial-gradient(ellipse at var(--lu-contact-x) 52%,var(--dorm-penumbra) 12%,transparent 70%);
+  left:50%;
+  opacity:min(1,calc(var(--lu-contact-alpha) * 1.32));
+}
+.play .vn .vn-stage .vn-figure[data-gesture] > .vn-sprite {
+  opacity:0;
+}
+.vn .vn-dorm-gesture {
+  position:absolute;
+  left:50%;bottom:0;
+  transform:translateX(-50%);
+  width:auto;max-width:none;
+  pointer-events:none;
+  filter:var(--lu-grade,brightness(1)) var(--lu-night,var(--dorm-light,brightness(1))) var(--lu-voice,brightness(1))
+    drop-shadow(calc(var(--lu-shadow-x,0px) * -.5) 0 1px var(--lu-edge,var(--dorm-edge,transparent)))
+    drop-shadow(var(--lu-shadow-x,0px) 2px 3px #1008144d);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .vn[data-dorm-light].vn-closeup:not(.vn-room-camera) > .vn-bg-current {
+    scale:1.095;
+    transition:scale .55s ease,filter .5s ease,opacity .4s ease;
+  }
+}
+
+/* Foot contact belongs to the transparent asset in the photograph. */
+.play .vn-room-stage .vn-furniture-pose:has(.vn-sprite[data-movement])::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 17% -1.5%;
+  height: 9%;
+  background: radial-gradient(ellipse, #1a100b59, #20160826 47%, transparent 72%);
+}
+.play .vn-room-stage .vn-furniture-pose:has(.vn-sprite[data-movement=seated])::before {
+  inset: auto -3% -1%;
+  height: 17%;
+}

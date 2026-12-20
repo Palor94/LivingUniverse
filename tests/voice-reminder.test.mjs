@@ -1,7 +1,7 @@
 // Closing voice reminder (2026-11-23): built only from the card, last in the prompt, nothing invented.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {livingWorld} from './helpers/living-world.mjs';
 import {voiceReminder,groupVoiceReminder,REMINDER_HEAD,GROUP_REMINDER_HEAD} from '../app/voice-reminder.mjs';
 import {conversationFocus} from '../app/conversation-focus.mjs';
 
@@ -25,10 +25,20 @@ test('group reminder lists each person, skips people without material, keeps lin
   assert.ok(r.length<900);
   assert.equal(groupVoiceReminder([{name:'Béla',profile:prof({})}]),'');
 });
-test('both prompts keep the voice reminder followed by current-turn priority',async()=>{
-  const src=await readFile(new URL('../app/play-mode.mjs',import.meta.url),'utf8');
-  assert.ok(/voiceReminder\(c\.profile\)[^\n]*\n\s*conversationFocus\(\{opener\}\)/.test(src));
-  assert.ok(/groupVoiceReminder\(people\)[^\n]*\n\s*conversationFocus\(\{opener,group:true\}\)/.test(src));
+test('both prompts keep the voice reminder followed by current-turn priority',async t=>{
+  const w=await livingWorld(t);
+  for(const group of [false,true]){
+    const talk=await w.start(group?'group':'in_person');
+    for(const initiative of [undefined,'observe','lead']){
+      if(initiative)await w.call(group?'/api/play/group-talk':'/api/play/talk',{conversation_id:talk.id,initiative});
+      const {user,system}=w.requests.at(-1),focus=conversationFocus({group,initiative});
+      assert.ok(system.startsWith(focus));
+      const marker=user.lastIndexOf(group?GROUP_REMINDER_HEAD:REMINDER_HEAD);
+      assert.ok(marker>=0&&marker<user.length-focus.length);
+      assert.ok(user.endsWith(focus));
+    }
+    await w.end(talk);
+  }
   assert.match(conversationFocus(),/Először Palor legutóbbi kérdésére/);
   assert.match(conversationFocus({group:true}),/A megszólított szereplő először/);
   assert.match(conversationFocus({opener:true}),/Palor még nem szólt/);

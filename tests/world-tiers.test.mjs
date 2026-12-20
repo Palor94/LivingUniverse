@@ -17,7 +17,7 @@ test('world tiers: close characters act every day part, distant ones every other
     if(req.system.includes('játékmester'))return {events:[]};
     return {intention:'Pihen.',location_id:null,wants_to_meet:[],message_to_palor:null};
   });
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>clock});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>clock});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

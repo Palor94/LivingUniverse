@@ -1,0 +1,117 @@
+/* Hallmark review | 2026-12-07. Controls stay at screen scale above the moving terrain. */
+:root {
+  --world-glass:#16221fe8;--world-light:#fff8e8;--world-accent:#ffda83;
+  --world-edge:#fff6d880;--world-shadow:#10171160;
+}
+.lu-map-wrap .world-switch,.world-space button {
+  background:var(--world-glass);color:var(--world-light);border:1px solid var(--world-edge);
+  box-shadow:0 2px 8px var(--world-shadow);cursor:pointer
+}
+.lu-map-wrap .world-switch{position:absolute;top:16px;left:16px;z-index:9;padding:0 16px;height:40px;font-weight:700}
+.lu-map-wrap.map-looking .world-switch,.world-spatial>.map-zoom-controls,.world-spatial>.map-photo-open{display:none}
+.world-spatial>svg,.world-spatial>.map-terrain-motion{visibility:hidden}
+.world-space{position:absolute;inset:0;z-index:2;overflow:hidden;isolation:isolate;touch-action:none}
+.world-space>canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.world-space>canvas:active{cursor:grabbing}
+.world-space .world-tag{
+  position:absolute;top:0;left:0;display:flex;align-items:center;gap:8px;
+  font:600 17px Georgia,serif;line-height:1.25;white-space:nowrap;border-radius:6px;
+  padding:0;min-height:36px;overflow:visible;background:var(--world-glass);
+  color:var(--world-light);border:1px solid var(--world-edge);box-shadow:0 2px 8px var(--world-shadow);gap:0
+}
+.world-space .world-tag[hidden]{display:none}
+.world-space .world-tag.is-here,.world-space button:is(:hover,:focus-visible),.lu-map-wrap .world-switch:is(:hover,:focus-visible){
+  border-color:var(--world-accent);color:var(--world-accent);background:var(--world-glass)
+}
+
+.world-total{font:600 13px system-ui;min-width:22px;text-align:center;border-left:1px solid var(--world-edge);padding-left:8px}
+.world-here{font:600 13px system-ui}
+.world-tools{position:absolute;left:16px;bottom:16px;display:grid;gap:4px}
+.world-tools button{padding:0;width:40px;height:40px;font-size:20px}
+@media(max-width:800px){
+  .world-space .world-tag{font-size:14px;padding:4px;gap:4px}
+  .world-here,.world-total{font-size:12px}
+}
+
+.world-approach{
+  position:absolute;top:20px;left:50%;transform:translateX(-50%);
+  padding:8px 16px;background:var(--world-glass);color:var(--world-light);
+  border-radius:6px;font:600 20px Georgia,serif;pointer-events:none
+}
+.world-space.is-flying :is(.world-tags,.world-tools){opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .world-space :is(.world-tags,.world-tools){transition:opacity .24s}
+}
+
+.world-space .world-wash{position:absolute;inset:0;pointer-events:none}
+.world-space .world-tags,.world-space .world-tools,.world-approach{z-index:2}
+.world-space .world-tags{position:absolute;inset:0;pointer-events:none}
+.world-tags .world-tag{pointer-events:auto}
+.world-tag button{display:flex;align-items:center;gap:8px;padding:4px 8px;border:none;box-shadow:none;background:transparent;color:inherit;font:inherit;min-height:36px}
+.world-tag .world-count{padding:4px 8px 4px 0;gap:4px}
+.world-tag .world-total{border:0;padding:0;min-width:16px}
+.world-space .world-face{display:grid;place-items:center;width:28px;height:28px;object-fit:cover;object-position:50% 16%;border-radius:50%;font:600 13px system-ui;background:var(--world-glass);color:var(--world-light)}
+.world-traveller{position:absolute;left:0;top:0;z-index:4;pointer-events:none}
+.world-space.is-flying .world-tag,.world-space.is-flying .world-count{pointer-events:none}
+.world-space.is-flying .world-ribbon{pointer-events:none}
+
+.world-trip-stage{position:fixed;inset:0;z-index:90;background:var(--world-glass)}
+.world-trip-stage .world-space{background:var(--world-glass)}
+.world-trip{position:absolute;inset:0;z-index:5;cursor:pointer}
+.world-trip svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.world-trip path{fill:none;stroke:var(--world-accent);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.world-trip .world-track-shadow{stroke:var(--world-glass);stroke-width:7}
+.world-vehicle{position:absolute;left:0;top:0;width:44px;height:44px;color:var(--world-light);background:var(--world-glass);border-radius:50%;border:2px solid var(--world-accent)}
+.world-vehicle svg path{stroke:currentColor;stroke-width:1.6}
+.world-trip button{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 16px;border-radius:8px}
+.world-space.is-routing :is(.world-tags,.world-tools,.world-approach){visibility:hidden}
+
+.world-tag .world-lens{
+  position:absolute;left:var(--pin-x);top:var(--pin-y);transform:translate(-50%,-50%);
+  width:24px;height:24px;min-height:0;padding:0;justify-content:center;border-radius:50%;
+  border:1px solid var(--world-light);background:var(--world-glass);font:20px system-ui
+}
+.world-tag.is-here .world-lens{border-color:var(--world-accent);color:var(--world-accent)}
+.world-local,.world-places,.world-trip-title{
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:8px
+}
+.world-local button,.world-trip-title{padding:8px 16px;border-radius:8px}
+.world-trip-title{color:var(--world-light);background:var(--world-glass)}
+.world-places{
+  top:auto;bottom:16px;max-width:calc(100% - 160px);overflow:auto;scroll-snap-type:x proximity;
+  padding:8px;scrollbar-color:var(--world-edge) var(--world-glass);border-radius:10px
+}
+.world-space .world-feature{
+  position:absolute;left:0;top:0;z-index:1;padding:4px 8px;border-radius:6px;
+  background:var(--world-glass);color:var(--world-light);font:600 15px system-ui
+}
+.world-space span.world-feature{pointer-events:none}
+.world-space :is(.world-local,.world-places,.world-feature)[hidden],
+.world-space:is(.is-flying,.is-routing) :is(.world-local,.world-places,.world-feature){display:none}
+
+.world-photo-bridge{position:absolute;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
+
+/* 2026-12-07: Project each entrance onto the photographed local relief. */
+.world-space.is-detail :is(.world-tags,.world-feature){display:none}
+.world-space .world-scale-fade{position:absolute;inset:0;pointer-events:none;z-index:2}
+.world-sites{position:absolute;inset:0;pointer-events:none}
+.world-space .world-site{
+  position:absolute;left:0;top:0;width:36px;height:36px;padding:0;
+  pointer-events:auto;background:transparent;border:none;box-shadow:none
+}
+.world-site::before{
+  content:"";position:absolute;inset:11px;border-radius:50%;background:var(--world-accent);
+  border:2px solid var(--world-light);box-shadow:0 0 0 3px var(--world-shadow)
+}
+.world-site span{
+  position:absolute;bottom:30px;left:50%;transform:translateX(-50%);width:max-content;
+  max-width:178px;padding:4px 8px;border-radius:6px;background:var(--world-glass);
+  color:var(--world-light);font:600 14px system-ui
+}
+.world-site.is-quiet:not(:hover,:focus-visible) span{opacity:0;pointer-events:none}
+.world-space .world-site:is(:hover,:focus-visible){background:transparent;z-index:3}
+.world-site:is(:hover,:focus-visible) span{color:var(--world-accent)}
+
+.world-site span img{display:none;width:164px;height:96px;object-fit:cover;border-radius:4px;margin-top:4px}
+.world-site:is(:hover,:focus-visible) span img{display:block}
+.world-site.is-low span{top:30px;bottom:auto}

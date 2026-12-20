@@ -45,11 +45,6 @@ test('news travels only through meetings, one thing per direction, never intimat
   const many=Array.from({length:6},(_,i)=>w.event('Ügy '+i,['Csaba']));void many;
   const crowd=w.event('Nagy találkozó',['Csaba','Ádám','Béla','Dénes']);
   assert.ok(w.social.spread([{id:crowd,character_ids:['Csaba','Ádám','Béla','Dénes'].map(n=>w.ids[n])}],'2026-11-12').length<=MAX_TOLD);
-  // Rewind undoes what was heard after the save point, and undo restores it.
-  const before=w.all('SELECT count(*) n FROM world_knowledge WHERE rewound_at IS NULL')[0].n;
-  const r=w.social.rewindAfter('2000-01-01T00:00:00.000Z',w.now().toISOString());
-  assert.equal(w.all('SELECT count(*) n FROM world_knowledge WHERE rewound_at IS NULL')[0].n,0);
-  w.social.undoRewind(r);assert.equal(w.all('SELECT count(*) n FROM world_knowledge WHERE rewound_at IS NULL')[0].n,before);
 });
 
 test('reflection: only after enough new memories, beliefs about known people resting on real memories, no retry of a failed call',async()=>{
@@ -99,9 +94,6 @@ test('E8 reflection: due by weight of the new memories; how he sees himself is k
   for(let i=0;i<5;i++)weighted(w.ids.Ádám,`Újabb fordulópont ${i}.`,5);
   await w.social.reflect(cast,'2026-11-13',{ask:async()=>({beliefs:[],self:{text:'Alaptalan.',memories:[]}}),model:'mock',people});
   assert.equal(w.social.selfView(w.ids.Ádám).text,'Túl naiv voltam, óvatosabb leszek.');
-  // Rewind takes it back with the other beliefs.
-  const r=w.social.rewindAfter('2026-11-12T00:00:00Z','2026-11-14T00:00:00Z');assert.equal(w.social.selfView(w.ids.Ádám),null);
-  w.social.undoRewind(r);assert.ok(w.social.selfView(w.ids.Ádám));
 });
 
 test('limited attention: an upset or inattentive listener may miss news; an attentive one hears a second story',()=>{
@@ -117,4 +109,47 @@ test('limited attention: an upset or inattentive listener may miss news; an atte
   // No attention function: the earlier one-per-direction behaviour.
   const w2=world();w2.event('Ádám új munkát kapott',['Ádám']);w2.event('Másik hír',['Ádám']);const m=w2.event('Kávé',['Ádám','Béla']);
   assert.equal(w2.social.spread([{id:m,character_ids:[w2.ids.Ádám,w2.ids.Béla]}],'2026-11-12',{palorId:w2.ids.Palor}).filter(x=>x.to===w2.ids.Béla).length,1);
+});
+
+test('E8b reflection continues from his earlier beliefs and older important memories; a strong belief needs fresh evidence to be revised',async()=>{
+  const w=world();
+  w.db.exec('CREATE TABLE memory_salience(memory_id TEXT PRIMARY KEY,importance INTEGER NOT NULL DEFAULT 3,recall_count INTEGER NOT NULL DEFAULT 0,last_recalled_day TEXT)');
+  const A=w.ids.Ádám,cast=[{id:A,name:'Ádám'}],people=()=>w.all('SELECT id,name FROM characters');
+  const weighted=(text,imp=5)=>{w.remember(A,text,'x');const id=w.one('SELECT id FROM character_memories ORDER BY rowid DESC LIMIT 1').id;w.run('INSERT INTO memory_salience(memory_id,importance) VALUES(?,?)',id,imp);return id;};
+  // Round 1: five turning points; Palor's belief rests on four, Béla's on one.
+  const bela1=weighted('Béla hazudott nekem a pénzről.');
+  for(let i=0;i<4;i++)weighted(`Palor ${i}. alkalommal cserben hagyott.`);
+  const prompts=[];
+  await w.social.reflect(cast,'2026-11-12',{model:'mock',people,ask:async(s,u)=>{prompts.push(u);return {beliefs:[{about:'Palor',text:'Palorra nem lehet számítani.',memories:[2,3,4,5],change:'new'},{about:'Béla',text:'Béla hazudik.',memories:[1],change:'new'}]};}});
+  assert.ok(!/KORÁBBI VÉLEMÉNYEID/.test(prompts[0]),'nothing to continue from yet');
+  assert.equal(w.social.beliefsFor(A).find(b=>b.about_name==='Palor').evidence,4);
+  // Round 2: Béla comes up again; his old memory and the earlier beliefs are in front of him.
+  weighted('Béla ma újra kölcsönt kért tőlem.');for(let i=0;i<4;i++)weighted(`Újabb nap, újabb ügy ${i}.`);
+  await w.social.reflect(cast,'2026-11-13',{model:'mock',people,ask:async(s,u)=>{prompts.push(u);return {beliefs:[
+    {about:'Palor',text:'Palor mégis megbízható.',memories:[2],change:'revise'},          // one fresh memory against four: stays as it was
+    {about:'Béla',text:'Béla rendszeresen hazudik és kér.',memories:[1,6],change:'confirm'}]};}});
+  assert.match(prompts[1],/KORÁBBI VÉLEMÉNYEID:[\s\S]*Palorra nem lehet számítani\. \(4 emlékre épül\)/);
+  assert.match(prompts[1],/RÉGEBBI, FONTOS EMLÉKEID[\s\S]*6\. Béla hazudott nekem a pénzről\./);
+  let b=Object.fromEntries(w.social.beliefsFor(A).map(x=>[x.about_name,x]));
+  assert.equal(b.Palor.text,'Palorra nem lehet számítani.','a few new memories do not turn a strong belief over');
+  assert.equal(b.Béla.text,'Béla rendszeresen hazudik és kér.');assert.equal(b.Béla.evidence,2,'the old memory and the fresh one, without duplicates');
+  const belaRow=w.one("SELECT memory_ids_json FROM world_beliefs WHERE about_name='Béla' ORDER BY created_at DESC LIMIT 1");assert.ok(JSON.parse(belaRow.memory_ids_json).includes(bela1));
+  // Round 3: two distinct fresh memories revise it; old contrary sources stay on the historical row.
+  for(let i=0;i<5;i++)weighted(`Palor ${i}. alkalommal mégis pontos volt.`);
+  await w.social.reflect(cast,'2026-11-14',{model:'mock',people,ask:async(s,u)=>{prompts.push(u);return {beliefs:[{about:'Palor',text:'Palor változott, már megbízható.',memories:[1,2],change:'revise'}]};}});
+  b=Object.fromEntries(w.social.beliefsFor(A).map(x=>[x.about_name,x]));
+  assert.equal(b.Palor.text,'Palor változott, már megbízható.');assert.equal(b.Palor.evidence,2);assert.ok(w.all("SELECT memory_ids_json FROM world_beliefs WHERE about_name='Palor'").some(r=>JSON.parse(r.memory_ids_json).length===4),'historical support is preserved on the superseded row');
+});
+
+test('E12b opinions on the same person or topic build up evidence; the prompt picks the ones the talk is about',()=>{
+  const w=world(),A=w.ids.Ádám,people=w.all('SELECT id,name FROM characters');
+  w.social.addOpinions(A,[{about:'Béla',text:'Béla megbízhatatlan.'},{about:'adósság',text:'Az adósság szégyen.'}],{day:'2026-11-12',people,eventId:'e1'});
+  w.social.addOpinions(A,[{about:'Béla',text:'Béla tényleg megbízhatatlan.'}],{day:'2026-11-12',people,eventId:'e2'});
+  for(const [n,e] of [['Csaba','e3'],['Dénes','e4'],['Palor','e5']])w.social.addOpinions(A,[{about:n,text:n+' véleménye.'}],{day:'2026-11-12',people,eventId:e});
+  const plain=w.social.beliefsFor(A);
+  assert.deepEqual(plain.map(b=>b.about_name),['Palor','Dénes','Csaba','Béla'],'without a focus: newest first, as before');
+  assert.equal(plain.find(b=>b.about_name==='Béla').evidence,1,'changed wording uses its own current source, not inferred support from the earlier assertion');
+  const focused=w.social.beliefsFor(A,[],'Az adósság miatt aggódom, és Bélával is beszéltem.');
+  assert.deepEqual(focused.slice(0,2).map(b=>b.about_name).sort(),['Béla','adósság'].sort(),'the topic and the person that come up lead');
+  assert.equal(focused.length,4);
 });

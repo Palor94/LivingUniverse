@@ -30,13 +30,13 @@ try {
   if(-not $imageConfig.providers){$imageConfig | Add-Member -NotePropertyName providers -NotePropertyValue ([PSCustomObject]@{}) -Force}
   $form=New-Object Windows.Forms.Form
   $form.Text='Living Universe - Sogni';$form.ClientSize=New-Object Drawing.Size(520,280);$form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false;$form.MinimizeBox=$false
-  $label=New-Object Windows.Forms.Label;$label.Text="Sogni API key (dashboard.sogni.ai/api-key)`r`nSaved with Windows encryption, outside OneDrive.`r`nThis setup uploads no images and starts no paid job.";$label.SetBounds(20,15,480,65);$form.Controls.Add($label)
+  $label=New-Object Windows.Forms.Label;$label.Text="Sogni API key (dashboard.sogni.ai/api-keys)`r`nSaved with Windows encryption, outside OneDrive.`r`nThis setup uploads no images and starts no paid job.";$label.SetBounds(20,15,480,65);$form.Controls.Add($label)
   $keyBox=New-Object Windows.Forms.TextBox;$keyBox.UseSystemPasswordChar=$true;$keyBox.SetBounds(20,85,480,25);$form.Controls.Add($keyBox)
   $form.ShowInTaskbar=$true;$form.TopMost=$true
   $form.Add_Shown({$form.Activate();$keyBox.Focus()})
   $modelLabel=New-Object Windows.Forms.Label;$modelLabel.Text='Image edit model:';$modelLabel.SetBounds(20,125,180,20);$form.Controls.Add($modelLabel)
   $model=New-Object Windows.Forms.ComboBox;$model.DropDownStyle='DropDownList';$model.SetBounds(20,150,480,25)
-  $model.Items.AddRange([object[]]@('krea-identity-edit','dark-beast-krea2-identity-edit','qwen','qwen-lightning','flux-3-klein','gpt-image-2','gpt-image-2.5-sunburst','gpt-image-2.5-flare'));$model.SelectedIndex=0
+  $model.Items.AddRange([object[]]@('seedream-5-5-uncensored','krea-identity-edit','dark-beast-krea2-identity-edit','qwen','qwen-lightning','flux-3-klein','gpt-image-2','gpt-image-2.5-sunburst','gpt-image-2.5-flare'));$model.SelectedIndex=0
   if($imageConfig.providers.sogni.model -and $model.Items.Contains($imageConfig.providers.sogni.model)){$model.SelectedItem=$imageConfig.providers.sogni.model};$form.Controls.Add($model)
   $save=New-Object Windows.Forms.Button;$save.Text='Save connection';$save.SetBounds(260,215,140,30)
   $cancel=New-Object Windows.Forms.Button;$cancel.Text='Cancel';$cancel.DialogResult='Cancel';$cancel.SetBounds(410,215,90,30);$form.Controls.AddRange(@($save,$cancel));$form.CancelButton=$cancel
@@ -54,6 +54,9 @@ try {
     Move-Item -LiteralPath $keyTemp -Destination $keyPath -Force
   }
   $chosen=[PSCustomObject]@{enabled=$true;model=[string]$model.SelectedItem}
+  foreach($field in @('max_estimated_capacity_units','estimated_cost_usd')){
+    if($null -ne $imageConfig.providers.sogni.$field){$chosen | Add-Member -NotePropertyName $field -NotePropertyValue $imageConfig.providers.sogni.$field}
+  }
   if($imageConfig.providers.sogni.loras -and $chosen.model -in @('krea-identity-edit','dark-beast-krea2-identity-edit')){
     $chosen | Add-Member -NotePropertyName loras -NotePropertyValue @($imageConfig.providers.sogni.loras)
     $chosen | Add-Member -NotePropertyName lora_strengths -NotePropertyValue @($imageConfig.providers.sogni.lora_strengths)

@@ -32,6 +32,16 @@ test('V13 every top-bar control has a descriptive title and accessible name in a
   }
 });
 
+test('the desktop location path stays tied to Palor while browsing the map or a town',()=>{
+  for(const mode of ['map','town','place']){
+    const {host}=fixture({mode});
+    const path=host.innerHTML.match(/<span class="play-position-path">([\s\S]*?)<button data-play-place=/)[1];
+    assert.match(path,/Palor helye/);
+    assert.match(path,/data-play-town="test-town"/);
+    assert.match(host.innerHTML,/data-play-place="test-place" class="play-here-chip" title="[^"]*Teszt &quot;település&quot; › Teszt hely"/);
+  }
+});
+
 test('V13 AI meter explains spend, currency and percentage, and stays absent without a positive cap',()=>{
   const {host}=fixture();assert.match(host.innerHTML,/AI-keret/);
   assert.match(host.innerHTML,/aria-valuetext="Mai AI-költés: 1.00 USD \/ 4.00 USD – a napi keret 25%-a elfogyott"/);

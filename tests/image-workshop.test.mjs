@@ -23,7 +23,7 @@ test('Képműhely: inbox steps, carry-over suggestions, checks feed back into br
   await fs.mkdir(root);await fs.mkdir(dataDir);
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
   const assetDownload=async()=>({stream:(async function*(){yield png(7,7,7);})()});
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),assetDownload});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),assetDownload});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;
@@ -77,6 +77,7 @@ test('Képműhely: inbox steps, carry-over suggestions, checks feed back into br
   // The tagging CLI takes that list in its order; the estimate makes no call.
   const cli=spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'..','app','run-vision-tag.mjs'),'--estimate','--database',path.join(dataDir,'universe.sqlite'),'--media-root',root,'--ids-file',plan.file,'--limit','3','--report',path.join(temp,'r.json')],{encoding:'utf8',env:{...process.env,OPENAI_API_KEY:''}});
   assert.equal(cli.status,0,cli.stderr);const est=JSON.parse(cli.stdout);assert.equal(est.images,3);assert.equal(est.live_calls,0);
+  assert.equal(est.tag.model,'gpt-6-luna');assert.equal(tag.model,'gpt-6-luna');
   assert.deepEqual(JSON.parse(await fs.readFile(path.join(temp,'r.json'),'utf8')).items.map(i=>i.media_id),JSON.parse(await fs.readFile(plan.file,'utf8')).media_ids);
 
   // Generated figure by link → shows up in Ellenőrzés; a rejection takes it out of use, the

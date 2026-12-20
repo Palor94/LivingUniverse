@@ -17,7 +17,7 @@ const ROUTINE=['Kávéztunk reggel a sarkon.','Bevásároltam a boltban.','Dolgo
 
 test('recall benchmark: 200 memories, 20 turning points – topic recall@6 and unasked recall vs newest-12',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-bench-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-12T10:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-12T10:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const a=await (await fetch('http://127.0.0.1:'+app.server.address().port+'/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Teszt Aladár',gender:'férfi'})})).json();

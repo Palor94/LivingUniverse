@@ -9,15 +9,15 @@ export function moveCrop(start,handle,dx,dy,min=.01){
   return {x:handle.includes('w')?left:start.x,y:handle.includes('n')?top:start.y,w:/[we]/.test(handle)?right-left:start.w,h:/[ns]/.test(handle)?bottom-top:start.h};
 }
 export function pixelCrop(width,height,crop){
-  const x=Math.round(crop.x*width),y=Math.round(crop.y*height);
+  const x=Math.min(width-1,Math.round(crop.x*width)),y=Math.min(height-1,Math.round(crop.y*height));
   return {x,y,w:Math.max(1,Math.round((crop.x+crop.w)*width)-x),h:Math.max(1,Math.round((crop.y+crop.h)*height)-y)};
 }
 // DOM handles are separate from the image: each edge changes one boundary only.
 export function createCropSelection(host,image,{crop={x:.05,y:.05,w:.9,h:.9},onChange=()=>{}}={}){
   const stage=document.createElement('div');stage.className='picture-crop-stage';
-  const canvas=document.createElement('canvas'),box=document.createElement('div');box.className='picture-crop-box';box.tabIndex=0;box.setAttribute('aria-label','Move crop selection with arrow keys');
-  const names={n:'top',e:'right',s:'bottom',w:'left',nw:'top left',ne:'top right',sw:'bottom left',se:'bottom right'};
-  for(const [handle,name]of Object.entries(names)){const b=document.createElement('button');b.type='button';b.dataset.handle=handle;b.className='picture-crop-handle '+handle;b.title='Drag '+name+' edge';b.setAttribute('aria-label','Resize '+name+' crop edge');box.append(b);}
+  const canvas=document.createElement('canvas'),box=document.createElement('div');box.className='picture-crop-box';box.tabIndex=0;box.setAttribute('aria-label','A kijelölés mozgatása a nyílbillentyűkkel');
+  const names={n:'felső él',e:'jobb él',s:'alsó él',w:'bal él',nw:'bal felső sarok',ne:'jobb felső sarok',sw:'bal alsó sarok',se:'jobb alsó sarok'};
+  for(const [handle,name]of Object.entries(names)){const b=document.createElement('button');b.type='button';b.dataset.handle=handle;b.className='picture-crop-handle '+handle;b.title='Átméretezés: '+name;b.setAttribute('aria-label',b.title);box.append(b);}
   stage.append(canvas,box);host.append(stage);let current={...crop},drag=null;
   function draw(){const scale=Math.min(1,900/image.naturalWidth,window.innerHeight*.62/image.naturalHeight,Math.max(1,host.clientWidth)/image.naturalWidth);canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));stage.style.width=canvas.width+'px';canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);Object.assign(box.style,{left:current.x*100+'%',top:current.y*100+'%',width:current.w*100+'%',height:current.h*100+'%'});onChange({...current},pixelCrop(image.naturalWidth,image.naturalHeight,current));}
   const point=e=>{const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};};

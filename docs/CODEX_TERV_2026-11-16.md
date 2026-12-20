@@ -49,7 +49,7 @@ telepítést vagy feltöltést kívánna, állj meg és kérdezz.
 - **A13 törölve:** a referencia ✕ törléséhez nem kell megerősítés.
 - **B15 törölve:** felolvasás és diktálás nem kell.
 - **Munkamenet-szintű jóváhagyás elfogadva** (B19, B21): egy jóváhagyás szólhat időre és keretre („30 percig legfeljebb N kép / X USD, ezekkel a referenciákkal”). Mivel az `AGENTS.md` ma futásonkénti jóváhagyást ír elő, a megvalósítás első lépése egy **javasolt** `AGENTS.md`- és `DECISIONS.md`-szöveg, amelyet a tulajdonos hagy jóvá. Az `AGENTS.md`-t magadtól ne írd át.
-- **Telefon = játék, laptop = fejlesztés/stúdió.** A Játék telefonos felülete (`play-mobile.html`, `play-mobile.js`) elsőrendű cél; a stúdió telefonos nézete nem. Érintésre is működjön minden, ami a Játékban ma csak rámutatásra látszik.
+- **Kizárólag laptop (2026. december 19.).** A játék, a stúdió és a fejlesztés a Windows laptopon történik. A programot billentyűzettel, egérrel és érintőpaddal, laptopon átméretezett böngészőablakban is ellenőrizzük. A régebbi mobilos javaslatok és mérések már nem irányadók.
 
 ## 1. Munkasorrend (csomagok)
 
@@ -240,7 +240,7 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 ### A23. A figurák kivágása a főszálon, egymás után történik
 - **Mit tapasztal:** új helyre érve az alakok egyenként jelennek meg, első alkalommal rövid akadással.
 - **Hol:** `play.js` › `paintFigures()` (~724: `for … await cutout(…)` sorosan), `sprite-cutout.js` › `make()` (teljes képes `getImageData` + elárasztásos kitöltés, Worker nélkül; az eredmény data-URL-ként a Cache Storage-ban).
-- **Miért baj:** az akadás épp a helyváltás pillanatára esik **(mértéke feltételezés – gyengébb gépen/telefonon mérni)**.
+- **Miért baj:** az akadás épp a helyváltás pillanatára esik **(mértéke feltételezés – a laptopon mérni)**.
 - **Javítás:** párhuzamos `Promise.all`; kivágás Web Workerben (`OffscreenCanvas`), vagy egyszer a szerveren, átlátszó WebP-ként gyorsítótárazva (B9).
 - **Súlyosság:** közepes · **Munka:** M
 
@@ -253,7 +253,7 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 ### A25. Utazási idő és „ki van ott" csak egérrel, tooltipben látszik
 - **Mit tapasztal:** a térképen és a településen az utazási idő, az ajtóknál a percek csak rámutatáskor, a böngésző lassú `title` buborékjában jelennek meg; érintőképernyőn egyáltalán nem.
 - **Hol:** `play.js` › `renderMap()` (~468: `<title>` bővítése `etaFor` után), `renderTown()` (~636), `renderSceneDialog()` (ajtók `b.title+=…`).
-- **Javítás:** kis állandó felirat a tű alatt („12 p"), vagy azonnali saját tooltip; telefonon hosszú nyomásra.
+- **Javítás:** kis állandó felirat a tű alatt („12 p"), vagy azonnali súgó rámutatáskor vagy billentyűzetes kijelöléskor.
 - **Súlyosság:** alacsony · **Munka:** S
 
 ---
@@ -387,8 +387,8 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 ### Egyéb, nagy hatású
 
 **B24. Közvetlen indítás a Játékba, telepíthető alkalmazásként**
-- **Mit ad:** asztali/telefonos ikon, amely rögtön a jelenetet nyitja; a Kezdőlapon „Folytatás" kártya.
-- **Hogyan:** `manifest.webmanifest` + ikon (a `play-mobile.html` már külön belépő); `Start Living Universe.cmd` változata `#/play` címmel.
+- **Mit ad:** asztali ikon, amely rögtön a jelenetet nyitja; a Kezdőlapon „Folytatás" kártya.
+- **Hogyan:** `manifest.webmanifest` + ikon, `Start Living Universe.cmd` változata `#/play` címmel.
 - **Költség:** ingyenes · **Munka:** S · **Függőség:** A1, A24.
 
 **B25. Visszavonható műveletek és értesítési sor**
@@ -400,7 +400,7 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 
 ---
 
-## V) Vizuális átnézés a futó programban (1366×800 és 375×812)
+## V) Vizuális átnézés a laptopon
 
 ### T0. Képernyőkép-szkript (ezt csináld meg először)
 
@@ -408,7 +408,7 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 
 - Új fájl: `ops/ui-shots.mjs`. Indítsa a homokozót (vagy csatlakozzon egy futó homokozóhoz a 4327-es porton), és a `playwright-core` csomaggal, a **gépen lévő Edge-dzsel** (`channel:'msedge'`, így nem kell böngészőt letölteni) fényképezze le:
   Kezdőlap, Karakterek, egy karakterprofil (felül és 3000 px-szel lejjebb), Helyszínek, Játék › világtérkép, Játék › Káloz térkép.
-- Két méret: 1366×800 és 375×812. Kimenet: `%LOCALAPPDATA%\LivingUniverse\ui-shots\<idő>\<oldal>-<méret>.png` (nem a OneDrive-ba).
+- A laptopon 1366×800 és 899×800 méretű böngészőablakot használj. A képeket a `%LOCALAPPDATA%\LivingUniverse\ui-shots\<idő>\<oldal>-<méret>.png` útvonalra mentsd.
 - `package.json`: `"shots": "node ops/ui-shots.mjs"`.
 - A `playwright-core` fejlesztői függőség telepítése **előtt kérdezz rá a tulajdonosnál**.
 - A szkript nem kattinthat olyat, ami időt léptet, utaztat vagy AI-t hív (figura, ajtó, Várok, Alszom, Térkép gomb). A Játékban közvetlen URL-lel vagy állapotolvasással navigáljon.
@@ -544,11 +544,11 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 - **Elfogadás:** a felső sáv minden interaktív eleme rendelkezik felolvasható névvel (a T0 szkript ezt ellenőrizheti is).
 - **Munka:** S
 
-### V14. Statikus fájlok gyorsítótárazása (telefonos eléréshez)
+### V14. Statikus fájlok gyorsítótárazása
 
 **Mit mértem:** a kezdőlap 48 JS/CSS fájlt tölt (~1,1 MB kicsomagolva), és mindet minden betöltéskor újraellenőrzi (304). A legnagyobbak: `i18n.js` 232 KB, `play.js` 139 KB, `style.css` 116 KB. Helyben ez gyors (DOMContentLoaded 165 ms), ezért **az A16 asztali prioritása csökkenthető**. Tailscale-en, telefonról viszont 48 körút.
 
-- **Teendő:** verziózott URL-ek (pl. tartalomhash vagy `?v=<build>` minden modulon, ne csak a `client.js`-en), és `Cache-Control: public, max-age=31536000, immutable` a verziózott statikus fájlokra; az `index.html` maradjon `no-cache`. A mobil szerver (4318) no-store szabályát **ne** lazítsd, ha az adatvédelmi okból van (lásd `docs/MOBILE_ACCESS.md`). Ott csak a nem privát statikus fájlokra alkalmazd, ha egyáltalán.
+- **Teendő:** verziózott URL-ek (pl. tartalomhash vagy `?v=<build>` minden modulon, ne csak a `client.js`-en), és `Cache-Control: public, max-age=31536000, immutable` a verziózott statikus fájlokra; az `index.html` maradjon `no-cache`. A privát jóváhagyási szolgáltatás (4318) no-store szabályát **ne** lazítsd, ha az adatvédelmi okból van (lásd `docs/PRIVATE_ACCESS.md`). Ott csak a nem privát statikus fájlokra alkalmazd, ha egyáltalán.
 - **Elfogadás:** második betöltéskor a statikus fájlokra 0 hálózati kérés megy a 4317-es porton.
 - **Munka:** S–M
 ---
@@ -624,7 +624,7 @@ Súlyosság: kritikus / magas / közepes / alacsony. Munka: S (≤ fél nap), M 
 
 ## Amit senki nem nézett meg élőben
 
-A futó, élő programban nem történt kattintás figurára, ajtóra, Várok/Alszom gombra, és nem volt utazás, mert ezek időt léptetnek vagy fizetős AI-t hívnak. A helyváltás és a párbeszéd vizuális viselkedése (A2–A6) ezért csak kódból ismert: a 3. és 5. csomag előtt a T0 szkripttel, homokozóban fényképezd le a kiinduló állapotot. A telefonos Játék (4318-as port, Tailscale) kívül esett; a tulajdonos telefonon játszik, ezért a 2., 5. és 6. csomag végén a `play-mobile` nézetet is ellenőrizd 375×812-ben.
+A futó, élő programban nem történt kattintás figurára, ajtóra, Várok/Alszom gombra, és nem volt utazás, mert ezek időt léptetnek vagy fizetős AI-t hívnak. A helyváltás és a párbeszéd vizuális viselkedése (A2–A6) ezért csak kódból ismert: a 3. és 5. csomag előtt a T0 szkripttel, homokozóban fényképezd le a kiinduló állapotot. A 2., 5. és 6. csomag végén a Játékot a laptop böngészőjében ellenőrizd.
 
 
 ### Munkamegszakítási pont (2026-11-17)

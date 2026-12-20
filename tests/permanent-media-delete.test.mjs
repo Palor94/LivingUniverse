@@ -13,7 +13,7 @@ test('permanent delete: only from the app itself, only the current version, neve
   try{
     for(const n of ['doomed.png','keep.png','reference.png','retry.png'])await fs.writeFile(path.join(root,n),'synthetic '+n);
     await fs.writeFile(path.join(root,'clip.mp4'),'synthetic video');
-    app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,permanentDeleteTestOptions:{unlink:async file=>{if(failUnlink)throw Object.assign(Error('locked'),{code:'EBUSY'});await fs.unlink(file);}}});
+    app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,permanentDeleteTestOptions:{unlink:async file=>{if(failUnlink)throw Object.assign(Error('locked'),{code:'EBUSY'});await fs.unlink(file);}}});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const host='127.0.0.1:'+app.server.address().port,base='http://'+host;
     const call=async(route,body,headers={})=>{const r=await fetch(base+route,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};

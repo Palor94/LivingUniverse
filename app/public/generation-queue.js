@@ -1,5 +1,6 @@
 import {t} from './i18n.js';
 import {requestJson} from './api-json.js';
+import {attachFigureReview} from './picture-order.js';
 
 // One finite queue, using the existing orders, estimates and immutable grants.
 export async function openGenerationQueue({needs,api,esc}){
@@ -21,7 +22,20 @@ export async function openGenerationQueue({needs,api,esc}){
       ${chosen.length?`<label class="play-check"><input type="checkbox" data-upload>${t('queue.estimateAck')}</label><button type="button" data-estimate>${t('gen.estimate')}</button><form class="form-grid" data-session><label>${t('session.minutes')}<input name="minutes" type="number" min="1" max="1440" value="30" required></label><label>${t('session.images')}<input name="images" type="number" min="1" value="${images}" required></label><label>${t('gen.capacity')}<input name="capacity" type="number" min="0.001" step="any" value="${capacity||''}" required></label><label>${t('session.usd')}<input name="usd" type="number" min="0.000001" step="any" required></label><button ${priced?'':'disabled'}>${t('session.prepare')}</button></form>`:''}`}
       <div>${sessions.sessions.filter(s=>['approved','revoked'].includes(s.status)&&s.scope.jobs.every(job=>orders.some(o=>o.run_id===job.run_id))).slice(0,10).map(s=>`<article class="iw-need"><b>${esc(new Date(s.scope.expires_at).toLocaleString('hu-HU'))}</b> · ${t('session.images')}: ${s.scope.max_images} · ${s.scope.max_micro_usd/1e6} USD${s.status==='approved'?`<button type="button" data-start="${s.id}" ${queue.workers.length?'disabled':''}>${t(queue.workers.includes(s.id)?'session.workerRunning':'session.worker')}</button><button type="button" data-revoke="${s.id}">${t('session.revoke')}</button>`:`<span>${t('session.revoked')}</span>`}</article>`).join('')}</div><button type="button" data-refresh>${t('picture.refresh')}</button>`;
     if(q('[data-prepare]'))q('[data-prepare]').onsubmit=act(async event=>{const form=new FormData(event.target),indices=form.getAll('need');if(!indices.length||indices.length>10)throw Error(t('queue.choose'));for(const i of indices){const n=candidates[Number(i)],target=n.target==='figure'?{target:n.target,character_id:n.character_id,expression:n.expression||'alap',outfit:n.outfit||'dressed'}:{target:n.target,location_id:n.location_id,time_of_day:n.time_of_day||'nappal'};const order=await orderWrite('',{...target,request_key:'queue_'+crypto.randomUUID(),output_count:n.target==='background'?2:1,max_estimated_capacity_units:Number(form.get('capacity'))});selected.add(order.run_id);}await load();});
-    for(const checkbox of dialog.querySelectorAll('[data-run]'))checkbox.onchange=()=>{checkbox.checked?selected.add(checkbox.dataset.run):selected.delete(checkbox.dataset.run);paint();};
+    for(const checkbox of dialog.querySelectorAll('[data-run]')){
+      checkbox.onchange=()=>{checkbox.checked?selected.add(checkbox.dataset.run):selected.delete(checkbox.dataset.run);paint();};
+      const order=orders.find(o=>o.run_id===checkbox.dataset.run);
+      if(order?.brief?.target!=='figure'||order.plan.status!=='succeeded'||order.status==='placed')continue;
+      const sheet=document.createElement('div');sheet.className='generation-contact-sheet';
+      for(const [index,output] of order.plan.outputs.entries()){
+        if(!output.active)continue;
+        const card=document.createElement('div'),image=document.createElement('img'),select=document.createElement('button');
+        image.src='/media/'+encodeURIComponent(output.media_id);image.alt=title(order);image.loading='lazy';
+        select.type='button';select.textContent='Ezt a figurát választom';select.dataset.select=order.run_id;select.dataset.index=index;
+        card.append(image,select);attachFigureReview(card,order,index,api);sheet.append(card);
+      }
+      checkbox.closest('article').append(sheet);
+    }
     if(q('[data-estimate]'))q('[data-estimate]').onclick=act(async()=>{if(!q('[data-upload]').checked)throw Error(t('picture.ackRequired'));for(const o of chosen){if(o.plan.status!=='pending')continue;await orderWrite('/'+o.run_id+'/estimate',{manifest_hash:o.plan.manifest_hash,...(o.request.target==='background'?{acknowledge_external_text:true}:{acknowledge_external_upload:true})});}await load();});
     if(q('[data-session]'))q('[data-session]').onsubmit=act(async event=>{const f=new FormData(event.target);draft=await sessionWrite('',{run_ids:chosen.map(o=>o.run_id),expires_at:new Date(Date.now()+Number(f.get('minutes'))*60000).toISOString(),max_images:Number(f.get('images')),max_capacity_units:Number(f.get('capacity')),max_usd:Number(f.get('usd'))});paint();});
     if(q('[data-grant]'))q('[data-grant]').onclick=act(async()=>{if(!q('[data-grant-ack]').checked)throw Error(t('picture.ackRequired'));await sessionWrite('/'+draft.id+'/approve',{scope_hash:draft.scope_hash,acknowledge_external_upload_and_cost:true});draft=null;selected.clear();await load();});

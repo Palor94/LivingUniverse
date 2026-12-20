@@ -37,7 +37,7 @@ test('same situation, five people: inner life reaches the 1:1 prompt and the gro
     if(req.system.includes('társas jelenetét'))return {replies:Object.keys(CAST).map(name=>({name,text:'Szia!'})),choices:['a','b','c']};
     if(req.system.includes('foglalsz össze'))return {title:'x',summary:'x',memories:{}};
     return {reply:'Szia!'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -130,7 +130,7 @@ test('E10/E13 card and secrets in profile text: card first, secrets only when as
 
 test('E10 template: a saved template from before the card gets the card fields once, versioned, values untouched',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-card-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
-  const opts={root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'x'})),worldClock:()=>new Date('2026-11-10T09:00:00')};
+  const opts={root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'x'})),worldClock:()=>new Date('2026-11-10T09:00:00')};
   t.after(async()=>{await fs.rm(base,{recursive:true,force:true});});
   let app=await createApp(opts);
   const old={version:7,fields:defaultTemplate.fields.filter(f=>f.group!=='Szerepkártya')};

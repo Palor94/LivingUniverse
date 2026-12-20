@@ -40,7 +40,7 @@ test('every API route answers wrong input with a handled, Hungarian error',{time
   assert.ok(routes.length>=150,'routes found: '+routes.length);
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-robust-'));let app;
   try{
-    app=await createApp({root:temp,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,imageGeneration:{},worldProvider:createMockProvider(()=>({reply:'x',mood:'alap'}))});
+    app=await createApp({root:temp,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,imageGeneration:{},worldProvider:createMockProvider(()=>({reply:'x',mood:'alap'}))});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const origin='http://127.0.0.1:'+app.server.address().port;
     const crashes=[],english=new Set();

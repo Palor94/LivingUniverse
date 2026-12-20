@@ -7,8 +7,7 @@
 //     there and links them to him. They are his source pictures for figures; nothing becomes canon.
 //  3. Grok: list_character_orders → writes the whole Szellemprofil with propose_ghost_profile.
 //     For an order character the proposal is accepted at once (owner authorization for the
-//     Szereplőgyár) and the profile is checked: every field except birth date and provenance must
-//     be filled with real text; the gaps go back to Grok in the answer.
+//     Szereplőgyár) and the profile is checked: gaps in required fields go back to Grok.
 //  4. ChatGPT: the avatar series through the existing figure jobs (dressed and shirtless rows);
 //     every placed figure is checked with the local face check against the attached pictures and
 //     a mismatch is listed for redoing. Gallery pictures through save_order_picture: checked
@@ -26,6 +25,7 @@ import {FIGURE_EXPRESSIONS} from './figure-prompts.mjs';
 import {MINOR,FEMALE} from './play-stories.mjs';
 import {readName} from './new-images.mjs';
 import {CONTENT_WORD,LEVELS} from './content-levels.mjs';
+import {intimateFieldLimits,portraitIds} from './public/ghost-import.js';
 
 // Gallery file names follow the "Új képek" naming rule (2026-11-12, docs/UJ_KEPEK_UTMUTATO.md),
 // like the connector's target picture: "<Név> - <Helyszín> - <címke> - hetkoznapi - 2026-11-14-1.png".
@@ -100,7 +100,17 @@ export function lifeScenes({daily=true,palor=true,shirtless=true,relation=null}=
       idea:`shirtless (bare upper body, trousers on), ${s.idea}${together?', together with Palor in a way their recorded relationship supports':', alone'}`});}
   return out;
 }
-export const OPTIONAL_FIELDS=new Set(['birth_date','origin']);
+// Seed characters (2026-11-23, owner: "mag-szereplő"): a few lines and a few pictures; the profile
+// stays open and grows in play (profile-growth.mjs). ChatGPT makes only two figures (dressed and
+// shirtless, base expression) and four gallery pictures: two everyday, two shirtless, never sexual.
+export const SEED_FIGURES=Object.freeze([{expression:'alap',outfit:'dressed'},{expression:'alap',outfit:'shirtless'}]);
+export const SEED_SCENES=Object.freeze([
+  {key:'seed_everyday',set:'solo',label:'hétköznapi',purpose:'portrait and phone',content:'non_intimate',idea:'waist-up in everyday clothes that fit his description, relaxed, looking at the camera'},
+  {key:'seed_place',set:'solo',label:'saját hely',purpose:'scene',content:'non_intimate',idea:'full figure in everyday clothes at an ordinary place that fits his description (a flat, a street, a café, a balcony)'},
+  {key:'seed_bare_home',set:'solo',label:'félmeztelen otthon',purpose:'shirtless moment of his own life',content:'shirtless',idea:'shirtless (bare upper body, trousers on), relaxed at home on a couch or by a window, alone, not sexual'},
+  {key:'seed_bare_active',set:'solo',label:'félmeztelen mozgásban',purpose:'shirtless moment of his own life',content:'shirtless',idea:'shirtless (bare upper body, trousers on), an everyday physical moment (stretching, carrying something, a short workout), alone, not sexual'},
+]);
+export const OPTIONAL_FIELDS=new Set(['birth_date','origin',...Object.keys(intimateFieldLimits),...portraitIds]);
 const PLACEHOLDER=/^(?:\[?ismeretlen\]?|nincs(?: rögzítve)?|nem ismert|n\/a|tbd|-|–|\?)(?:[\s.,;:]|$)/i;
 const TYPES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'};
 const sniff=b=>b[0]===0x89&&b[1]===0x50?'png':b[0]===0xff&&b[1]===0xd8?'jpg':b.subarray(0,4).toString()==='RIFF'&&b.subarray(8,12).toString()==='WEBP'?'webp':null;
@@ -119,7 +129,7 @@ export function profileGaps(values,fields){
 const cosine=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;};
 const vectorOf=f=>{const buf=Buffer.from(f.embedding,'base64');return new Float32Array(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));};
 
-export function installCharacterOrders({db,one,all,run,transaction,fail,root,dataDir,folderSync,ghostProfiles,characterPolicy=null,analyse=null,now=()=>new Date(),
+export function installCharacterOrders({db,one,all,run,transaction,fail,root,dataDir,folderSync,ghostProfiles,characterPolicy=null,analyse=null,profileGrowth=null,seedLife=null,now=()=>new Date(),
   palor=()=>one("SELECT id,name FROM characters WHERE lower(trim(name))='palor' LIMIT 1")||null}){
   db.exec(`CREATE TABLE IF NOT EXISTS character_orders(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,description TEXT NOT NULL,want_profile INTEGER NOT NULL,want_avatars INTEGER NOT NULL,want_gallery INTEGER NOT NULL,gallery_count INTEGER NOT NULL,status TEXT NOT NULL,steps_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS character_order_faces(order_id TEXT NOT NULL,media_id TEXT NOT NULL,vector BLOB,PRIMARY KEY(order_id,media_id));
@@ -158,6 +168,8 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
   // Scene definitions of an order: the stored ones (life orders) or the fixed Szereplőgyár list.
   const defOf=(o,key)=>{const sc=o.steps.gallery.scenes?.[key];return sc?(sc.def?{key,...sc.def}:GALLERY_SCENES.find(s=>s.key===key)||null):null;};
   const sceneKeys=o=>Object.keys(o.steps.gallery.scenes||{});
+  // The figures an order asks for: a seed order its two, any other order the full rows.
+  const wantedFigures=o=>o.steps.seed?SEED_FIGURES.map(f=>({file:f.expression,outfit:f.outfit})):ORDER_OUTFITS.flatMap(outfit=>rowExpressions(outfit).map(e=>({file:e.file,outfit})));
   const sceneEntry=s=>({state:'open',content:s.content,def:{set:s.set,label:s.label,purpose:s.purpose,idea:s.idea}});
   const save=o=>{const status=['profile','avatars','gallery'].every(k=>!o.steps[k]||['done','skipped'].includes(o.steps[k].state))?'done':o.status==='cancelled'?'cancelled':'open';
     run('UPDATE character_orders SET steps_json=?,status=?,updated_at=? WHERE id=?',JSON.stringify(o.steps),status,iso(),o.id);o.status=status;return o;};
@@ -224,9 +236,14 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
     // Each scene's content level is the owner's choice (default everyday).
     const sceneContent=body.scene_content&&typeof body.scene_content==='object'?body.scene_content:{};
     for(const s of scenes)if(sceneContent[s.key]!==undefined&&!CONTENT_WORD[sceneContent[s.key]])throw fail('source_content is non_intimate, shirtless, nudity or sexual_activity.');
-    const want={profile:body.profile!==false,avatars:body.avatars!==false,gallery:scenes.length>0||body.gallery===true};
+    const seed=body.seed===true;
+    if(seed){scenes.length=0;scenes.push(...SEED_SCENES);}
+    const want={profile:!seed&&body.profile!==false,avatars:body.avatars!==false,gallery:scenes.length>0||body.gallery===true};
     const gallery=scenes.length||Math.max(1,Math.min(20,Number(body.gallery_count)||6));
-    const cid=randomUUID();
+    // A seed order may complete a seed character that already lives in the world without pictures
+    // (created and seeded earlier, e.g. Márk's friends): same name, no picture of him yet.
+    const reuse=seed?all('SELECT id,name FROM characters').find(c=>c.name.trim().toLocaleLowerCase('hu')===name.toLocaleLowerCase('hu')&&!one('SELECT 1 FROM depictions WHERE character_id=?',c.id)&&!one("SELECT 1 FROM character_orders WHERE character_id=? AND status='open'",c.id)):null;
+    const cid=reuse?reuse.id:randomUUID();
     const {folder}=await folderSync.createCharacterWithFolder(cid,name,'férfi');
     // Into his own folder (10_CHARACTERS\<név>\), named by the Új képek rule:
     // "<Név> - forrás - hetkoznapi - 2026-11-14-1.png".
@@ -236,9 +253,11 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
       run('INSERT INTO play_content(media_id,level,set_at) VALUES(?,?,?) ON CONFLICT(media_id) DO UPDATE SET level=excluded.level,set_at=excluded.set_at',pic.media_id,d.content,iso());
       if(d.note){run("INSERT INTO media_notes(media_id,tags,notes) VALUES(?,'',?) ON CONFLICT(media_id) DO UPDATE SET notes=excluded.notes",pic.media_id,d.note);
         for(const tid of tagsFromNote(d.note))run('INSERT OR IGNORE INTO media_tags VALUES(?,?)',pic.media_id,tid);}}
-    const steps={profile:want.profile?{state:'open'}:{state:'skipped'},avatars:want.avatars?{state:'waiting',have:0,want:AVATAR_COUNT,checks:{}}:{state:'skipped'},
-      gallery:want.gallery?{state:'waiting',have:0,want:gallery,refused:0,rejected:[],...(scenes.length?{scenes:Object.fromEntries(scenes.map(s=>[s.key,{state:'open',content:sceneContent[s.key]||'non_intimate'}]))}:{})}:{state:'skipped'}};
+    const steps={...(seed?{seed:true}:{}),profile:want.profile?{state:'open'}:{state:'skipped'},avatars:want.avatars?{state:'waiting',have:0,want:seed?SEED_FIGURES.length:AVATAR_COUNT,checks:{}}:{state:'skipped'},
+      gallery:want.gallery?{state:'waiting',have:0,want:gallery,refused:0,rejected:[],...(scenes.length?{scenes:Object.fromEntries(scenes.map(s=>[s.key,seed?sceneEntry(s):{state:'open',content:sceneContent[s.key]||'non_intimate'}]))}:{})}:{state:'skipped'}};
     run('INSERT INTO character_orders VALUES(?,?,?,?,?,?,?,?,?,?,?)',id,cid,description,+want.profile,+want.avatars,+want.gallery,gallery,'open',JSON.stringify(steps),iso(),iso());
+    // A seed character's few lines start his life story; talks add the rest.
+    if(seed&&description)profileGrowth?.seed(cid,description);
     return view(await refresh(orderOf(id)));
   }
 
@@ -282,7 +301,7 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
         if(!ORDER_OUTFITS.includes(sp.outfit||'dressed'))continue;
         if(old&&old.updated_at===sp.updated_at)continue;
         const r=await faceCheck(o,path.join(root,sp.relative_path));s.avatars.checks[key]={updated_at:sp.updated_at,...r};}
-      const good=Object.values(s.avatars.checks).filter(c=>c.state==='ok'||c.state==='unchecked').length;
+      const wanted=new Set(wantedFigures(o).map(f=>f.file+'/'+f.outfit)),good=Object.entries(s.avatars.checks).filter(([k,c])=>wanted.has(k)&&(c.state==='ok'||c.state==='unchecked')).length;
       s.avatars.have=good;
       s.avatars.state=!profileReady?'waiting':good>=s.avatars.want?'done':'open';
     }
@@ -296,9 +315,10 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
     const tpl=ghostProfiles.get(o.character_id).template.fields;
     const label=id=>tpl.find(f=>f.id===id)?.label||id;
     const avatarsMissing=[];
-    if(o.steps.avatars.state!=='skipped')for(const outfit of ORDER_OUTFITS)for(const e of rowExpressions(outfit)){const k=e.file+'/'+outfit,ch=o.steps.avatars.checks[k];if(!ch||!['ok','unchecked'].includes(ch.state))avatarsMissing.push({expression:e.file,outfit,...(ch?{redo:true,reason:ch.reason,score:ch.score??null}:{})});}
+    if(o.steps.avatars.state!=='skipped')for(const {file,outfit} of wantedFigures(o)){const e={file},k=file+'/'+outfit,ch=o.steps.avatars.checks[k];if(!ch||!['ok','unchecked'].includes(ch.state))avatarsMissing.push({expression:e.file,outfit,...(ch?{redo:true,reason:ch.reason,score:ch.score??null}:{})});}
     const kind=kindOf(o),rel=kind!=='new'?relationOf(o.character_id):null;
     return {order_id:o.id,character_id:o.character_id,name:c?.name||'?',kind,description:o.description,status:o.status,created_at:o.created_at,updated_at:o.updated_at,
+      ...(o.steps.seed?{seed:true,seed_rule:'Seed character: who he is comes only from the description and the source pictures; his profile is still open and grows in play. Never add a job, a home, a scar, a tattoo or anything else the description and pictures do not show. Only the listed figures and scenes; none is sexual.'}:{}),
       ...(kind!=='new'?{relationship_with_palor:rel?{notes:rel.notes,events:rel.events.map(({event_id,...e})=>e)}:'none recorded: do not invent one',
         identity:'His approved references (source_pictures) and get_character_visual_pack; his life from get_ghost_profile (weekly_routine, habits, occupation, residence, identity).'}:{}),
       source_pictures:sources(o).map(s=>{const note=noteOf(s.id),tags=tagNames(s.id);return {media_id:s.id,fetch_with:'get_media',...(note?{owner_note:note}:{}),...(tags.length?{tags}:{})};}),
@@ -440,11 +460,17 @@ export function installCharacterOrders({db,one,all,run,transaction,fail,root,dat
       const orders=all_.filter(o=>!['done','skipped'].includes(o.avatars.state)||!['done','skipped'].includes(o.gallery.state)).map(({profile,...o})=>({...o,profile_state:profile.state}));
       return {for:'chatgpt',open:orders.length,orders,your_part:'avatars and gallery',not_yours:'The profile is written by Grok. Do not propose or edit profiles. While profile_state is not done, avatars and gallery wait: skip that order and tell the owner it waits for Grok.',how:{avatars:how.avatars,gallery:how.gallery}};}},
     order_picture_save:{write:true,run:a=>savePicture(a||{},imageBytes)},
+    // ChatGPT creates a seed character end to end (2026-11-23): the order, then his places and week.
+    seed_create:{write:true,run:async a=>{
+      const {bytes}=await imageBytes(a||{}),ext=sniff(bytes);if(!ext)throw fail('Attach a PNG, JPEG or WebP picture.');
+      const o=await create({name:a.name,description:a.description,seed:true,avatars:true,pictures:[{data_url:`data:image/${ext==='jpg'?'jpeg':ext};base64,${bytes.toString('base64')}`,note:a.note||'',content:'non_intimate'}]});
+      const life=seedLife?seedLife(o.character_id,{places:a.places,week:a.week}):null;
+      return {...o,life,next:'Now make his 2 figures and 4 gallery pictures from this order (list_character_orders with for:"chatgpt" shows it), then the next character.'};}},
   });
   const WHO={profile:'Grok',avatars:'ChatGPT',gallery:'ChatGPT',rule:'Do only your own part; call list_character_orders with for:"grok" or for:"chatgpt".'};
   const HOW={
-      profile:'Read get_ghost_profile with include_admin_notes:true and get_profile_template; look at the source pictures with get_media (owner_note is the owner\'s own short description of that picture: trust it over your reading of the picture); then propose_ghost_profile with the current versions. For these characters it is accepted at once and checked: fill every field except birth_date and origin with real, specific Hungarian text, including the sexual fields; adult male only. A non-human, monster or fantasy being is allowed when he is male (hím): describe him as what he is, never turn him into a human.',
-      avatars:'When profile is done: get_character_visual_pack, then start_generation_job target figure for each missing {expression, outfit}, generate natively, finish_generation_job. Rows: dressed (full body), shirtless (full body, bare upper body, his trousers and shoes kept) and intimate (only alap, mosoly, flortol: waist-up, bare upper body, the frame ends just below the navel so no clothing at all is visible; the game fades it out at the waist). A figure listed with redo:true failed the face check: make it again.',
+      profile:'Read get_ghost_profile with include_admin_notes:true and get_profile_template; look at the source pictures with get_media (owner_note is the owner\'s own short description of that picture: trust it over your reading of the picture); then propose_ghost_profile with the current versions. For these characters it is accepted at once and checked: fill required fields with real, specific Hungarian text, including the sexual fields; adult male only. Optional fields: '+[...OPTIONAL_FIELDS].join(', ')+'. Leave unknown optional fields empty. A non-human, monster or fantasy being is allowed when he is male (hím): describe him as what he is, never turn him into a human.',
+      avatars:'When profile is done: get_character_visual_pack, then start_generation_job target figure for each missing {expression, outfit}, generate natively, finish_generation_job. Rows: dressed (full body), shirtless (full body, bare upper body, his trousers and shoes kept) and intimate (only alap, mosoly, flortol: waist-up, bare upper body, the frame ends just below the navel so no clothing at all is visible; the game fades it out at the waist). A figure listed with redo:true failed the face check: make it again. Make only the figures listed in avatars.missing: a seed order (seed:true) asks for just two (dressed and shirtless, expression alap) and follows its seed_rule.',
       gallery:'Orders of kind "life" (life moments of an existing character) and "palor_event" (a new recorded event with Palor) have no profile step: start at once. His identity comes from his approved references (source_pictures, get_character_visual_pack); the daily scenes follow his recorded weekly_routine, habits, occupation and residence; the Palor scenes follow relationship_with_palor exactly (its notes and events) and never invent a meeting, an event or a closer bond. Shirtless scenes: bare upper body, trousers on, the listed everyday activity (not a beach), never sexual. When profile is done (new characters). First read the order description and his profile (get_ghost_profile) and the owner notes on the source pictures, and work out who he is: species or kind of being, body, abilities, world, era, way of life. He may be a non-human male (a monster, a fantasy being): draw him as what he is, never as a human. If gallery.scenes is listed, make one picture per scene whose state is "open": keep the scene\'s purpose (where the game uses it) but adapt its default_idea to him; if the idea does not fit who he is (a humanoid monster does not take a selfie, someone without a home has no "home"), choose a fitting moment with the same purpose instead (for a selfie: a close, candid shot as if a companion took it). Never add features his description does not support. with_palor:true scenes show Palor and him together (Palor from his own references). content is the owner\'s choice for that scene: non_intimate = everyday, nudity = shirtless/flirt, sexual_activity = intimate between the two adult males; never go beyond it. Save with save_order_picture {order_id, scene, image}; optional location_id (list_locations) and label (one extra short word). The file is named by the Új képek rule ("[Palor + ]<name> - [place] - <scene label> - <content word> - <date>-<n>.png"). Without gallery.scenes (older orders): save_order_picture with content of your choice. A picture that does not match his face is not kept. If the generator declines, call save_order_picture with outcome "refused", the scene and its reason; never reword to get around a refusal.'};
   return {create,list,afterProposal,savePicture,refresh,handle,ops,faceCheck,view:id=>view(orderOf(id))};
 }

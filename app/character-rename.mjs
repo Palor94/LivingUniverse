@@ -13,7 +13,7 @@ const prefix='rename:v1:';
 const NAMELESS_TABLES=new Set(['identity_faces']);
 const fields={characters:['biography','personality','appearance','sexuality','speech_style','notes'],relationships:['description'],media_notes:['notes','tags'],locations:['name'],location_profiles:['english_name','category','description'],
   // Living world and Play mode text (owner request 2026-11-10: a rename reaches the game logs too).
-  world_events:['title','summary'],world_messages:['text'],play_lines:['text'],character_memories:['text'],character_memory_revisions:['text'],
+  world_events:['title','summary'],world_messages:['text'],play_lines:['text'],play_asides:['words','reply'],character_memories:['text'],character_memory_revisions:['text'],
   world_level_revisions:['reason'],world_places:['note'],play_items:['name'],play_generation_jobs:['note']};
 // Game JSON columns: which inner strings are story text that may follow a rename.
 const gameJson={
@@ -24,7 +24,7 @@ const gameJson={
 // The game only ever writes names of characters that exist in the catalogue, so a name that
 // no other character shares refers to this one even where the row is linked to someone else
 // (e.g. Bandi's memory about Sanyi).
-const gameTables=new Set(['world_events','world_messages','play_lines','play_conversations','character_memories','character_memory_revisions','world_level_revisions','world_places','play_items','play_generation_jobs']);
+const gameTables=new Set(['world_events','world_messages','play_lines','play_asides','play_conversations','character_memories','character_memory_revisions','world_level_revisions','world_places','play_items','play_generation_jobs']);
 const pathValue=(v,path)=>path.reduce((o,k)=>o[k],v);
 const setValue=(v,path,value)=>{let o=v;for(const k of path.slice(0,-1))o=o[k];o[path.at(-1)]=value;};
 const keyOK=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{8,128}$/.test(v);
@@ -47,6 +47,7 @@ export function installCharacterRename({db,all,one,run,transaction,isBusy=()=>fa
       if(table==='world_events')return JSON.parse(row.payload_json||'{}').character_ids||[];
       if(table==='world_messages')return [row.from_character_id];
       if(['play_conversations','character_memories','world_places','play_generation_jobs'].includes(table))return [row.character_id].filter(Boolean);
+      if(table==='play_asides')return [row.recipient];
       if(table==='play_lines')return [one('SELECT character_id FROM play_conversations WHERE id=?',row.conversation_id)?.character_id].filter(Boolean);
       if(table==='character_memory_revisions')return [one('SELECT character_id FROM character_memories WHERE id=?',row.memory_id)?.character_id].filter(Boolean);
       if(table==='world_level_revisions')return [row.source_id,row.target_id];

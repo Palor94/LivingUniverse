@@ -39,7 +39,7 @@ export function cleanInner(x){
 
 // Instruction for the save-point summary: the field the model fills, from his point of view.
 export function innerInstruction(name){
-  return `"inner": ${name} belső állapota a beszélgetés UTÁN, az ő szemszögéből (a profilja, a korábbi állapota és ez a beszélgetés alapján; ne találj ki új tényt): {"mood":"1-3 szó (pl. megbántott, felvillanyozott, nyugtalan)","intensity":0-3,"reason":"egy mondat: miért","concerns":["ami most foglalkoztatja az életében, legfeljebb 3; a korábbiakat vidd tovább, ha még igazak, ami megoldódott, maradjon el"],"wants_from_palor":"mit szeretne most Palortól (lehet üres)","palor_view":"1-2 mondat: ahogy ő látja, hol tartanak most Palorral (pl. haragszik, mert…, bocsánatkérést vár; vagy közelebb kerültek, mert…)"}.`;
+  return `"inner": ${name} belső állapota a beszélgetés UTÁN, az ő szemszögéből (a profilja, a korábbi állapota és ez a beszélgetés alapján; ne találj ki új tényt): {"mood":"1-3 szó (pl. megbántott, felvillanyozott, nyugtalan)","intensity":0-3,"reason":"egy mondat: miért","concerns":["ami most foglalkoztatja az életében, legfeljebb 3; a korábbiakat vidd tovább, ha még igazak, ami megoldódott, maradjon el"],"wants_from_palor":"mit szeretne most Palortól (lehet üres)","palor_view":"1-2 mondat: ahogy ő látja, hol tartanak most Palorral (pl. haragszik, mert…, bocsánatkérést vár; vagy közelebb kerültek, mert…)","goal":"ha a beszélgetésből kiderült egy kézzelfogható, néhány hetes cél a saját életében (amin dolgozik, amit el akar érni), egy mondatban; különben üres"}.`;
 }
 
 export function installInnerState({db,one,all,run,now=()=>new Date()}){
@@ -60,7 +60,7 @@ export function installInnerState({db,one,all,run,now=()=>new Date()}){
     return `KORÁBBI BELSŐ ÁLLAPOTA (${s.world_day}): ${s.mood}${s.reason?' – '+s.reason:''}`+(s.concerns.length?`; foglalkoztatja: ${s.concerns.join('; ')}`:'')+(s.wants_from_palor?`; Palortól: ${s.wants_from_palor}`:'')+(s.palor_view?`; ahogy Palorral állnak: ${s.palor_view}`:'');
   }
   // Prompt lines for his own conversation (second person). Faded mood is said to be faded.
-  function promptLines(cid,today,profile,{person='te'}={}){
+  function promptLines(cid,today,profile,{person='te',omitWants=false}={}){
     const s=current(cid);if(!s)return [];
     const you=person==='te',out=[],e=effectiveIntensity(s,today,profile),fresh=s.world_day===today;
     if(e>=0.5)out.push(`${you?'HANGULATOD':'HANGULATA'}: ${LEVEL[Math.min(3,Math.round(e))]} ${s.mood}${s.reason?` (${s.reason})`:''}${fresh?'':' – ez még benne van, de már halványul'}.`);
@@ -68,14 +68,9 @@ export function installInnerState({db,one,all,run,now=()=>new Date()}){
     const days=dayNumber(today)-dayNumber(s.world_day);
     if(s.concerns.length&&days<=CONCERN_DAYS)out.push(`${you?'AMI MOST FOGLALKOZTAT':'AMI MOST FOGLALKOZTATJA'} (a saját életed${you?'':'ében'}; szóba hozhat${you?'od':'ja'}, ha illik, vagy épp kerül${you?'öd':'i'} – a természete${you?'d':''} szerint):\n`+s.concerns.map(c=>'- '+c).join('\n'));
     if(s.palor_view&&days<=CONCERN_DAYS)out.push(`${you?'AHOGY TE LÁTOD, HOL TARTOTOK PALORRAL':'AHOGY Ő LÁTJA, HOL TARTANAK'}: ${s.palor_view}`);
-    if(s.wants_from_palor&&days<=CONCERN_DAYS)out.push(`${you?'AMIT PALORTÓL SZERETNÉL':'AMIT PALORTÓL SZERETNE'}: ${s.wants_from_palor} (nem biztos, hogy kimond${you?'od':'ja'}; a természete${you?'d':''} dönt).`);
+    if(!omitWants&&s.wants_from_palor&&days<=CONCERN_DAYS)out.push(`${you?'AMIT PALORTÓL SZERETNÉL':'AMIT PALORTÓL SZERETNE'}: ${s.wants_from_palor} (nem biztos, hogy kimond${you?'od':'ja'}; a természete${you?'d':''} dönt).`);
     return out;
   }
-  function rewindAfter(time,at){
-    const ids=all('SELECT id FROM character_inner_states WHERE rewound_at IS NULL AND created_at>?',time).map(r=>r.id);
-    for(const id of ids)run('UPDATE character_inner_states SET rewound_at=? WHERE id=?',at,id);return ids;
-  }
-  function undoRewind(ids=[]){for(const id of ids)run('UPDATE character_inner_states SET rewound_at=NULL WHERE id=?',id);}
   const history=(cid,limit=20)=>all('SELECT * FROM character_inner_states WHERE character_id=? ORDER BY created_at DESC,rowid DESC LIMIT ?',cid,limit).map(row2state);
-  return {current,record,summaryContext,promptLines,rewindAfter,undoRewind,history};
+  return {current,record,summaryContext,promptLines,history};
 }

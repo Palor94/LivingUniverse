@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {physicalRoute} from '../app/public/play-arrival.js';
+import {mapRoster} from '../app/public/play-door.js';
 import {preferredTravel,rememberedTravel,travelPayload} from '../app/public/play-travel.js';
 import {crowdLayout,townLabelLayout,overlaps} from '../app/public/play-map-layout.js';
 
@@ -17,16 +19,65 @@ test('A7/B6 remembers the exact mode/car/ride, asking for unavailable modes and 
 test('B6 changing or cancelling the preflight happens before the only travel write; no automatic metadata is sent',async()=>{
   const source=readFileSync(new URL('../app/public/play.js',import.meta.url),'utf8');
   const fn=source.slice(source.indexOf('  let travelling=false;'),source.indexOf('  // The road moment'));
-  for(const decision of [null,'change','go']){
+  for(const width of [899,900,1366,1440])for(const decision of [null,'change','go']){
     let finish;const writes=[],choices=[];
-    const ctx={townNote:null,talkCharacter:null,data:{},document:{body:{classList:{add(){},remove(){}},appendChild(){}},createElement:()=>({setAttribute(){},remove(){}})},t:key=>key,label:n=>n.name,node:id=>({id,name:'Teszt'}),esc:s=>s,
+    const ctx={physicalRoute,studio:false,prefers3D:()=>false,laptop:()=>width>=900,innerWidth:width,mode:'map',talk:null,townNote:null,talkCharacter:null,
+      data:{node_id:'origin',clock:{slot_index:1}},$:()=>null,leavingLaneHome:()=>false,approachDoor:()=>null,document:{body:{classList:{add(){},remove(){}},appendChild(){}},createElement:()=>({setAttribute(){},remove(){}})},t:key=>key,label:n=>n.name,node:id=>({id,name:'Teszt'}),esc:s=>s,
       chooseTravel:async(id,options)=>{choices.push(options);return options?.force?{mode:'bike',automatic:false}:{mode:'car',automatic:true};},tripChoiceNotice:()=>new Promise(resolve=>finish=resolve),
       setTimeout:()=>1,clearTimeout(){},carHere:()=>null,mergeState:()=>false,afterTrip:async()=>false,api:async(route,body)=>{writes.push({route,body});return {node:{id:'destination'},people:[]};}};
     vm.createContext(ctx);vm.runInContext(fn+';this.travel=travelTo;',ctx);const run=ctx.travel('destination');await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,0);
     assert.equal(await ctx.travel('second-destination'),null,'another click cannot start a parallel trip');finish(decision);await run;
-    assert.equal(writes.length,decision===null?0:1);if(writes.length){assert.equal(writes[0].route,'/api/play/travel');assert.equal(writes[0].body.mode,decision==='change'?'bike':'car');assert.ok(!('automatic' in writes[0].body));}
+    assert.equal(writes.length,decision===null?0:1);if(writes.length){assert.equal(writes[0].route,'/api/play/travel');assert.equal(writes[0].body.neighborhood,true,'shared route at '+width);assert.equal(writes[0].body.mode,decision==='change'?'bike':'car');assert.ok(!('automatic' in writes[0].body));}
     assert.equal(choices.length,decision==='change'?2:1);
   }
+});
+test('declining departure from an intimate scene while browsing never starts a trip',async()=>{
+  const source=readFileSync(new URL('../app/public/play.js',import.meta.url),'utf8');
+  const fn=source.slice(source.indexOf('  let travelling=false;'),source.indexOf('  // The road moment'));
+  let asked=0;
+  const ctx={mode:'town',data:{node_id:'home'},talk:{status:'open',mode:'intimate'},talkCharacter:{name:'A'},talkChannel:'in_person',
+    t:key=>key,confirmBox:async()=>{asked++;return false;},chooseTravel:()=>assert.fail('travel started')};
+  vm.createContext(ctx);vm.runInContext(fn+';this.travel=travelTo;',ctx);
+  assert.equal(await ctx.travel('elsewhere'),null);assert.equal(asked,1);
+});
+test('3D arrival keeps the final frame through street decoding, with no overlay on cancellation',async()=>{
+  const source=readFileSync(new URL('../app/public/play.js',import.meta.url),'utf8');
+  const fn=source.slice(source.indexOf('  async function enterFromWorld('),source.indexOf('  // The town as a street map'));
+  for(const kind of ['cancel','here','trip','reduced']){
+    const calls=[],rect={left:0,top:50,width:800,height:500};
+    const animate=()=>{calls.push('animate');return {finished:Promise.resolve()};};
+    const frame={animate,width:800,height:500,getContext:()=>({setTransform(){},drawImage(){calls.push('road');}})};
+    const box={isConnected:true,getBoundingClientRect:()=>rect};
+    const cover={style:{},setAttribute(){},append(){},animate,remove(){this.isConnected=false;}};
+    const ctx={studio:false,root:{},townId:null,townEditing:false,showPlan:false,mapParents:new Map(),mode:'map',
+      data:{node_id:kind==='here'?'town':'elsewhere'},node:id=>({id}),isStreet:()=>true,
+      document:{createElement:()=>cover,body:{append(el){el.isConnected=true;}}},matchMedia:()=>({matches:kind==='reduced'}),
+      travelTo:async(id,arrival)=>{
+        calls.push('travel');if(kind==='cancel')return null;
+        arrival.road({naturalWidth:800,naturalHeight:500,getBoundingClientRect:()=>rect});
+        return {merged:true};
+      },
+      render:async()=>{assert.ok(cover.isConnected);calls.push('decode');}};
+    vm.createContext(ctx);vm.runInContext(fn+';this.enter=enterFromWorld;',ctx);
+    await ctx.enter(box,'town',frame);
+    assert.equal(cover.isConnected,false);
+    assert.deepEqual(calls,kind==='cancel'?['travel']:kind==='here'?['decode','animate','animate']:
+      kind==='reduced'?['travel','road','decode']:['travel','road','decode','animate','animate']);
+  }
+});
+test('street presence follows the street node, including on trip updates without a location ID',()=>{
+  const source=readFileSync(new URL('../app/public/play.js',import.meta.url),'utf8');
+  const tree=source.slice(source.indexOf('  let index={byId:'),source.indexOf('  async function doorPreview('));
+  const merge=source.slice(source.indexOf('  function mergeState(s)'),source.indexOf('  let travelling=false;'));
+  const data={nodes:[{id:'town'},{id:'house',parent_id:'town',location_id:'room'}],people:[{id:'a',location_id:'room'}]};
+  const ctx={data,mapRoster};vm.createContext(ctx);vm.runInContext(tree+merge+';buildIndex();Object.assign(this,{peopleIn,peopleAt,mergeState});',ctx);
+  const move=where=>assert.ok(ctx.mergeState({node_id:'town',clock:{},items:[],people:[{id:'a',...where}]}));
+  for(const location_id of ['room',null]){
+    move({location_id,street_node_id:'town',street_walk:{progress:.5}});
+    assert.equal(ctx.peopleIn('town').length,1);assert.equal(ctx.peopleAt(data.nodes[0]).length,1);
+    assert.equal(ctx.peopleIn('house').length,0);assert.equal(ctx.peopleAt(data.nodes[1]).length,0);
+  }
+  move({location_id:'room'});assert.equal(ctx.peopleIn('house').length,1);assert.equal(data.people[0].street_walk,null);
 });
 test('V11/V12 display layout avoids label/crowd collisions without changing saved pin coordinates',()=>{
   const labels=[{id:'a',x:100,y:150,width:150,height:34,count:20},{id:'b',x:200,y:100,width:180,height:34,count:4}];

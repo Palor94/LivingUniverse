@@ -1,8 +1,9 @@
 # Organized OneDrive storage
 
 The resource root uses `00_SYSTEM`, `10_CHARACTERS`, `20_SHARED_MEDIA`,
-`30_IMPORTS`, `40_EXPORTS`, `90_BACKUPS` and `99_ARCHIVE`. The source Git
-project is under `00_SYSTEM/project`. An explicit
+`30_IMPORTS`, `40_EXPORTS`, `90_BACKUPS` and `99_ARCHIVE`. In the current
+installation, the source project is at the resource root alongside these
+folders; `00_SYSTEM/project` is not its source directory. An explicit
 `00_SYSTEM/config/storage-layout.json` with `layout_version: 1` enables the
 layout; unmarked portable catalogues keep their legacy behavior.
 

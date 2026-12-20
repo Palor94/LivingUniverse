@@ -102,7 +102,7 @@ After installing this update, restart `mcp/Start Tunnel.cmd`, refresh tools in t
 Stop the named tunnel-client process, disconnect/uninstall the private ChatGPT plugin and revoke the restricted runtime key or tunnel permission. Delete any saved encrypted key if no longer needed. Remove only this adapter's local configuration/profile if desired. No data rollback, SQLite restore or migration is necessary; the existing application and catalogue remain authoritative and unchanged.
 
 ## Startup recovery (2026-10-26)
-See [MCP_RECOVERY.md](MCP_RECOVERY.md) for the verified private tunnel startup task and recovery procedure. Port 4318 is the separate mobile editor, not the ChatGPT MCP endpoint. No Funnel is needed.
+See [MCP_RECOVERY.md](MCP_RECOVERY.md) for the verified private tunnel startup task and recovery procedure. Port 4318 serves [private approval links](PRIVATE_ACCESS.md). No Funnel is needed.
 
 
 ## Cross-client extension (2026-10-27)
@@ -122,3 +122,19 @@ including trusted text mode. See [setup and recovery](IMAGE_GENERATION.md).
 The shared MCP writer exposes `propose_reference_update`, `get_pending_reference_change`, and `apply_approved_reference_change` to both ChatGPT and the authenticated Grok gateway. First retrieve the character, its current approved revision, and candidate media. Choose 1–12 active images already assigned to that character, then propose a complete set with a role (`face`, `body`, `detail`, or `general`) and the exact current revision ID. The server records SHA-256 fingerprints and refuses stale, changed, unavailable, unassigned, or non-image media.
 
 Every proposal opens a private review page on the authorized Tailscale identity, including when trusted text writes are enabled. Compare the existing and proposed images there and approve or reject the exact set. The private page’s Approve and save button records human approval, verifies the images again, and immediately writes one immutable canon revision. The page displays the saved revision. `apply_approved_reference_change` remains an idempotent recovery operation for previously approved proposals; the normal `get_approved_references` tool verifies the saved set. Retries do not add duplicate revisions. Proposals expire after 24 hours and do not change canon until the private page records approval.
+
+## Sogni
+
+Open **Sogni - Living Universe.cmd** to give Sogni a catalogue task directly, or use the same tools through the Living Universe MCP. The launcher keeps recent replies in memory while the window is open. Sending a task uses the Sogni account's inference allowance. Local preparation and tool discovery do not start renders.
+
+- `sogni_character` finds a character by name or stable ID, reads the public profile and prepares a local Sogni persona. It first tries approved portraits. If none are usable, it selects an available cover or assigned catalogue picture, taking an identified character crop for shared pictures. A selected video still can also serve as the portrait. The result identifies the picture source and catalogue media ID. Exact media and reference IDs select a specific crop. A changed description or picture gets a new persona handle. If there is no usable picture, the text profile is still available. Ordinary pictures used for a Sogni persona keep their catalogue approval status.
+- `sogni_tools` discovers the installed local or hosted MCP and retrieves a named tool's current schema. `sogni_call` invokes it. Local image and video generation accept a Living Universe character name. For a local image to save back, set a new workspace filename as output_path. `sogni_save_image` registers that JPEG/PNG with the selected characters and verifies the receipt. Hosted jobs use Sogni's job/request IDs and the connector's existing URL import.
+- `sogni_work` gives Sogni Intelligence the active catalogue tools and the Sogni bridge. The local adapter executes selected calls using the existing authenticated write client. Sogni receives the requested data. Local personas live in the original CLI's library. Website account-persona creation is a separate capability.
+
+The bridge requires trusted writes and `sogniBridge: true` in the machine's MCP configuration. The official upstream server and MCP SDK are installed outside OneDrive. To reinstall the tested versions in PowerShell:
+
+```powershell
+npm.cmd install --prefix "$env:LOCALAPPDATA/LivingUniverse/sogni-connector" --save-exact @sogni-ai/sogni-creative-agent-skill@3.76.0 @modelcontextprotocol/sdk@1.32.2
+```
+
+To update only Sogni, replace the final two package specifications with `@sogni-ai/sogni-creative-agent-skill@latest`. Run local tool discovery after updating. The hosted service updates at Sogni. Remove the bridge flag and restart the connector to disable this integration.

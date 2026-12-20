@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {createApp} from '../app/server.mjs';
 import {livingWorld} from './helpers/living-world.mjs';
-const narration=(w,{at='2026-11-12T10:00:00',answer='Leírás, nem tény.',cid=w.a.id}={})=>{const id=randomUUID();w.app.db.prepare('INSERT INTO play_narrations VALUES(?,?,?,?,?,?)').run(id,null,cid,'Írd le.',answer,new Date(at).toISOString());return id;};
+const narration=(w,{at='2026-11-12T10:00:00',answer='Leírás, nem tény.',cid=w.a.id}={})=>{const id=randomUUID();w.app.db.prepare('INSERT INTO play_narrations(id,conversation_id,character_id,question,answer,created_at) VALUES(?,?,?,?,?,?)').run(id,null,cid,'Írd le.',answer,new Date(at).toISOString());return id;};
 
 test('the actual narrator route stages a proposal while leaving the world unchanged',async t=>{
   const w=await livingWorld(t);
@@ -49,13 +49,11 @@ test('simulation gate is atomic, source-bound and idempotent; proposed events ca
   w.app.db.prepare('UPDATE world_events SET payload_json=? WHERE id=?').run(JSON.stringify({...payload,memories:[]}),id);assert.throws(()=>g.commitSimulation(id,'world_engine'));
 });
 
-test('creator decision after a save point rewinds to pending, undo restores exactly once',async t=>{
+test('creator decision after a save point persists exactly once',async t=>{
   const w=await livingWorld(t),g=w.app.worldEngine.internals.factGate,id=narration(w);
   g.stage('narrator',id,[{type:'memory',character_id:w.a.id,text:'Egy forráshoz kötött emlék.'}]);const p=g.list()[0];
   w.setNow('2026-11-12T10:20:00');await w.call('/api/play/facts/'+p.id+'/approve',{source_hash:p.source_hash});
-  w.setNow('2026-11-12T10:30:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});
-  assert.equal(g.list().find(x=>x.id===p.id).status,'proposed');
-  await w.call('/api/play/rewind/undo',{});assert.equal(g.list().length,0);
+  assert.equal(g.list().length,0);
   assert.equal(w.app.db.prepare("SELECT count(*) n FROM character_memories WHERE text='Egy forráshoz kötött emlék.' AND status='approved'").get().n,1);
   const exported=await w.call('/api/export');assert.ok(exported.world_fact_commits.length);
   const restored=await createApp({...w.opts,dataDir:path.join(w.dataDir,'restored')});
@@ -71,11 +69,9 @@ test('creator decision after a save point rewinds to pending, undo restores exac
   }finally{await restored.close();}
 });
 
-test('serious event approved later returns to proposed on rewind and restores on undo',async t=>{
+test('serious event approved later persists its status',async t=>{
   const w=await livingWorld(t),id=randomUUID();
   w.app.db.prepare('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(id,'2026-11-12','serious','proposed','Vita','Vita',JSON.stringify({character_ids:[w.a.id],memories:[{character_id:w.a.id,text:'Vita volt.'}],level_changes:[]}), 'mock',new Date('2026-11-12T10:00:00').toISOString());
   w.setNow('2026-11-12T10:20:00');w.app.worldEngine.decide(id,true);
-  w.setNow('2026-11-12T10:30:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});
-  assert.equal(w.app.db.prepare('SELECT status FROM world_events WHERE id=?').get(id).status,'proposed');
-  await w.call('/api/play/rewind/undo',{});assert.equal(w.app.db.prepare('SELECT status FROM world_events WHERE id=?').get(id).status,'accepted');
+  assert.equal(w.app.db.prepare('SELECT status FROM world_events WHERE id=?').get(id).status,'accepted');
 });

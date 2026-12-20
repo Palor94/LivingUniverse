@@ -5,7 +5,7 @@
 //  - elements sticking out of the window, unless a scrolling/clipping parent holds them;
 //  - buttons covered by something else (cannot be clicked where they are drawn);
 //  - the arrival or talk panel covering more than a third of a figure;
-//  - pictures that failed to load; tap targets under 32 px on a phone-sized window.
+//  - pictures that failed to load.
 const describe=el=>{
   if(!el||el===document.body)return 'body';
   const cls=[...el.classList].slice(0,2).map(c=>'.'+c).join('');
@@ -47,6 +47,5 @@ export function layoutProblems(root=document.body,{win=window}={}){
     for(const f of root.querySelectorAll('.vn-figure')){if(!visible(f))continue;const r=f.getBoundingClientRect(),area=r.width*r.height;
       if(area&&overlap(p,r)/area>1/3)add('figure_covered',describe(f),Math.round(100*overlap(p,r)/area)+'%');}}
   for(const img of root.querySelectorAll('img')){if(img.complete&&img.getAttribute('src')&&img.naturalWidth===0)add('image_failed',describe(img),String(img.getAttribute('src')).split('?')[0].slice(0,80));}
-  if(W<=600){let small=0;for(const b of root.querySelectorAll('button,a[href],summary,input,select')){if(!visible(b))continue;const r=b.getBoundingClientRect();if(r.height<32&&r.width<32)small++;}if(small)add('small_targets',String(small),'< 32px');}
   return out;
 }

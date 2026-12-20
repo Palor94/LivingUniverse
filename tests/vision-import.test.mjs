@@ -27,7 +27,17 @@ test('tagging report import: only successful results, with usage and provenance;
   const {records,manifest}=recordsFromReport(report,id=>'Mappa/'+id+'.png');
   assert.equal(records.length,1);assert.equal(records[0].source_path,'Mappa/a.png');assert.deepEqual(records[0].raw.usage,{input_tokens:1});assert.equal(records[0].provenance.request_id,'r');
   assert.equal(manifest.kind,'vision-tag-trial-import');
+  assert.equal(records[0].provenance.model,'gpt-6.1-sol','historical reports retain Sol provenance');
   assert.throws(()=>recordsFromReport({kind:'other'},()=>null),e=>e.code==='INVALID_REPORT');
+});
+
+test('Luna import preserves the producing model, revision and frozen disclosure',()=>{
+  const report={kind:'vision-tag-trial-result',method:'openai-gpt-6-luna-world-v1',provider:{model:'gpt-6-luna',model_revision:'gpt-6-luna'},disclosure:{prompt:'frozen'},results:[{status:'ok',media_id:'a',raw:{schema:1}}]};
+  const {manifest,records}=recordsFromReport(report,()=> 'a.png');
+  assert.equal(manifest.provider.model,'gpt-6-luna');
+  assert.deepEqual(manifest.disclosure,{prompt:'frozen'});
+  assert.equal(records[0].provenance.model,'gpt-6-luna');
+  assert.equal(records[0].provenance.model_revision,'gpt-6-luna');
 });
 
 test('benchmark score: right and wrong matches, misses, correct refusals and face/body errors counted separately',()=>{

@@ -68,7 +68,7 @@ test('the tailscale check keeps its own state next to the Tailscale backend stat
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-dev5-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
   for(const [backend,state] of [['Running','ok'],['Stopped','bad']]){
     const tools=installDevTools({projectRoot:dir,dataDir:dir,mediaRoot:dir,db:null,errorLog:{recent:()=>[],file:path.join(dir,'none')},requestLog:createRequestLog(),
-      mobile:()=>({enabled:true,listening:true,port:4318}),tailscale:async()=>({installed:true,state:backend,name:'gep'}),fail:Error});
+      privateAccess:()=>({enabled:true,listening:true,port:4318}),tailscale:async()=>({installed:true,state:backend,name:'gep'}),fail:Error});
     const c=(await tools.doctor()).checks.find(x=>x.id==='tailscale');tools.close();
     assert.deepEqual([c.state,c.backend],[state,backend]);
   }
@@ -83,7 +83,7 @@ test('doctor, logs and restart routes',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-dev-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
   let restarts=0;
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,
     systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   let launched=null;
   t.after(async()=>{await app.close();await launched?.close();await fs.rm(base,{recursive:true,force:true});});
@@ -95,8 +95,8 @@ test('doctor, logs and restart routes',async t=>{
   const doc=(await call('/api/dev/doctor?deep=1')).data;
   assert.equal(doc.database.integrity,'ok');assert.equal(doc.process.pid,process.pid);
   const ids=doc.checks.map(c=>c.id);
-  for(const id of ['code','database','media','disk_data','mobile','gateway','tunnel','errors','requests'])assert.ok(ids.includes(id),id);
-  assert.equal(doc.checks.find(c=>c.id==='mobile').state,'off');assert.ok(!ids.includes('tailscale'),'no Tailscale check while mobile access is off');
+  for(const id of ['code','database','media','disk_data','private_access','gateway','tunnel','errors','requests'])assert.ok(ids.includes(id),id);
+  assert.equal(doc.checks.find(c=>c.id==='private_access').state,'off');assert.ok(!ids.includes('tailscale'),'no Tailscale check while private access is off');
   assert.equal(doc.restart.available,false,'tests and copies never restart the service');
 
   const reqs=(await call('/api/dev/log?kind=requests')).data.entries;
@@ -108,7 +108,7 @@ test('doctor, logs and restart routes',async t=>{
   assert.equal((await call('/api/dev/restart',{})).status,400,'needs confirmation');
   assert.equal((await call('/api/dev/restart',{confirm:true})).status,409,'not enabled here');
   // The service path (installProcessGuards → enableRestart) uses the Windows controller; here a stand-in.
-  launched=await createApp({root,dataDir:path.join(base,'data2'),mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,devRestart:async()=>{restarts++;},
+  launched=await createApp({root,dataDir:path.join(base,'data2'),mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,devRestart:async()=>{restarts++;},
     systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   await new Promise(r=>launched.server.listen(0,'127.0.0.1',r));
   const o2='http://127.0.0.1:'+launched.server.address().port;
@@ -139,7 +139,7 @@ test('browser errors are logged, bounded; AI calls and tables show in the doctor
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-dev2-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
   const {createMockProvider}=await import('../app/world-ai.mjs');
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),
     systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
@@ -162,7 +162,7 @@ test('browser errors are logged, bounded; AI calls and tables show in the doctor
 
 test('doctor reports event-loop delay since the previous check',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-dev3-'));
-  const app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
+  const app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,systemStatus:{readTasks:async()=>[],probe:async()=>true,tunnelRunning:async()=>true}});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await app.devTools.doctor();
   const until=Date.now()+300;while(Date.now()<until){} // a 300 ms freeze

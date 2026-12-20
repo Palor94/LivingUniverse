@@ -20,7 +20,7 @@ A segítség, dicséret, kritika, visszautasítás és a határ tisztelete a cí
 
 A ténykapu a már elmentett `applied`/`accepted` eseményből, ugyanabban a tranzakcióban rögzíti az emléket, az NPC-reakciót és az alkalmazási bizonylatot. A komoly esemény jóváhagyásig nem változtat dimenziót; az elutasított esemény sem. Ismételt alkalmazás nem ír új pontot. Az interakciós forrás hash-e az összegzést is lefedi. A rekord megtartja az eseményt, az eredeti bizonyítéksort, az érintett emléket (ha készült), a személyes értelmezést és a `world-social-experience-v1` módszert. Nem keletkezik kitalált beszélgetés- vagy sorazonosító.
 
-Új adatbázistábla és visszamenőleges adatfeltöltés nincs. A meglévő `social_experiences` export/restore és rewind/undo működés megőrzi ezeket a rekordokat is. A hallott hír csak hallomásként jelenik meg, dimenziót nem módosít; a privát/intim esemény és a vonzalmi vallomás terjedésvédelme megmarad.
+Új adatbázistábla és visszamenőleges adatfeltöltés nincs. A meglévő `social_experiences` export/restore működés megőrzi ezeket a rekordokat is. A hallott hír csak hallomásként jelenik meg, dimenziót nem módosít; a privát/intim esemény és a vonzalmi vallomás terjedésvédelme megmarad.
 
 Az NPC saját világköri szándékpromptja csak a saját irányított változásait kapja meg. A játékmester külön megnevezett saját nézőpontokként kapja az érintett párokat. A Creator az Élő világ → Kapcsolatok → Egymás közötti változások alatt látja az irányokat, pontokat és bizonyítéksorokat. Ez az adminnézet nem kerül át más karakterek tudásába.
 
@@ -28,7 +28,7 @@ A rejtett események dimenziófeltétele opcionális `target_id` mezővel NPC-p�
 
 ## Ellenőrzés
 
-`tests/npc-relationships.test.mjs`: tényleges világkör mind a hat típussal, helyes irány és személyes súlyozás, komoly jóváhagyás/elutasítás, hiányzó vagy hamis bizonyíték, hibás modelladat, Palor kizárása, ismétlés- és forrásváltozás-védelem, saját promptok, hallomás, tranzakciós visszagörgetés, rewind/undo és külön üres katalógusba export/restore. A történetbeállítások változatlanságát is ellenőrzi.
+`tests/npc-relationships.test.mjs`: tényleges világkör mind a hat típussal, helyes irány és személyes súlyozás, komoly jóváhagyás/elutasítás, hiányzó vagy hamis bizonyíték, hibás modelladat, Palor kizárása, ismétlés- és forrásváltozás-védelem, saját promptok, hallomás, tranzakciós visszagörgetés és külön üres katalógusba export/restore. A történetbeállítások változatlanságát is ellenőrzi.
 
 Teljes Windows-készlet: 598/598 sikeres. Elkülönített szintetikus katalóguson az igazi Kapcsolatok-felület 1366 és 375 px-en megjelenítette az irányt, a pontokat és a forrást. A fejlesztés nem használt élő szolgáltatót, fizetős hívást, új telepítést, privát feltöltést vagy élő tesztkaraktert. A valódi modell válaszminősége továbbra is külön mérés tárgya.
 

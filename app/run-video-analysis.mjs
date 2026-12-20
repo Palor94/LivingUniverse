@@ -11,9 +11,10 @@
 //                                  minimal = first + last + most different, about 1 per 6 s
 import {promises as fs} from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {pathToFileURL} from 'node:url';
-import {analyzeWorldImage,VISION_TAG_KEY,VISION_TAG_METHOD} from './vision-engine.mjs';
+import {analyzeWorldImage,estimateTagCostUsd,VISION_TAG_KEY,VISION_TAG_METHOD} from './vision-engine.mjs';
 import {minimalFrames,MAX_VIDEO_SECONDS} from './media-signals.mjs';
 import {LEVELS,aiLevelOf} from './content-levels.mjs';
 
@@ -31,7 +32,7 @@ function parseArgs(argv){
 // list prices: $2 input, $0.10 cached input, $10 output per million tokens).
 export function perStillUsd(db){
   const u=db.prepare("SELECT avg(json_extract(raw_json,'$.usage.input_tokens')) i,avg(json_extract(raw_json,'$.usage.cached_input_tokens')) c,avg(json_extract(raw_json,'$.usage.output_tokens')) o FROM world_review_sources WHERE json_extract(raw_json,'$.usage.input_tokens') IS NOT NULL").get();
-  const i=u?.i||4200,c=u?.c||2400,o=u?.o||1700;
+  const i=u?.i??4200,c=u?.c??2400,o=u?.o??1700;
   return ((i-c)*2+c*0.1+o*10)/1e6;
 }
 
@@ -42,7 +43,7 @@ export function plannedStills(db,plan,limit=Infinity){
     WHERE m.kind='video' AND s.frames>0 AND (s.duration IS NULL OR s.duration<=${MAX_VIDEO_SECONDS}) ORDER BY m.relative_path`).all();
   const out=[];
   for(const v of videos){if(out.length>=limit)break;
-    const frames=db.prepare('SELECT t,file,dhash,level FROM media_video_frames WHERE media_id=? ORDER BY t').all(v.media_id);
+    const frames=db.prepare('SELECT t,file,sha256,dhash,level FROM media_video_frames WHERE media_id=? ORDER BY t').all(v.media_id);
     const keep=new Set(plan==='minimal'?minimalFrames(frames,v.duration):frames.map(f=>f.t));
     const stills=frames.filter(f=>keep.has(f.t)&&f.level==null).map(({level,...f})=>f);
     if(stills.length)out.push({media_id:v.media_id,duration:v.duration,stills});
@@ -61,7 +62,7 @@ async function main(){
   const framesDir=path.join(path.dirname(database),'video-frames');
   const limit=Math.min(Math.max(Number(o['--limit']||5)||5,1),50);
   const maxUsd=o['--max-usd']!=null?Number(o['--max-usd']):null;
-  if(maxUsd!=null&&!(maxUsd>0))throw fail('INVALID_MAX_USD');
+  if(maxUsd!=null&&(!Number.isFinite(maxUsd)||maxUsd<=0))throw fail('INVALID_MAX_USD');
 
   const ro=new DatabaseSync(database,{readOnly:true});
   let per,all,batch;
@@ -76,12 +77,13 @@ async function main(){
 
   for(const f of ['--ack-upload','--ack-cost','--ack-adult'])if(!o.flags.has(f))throw fail('ACK_FLAGS_REQUIRED');
   if(maxUsd==null)throw fail('MAX_USD_REQUIRED');
-  if(estimate.this_run.usd>maxUsd)throw fail('OVER_BUDGET');
+  if(count(batch)*per>maxUsd)throw fail('OVER_BUDGET');
   const apiKey=process.env[VISION_TAG_KEY];if(!apiKey)throw fail('MISSING_API_KEY');
 
   const db=new DatabaseSync(database);db.exec('PRAGMA busy_timeout=5000;');
-  const save=db.prepare('UPDATE media_video_frames SET level=?,description=?,analysed_at=? WHERE media_id=? AND t=?');
-  const results=[];let spent=0,stop=false;
+  const save=db.prepare('UPDATE media_video_frames SET level=?,description=?,analysed_at=? WHERE media_id=? AND t=? AND sha256=? AND level IS NULL');
+  const results=[];let spent=0,reserved=0,stop=false;
+  const allowance=Math.max(per,estimateTagCostUsd(1).per_image_usd_estimate);
   // --concurrency N (1–6, default 1): N stills in flight at once. On the first error or the
   // budget, no new still starts; the ones already sent finish and are saved. Never retried.
   const concurrency=Math.min(6,Math.max(1,Number(o['--concurrency']||1)||1));
@@ -89,14 +91,21 @@ async function main(){
   async function worker(){
     while(!stop&&next<tasks.length){const {v,s}=tasks[next++];
       const file=path.resolve(framesDir,s.file);if(!file.startsWith(path.resolve(framesDir)+path.sep)){results.push({media_id:v.media_id,t:s.t,status:'skipped',reason:'path'});continue;}
+      let submitted=false;
       try{
-        const out=await analyzeWorldImage({bytes:await fs.readFile(file),contentType:'image/jpeg',apiKey});
-        const u=out.usage||{};spent+=(((u.input_tokens||0)-(u.cached_input_tokens||0))*2+(u.cached_input_tokens||0)*0.1+(u.output_tokens||0)*10)/1e6;
+        const bytes=await fs.readFile(file);
+        if(createHash('sha256').update(bytes).digest('hex')!==s.sha256)throw fail('FRAME_CHANGED');
+        if(stop)return;
+        if(spent+reserved+allowance>maxUsd){stop=true;results.push({status:'stopped',reason:'insufficient_remaining_budget'});return;}
+        reserved+=allowance;submitted=true;
+        const out=await analyzeWorldImage({bytes,contentType:'image/jpeg',apiKey});
+        const u=out.usage||{};reserved-=allowance;submitted=false;spent+=!u.input_tokens?allowance:(((u.input_tokens||0)-(u.cached_input_tokens||0))*2+(u.cached_input_tokens||0)*0.1+(u.output_tokens||0)*10)/1e6;
         const level=aiLevelOf(out.raw.world_details?.content);
-        save.run(LEVELS.includes(level)?level:'nudity',String(out.raw.description?.hu||'').slice(0,600),new Date().toISOString(),v.media_id,s.t);
+        if(!save.run(LEVELS.includes(level)?level:'unclear',String(out.raw.description?.hu||'').slice(0,600),new Date().toISOString(),v.media_id,s.t,s.sha256).changes)throw fail('FRAME_CHANGED');
         results.push({media_id:v.media_id,t:s.t,status:'ok',level,request_id:out.request_id,usage:out.usage,raw:out.raw});
         if(spent>maxUsd&&!stop){results.push({status:'stopped',reason:'max_usd_reached'});stop=true;}
       }catch(e){
+        if(submitted){reserved-=allowance;spent+=allowance;}
         // No automatic retry of uncertain/failed paid outcomes.
         results.push({media_id:v.media_id,t:s.t,status:'error',code:e.code||'VISION_FAILED',message:e.message});stop=true;
       }

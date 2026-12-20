@@ -8,10 +8,8 @@ const once=(el,ev,ms=20000)=>new Promise((ok,bad)=>{const timer=setTimeout(()=>b
 import {differenceHash} from './image-hash.js';
 
 // dHash, the same 9×8 hash as the duplicate finder (image-hash.js), so both share results.
-// A 64×64 step first keeps the shrink smooth for large pictures.
 function dhash(source,w,h){
-  const mid=document.createElement('canvas');mid.width=64;mid.height=64;const m=mid.getContext('2d');m.imageSmoothingQuality='high';m.drawImage(source,0,0,w,h,0,0,64,64);
-  const c=document.createElement('canvas');c.width=9;c.height=8;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(mid,0,0,9,8);
+  const c=document.createElement('canvas');c.width=9;c.height=8;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,9,8);g.drawImage(source,0,0,w,h,0,0,9,8);
   return differenceHash(g.getImageData(0,0,9,8).data);
 }
 

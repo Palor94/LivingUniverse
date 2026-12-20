@@ -4,7 +4,7 @@
 // on the Play settings screen. Stories are text only: the strangers in them are one-off story
 // figures, never characters in the catalogue; nothing here touches canon, profiles or memories.
 // A finished run is kept (which story, path, ending) so the same story does not come back soon.
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {readdirSync,statSync,createReadStream,promises as fs} from 'node:fs';
 import path from 'node:path';
 
@@ -51,6 +51,21 @@ const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLower
 // Town stories belong to these towns (matched by name, accents ignored).
 export const storyTownOf=name=>({kaloz:'kaloz',szekesfehervar:'szekesfehervar',budapest:'budapest'})[fold(name)]||null;
 
+// Either-or places (owner, 2026-11-24): a block that several routes share must not hedge with
+// "a konyhaasztalra vagy a szénára"; the text follows the player's earlier answers, so such a
+// block is split per route instead. Narration only (quoted speech may say "vagy"); a "vagy"
+// counts when a place-case word stands right before it (or one word earlier) and another
+// follows within a few words after an article or a name.
+const PLACE_CASE=/(?:ban|ben|ba|be|ra|re|[aáeéioóöőuúüű]n|nál|nél|nak|nek|hoz|hez|höz|ból|ből|ról|ről|tól|től|között|mellett|alatt|mögött|előtt|fölött)$/u;
+export function placeHedge(text){
+  const narration=String(text||'').replace(/'[^']*'|„[^”]*”|"[^"]*"/g,' ');
+  for(const m of narration.matchAll(/((?:\p{L}+\s+)?\p{L}+),?\s+vagy\s+(a|az|egy|\p{Lu}\p{Ll}+)\s+((?:\p{L}+\s*){1,4})/gu)){
+    const before=m[1].split(/\s+/),after=m[3].trim().split(/\s+/);
+    if(before.some(w=>w.length>3&&PLACE_CASE.test(w))&&after.some(w=>w.length>3&&PLACE_CASE.test(w)))return m[0].trim();
+  }
+  return null;
+}
+
 // Checks one story and returns the list of problems (empty = valid). Pure.
 export function validateStory(s){
   const errors=[];const err=m=>{errors.push(m);};
@@ -75,7 +90,8 @@ export function validateStory(s){
     const n=nodes[id];if(!/^[a-z0-9_-]{1,30}$/i.test(id))err('Blokkazonosító ('+id+'): betű, számjegy, - vagy _.');
     if(!n||typeof n!=='object'||Array.isArray(n)){err(id+': nem objektum.');continue;}
     for(const k of Object.keys(n))if(!['text','choices','ending'].includes(k))err(id+': ismeretlen mező: '+k+'.');
-    if(typeof n.text!=='string'||!n.text.trim()||n.text.length>1200)err(id+': a text 1–1200 karakter.');else texts.push(n.text);
+    if(typeof n.text!=='string'||!n.text.trim()||n.text.length>1200)err(id+': a text 1–1200 karakter.');else{texts.push(n.text);
+      const hedge=placeHedge(n.text);if(hedge)err(id+': ne írj „X vagy Y” helyszínt („'+hedge+'”); a szöveg kövesse a korábbi választásokat, ha kell, bontsd az utat külön blokkokra.');}
     if(n.ending!==undefined){
       if(!['good','neutral','bad','spicy'].includes(n.ending))err(id+': az ending értéke good, neutral, bad vagy spicy.');
       if(n.choices!==undefined)err(id+': befejezésnek nincs választása.');
@@ -107,7 +123,7 @@ export function validateStory(s){
   return errors;
 }
 
-export function installPlayStories({db,one,all,run,transaction,fail,settings,characterPolicy=null,random=Math.random,now=()=>new Date(),root=null,narrative=null}){
+export function installPlayStories({observer=null,db,one,all,run,transaction,fail,settings,characterPolicy=null,random=Math.random,now=()=>new Date(),root=null,narrative=null}){
   db.exec(`CREATE TABLE IF NOT EXISTS play_stories(id TEXT PRIMARY KEY,setting TEXT NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL,story_json TEXT NOT NULL,source TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS play_story_runs(id TEXT PRIMARY KEY,story_id TEXT NOT NULL,setting TEXT NOT NULL,world_day TEXT,started_at TEXT NOT NULL,finished_at TEXT,ending_id TEXT,ending_kind TEXT,path_json TEXT);
     CREATE INDEX IF NOT EXISTS play_story_runs_story ON play_story_runs(story_id,started_at);`);
@@ -234,7 +250,7 @@ export function installPlayStories({db,one,all,run,transaction,fail,settings,cha
   // mode: how Palor travels (foot, bike, car, train; vehicle:true is the older spelling of car).
   // Train and station stories come only on a train trip; a bicycle is easy to stop, a car is not.
   // force: Palor chose it (he stopped by the road), so the rate roll is skipped (2026-11-14).
-  function pick({setting,slotId,vehicle=false,mode=null,worldDay=null,chance=1,force=false}){
+  function choose({setting,slotId,vehicle=false,mode=null,chance=1,force=false}){
     mode=mode||(vehicle?'car':'foot');
     const rate=STORY_RATES[settings().story_rate||'normal']??STORY_RATES.normal;
     if(!STORY_SETTINGS.includes(setting)||(!force&&random()>=rate*chance*(MODE_CHANCE[mode]??1)))return null;
@@ -245,7 +261,27 @@ export function installPlayStories({db,one,all,run,transaction,fail,settings,cha
     if(!candidates.length)return null;
     const fewest=Math.min(...candidates.map(c=>c.runs)),pool=candidates.filter(c=>c.runs===fewest);
     const chosen=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
-    return startRun(chosen.story,worldDay);
+    return chosen;
+  }
+  function pick(options){
+    const selected=choose(options);
+    return selected?startRun(selected.story,options.worldDay):null;
+  }
+  // An instant trip can leave a short-lived, optional story at the destination.
+  // Never create a run or load pictures until the player opens it.
+  const revision=json=>createHash('sha256').update(json).digest('hex');
+  function discover({setting,slotId,mode,chance=1}){
+    const row=choose({setting,slotId,mode,chance});
+    return row?{id:row.id,setting,mode,slotId,revision:revision(row.story_json)}:null;
+  }
+  function offeredStory(offer){
+    if(!offer||settings().story_rate==='off')return null;
+    const r=one('SELECT story_json FROM play_stories WHERE id=? AND setting=? AND enabled=1',offer.id,offer.setting);
+    if(!r||revision(r.story_json)!==offer.revision)return null;
+    const story=JSON.parse(r.story_json);
+    if(settings().adult===false&&story.content!=='everyday'||story.slots&&!story.slots.includes(offer.slotId)||
+      !STORY_FITS[offer.mode]?.has(transportOf(story)))return null;
+    return story;
   }
   // Free answer (owner, 2026-11-22): the written A–D story stays the default; at any block the
   // player may type his own answer instead, and from there the free-text scene continues the story.
@@ -276,7 +312,15 @@ export function installPlayStories({db,one,all,run,transaction,fail,settings,cha
       // A free scene that led back to the written story was closed first; that run finishes normally.
       const scene=narrative.view(runId);if(scene.status!=='finished'){if(scene.turns.length)throw fail('A szabadjelenetet az aktuális verziójával zárd le.',409);narrative.finish(runId,scene.version);}
     }
-    run('UPDATE play_story_runs SET finished_at=?,ending_id=?,ending_kind=?,path_json=? WHERE id=?',iso(),ending,ending?story.nodes[ending].ending:'skipped',JSON.stringify(path),runId);
+    transaction(()=>{
+      const at=iso();
+      run('UPDATE play_story_runs SET finished_at=?,ending_id=?,ending_kind=?,path_json=? WHERE id=?',at,ending,ending?story.nodes[ending].ending:'skipped',JSON.stringify(path),runId);
+      for(let i=1;observer&&i<path.length;i++){
+        const choices=story.nodes[path[i-1]].choices||[],matches=choices.filter(c=>c.to===path[i]);
+        if(matches.length===1)observer.record('történetválasztás',at,{story:story.title,run_id:runId,action:matches[0].text,
+          offered:choices.map(c=>c.text),matches_offer:true});
+      }
+    });
     return {run_id:runId,finished:true,ending:ending?story.nodes[ending].ending:'skipped'};
   }
   async function handle({p,m,body,json,res=null}){
@@ -318,5 +362,5 @@ export function installPlayStories({db,one,all,run,transaction,fail,settings,cha
     story_pictures_needs:{run:a=>pictureNeeds(a||{})},
     story_picture_save:{write:true,run:a=>savePicture(a||{},imageBytes)},
   });
-  return {pick,importStories,list,finish,handle,validate:check,ops,pictureOps,picturesFor,pictureNeeds,savePicture};
+  return {pick,discover,offeredStory,startRun,importStories,list,finish,handle,validate:check,ops,pictureOps,picturesFor,pictureNeeds,savePicture};
 }

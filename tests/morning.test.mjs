@@ -16,7 +16,7 @@ test('morning: one call for those with something due; plan only at a known place
   const provider=createMockProvider(req=>{if(req.system.includes('reggeli áttekintését')){calls.push(req);
       return {people:[{name:'Teszt Aladár',inner:{mood:'izgatott',intensity:2,reason:'Este jön Palor.',concerns:['a vacsora'],wants_from_palor:'',palor_view:'Várja.'},plan:[{slot:'este',place:'Kocsma',reason:'Palorral beszélték meg.'},{slot:'delutan',place:'Kitalált Hely',reason:'x'}]}]};}
     return {};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-17T08:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-17T08:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -38,7 +38,4 @@ test('morning: one call for those with something due; plan only at a known place
   const after=(await call('/api/play/whereabouts')).data,ev=after.slots[2].people.find(p=>p.id===a.id);
   assert.deepEqual([ev.location_id,ev.reason],[pub,'day_plan']);
   await app.worldEngine.simulateDay('2026-11-17',{id:'delutan',label:'délután'});assert.equal(calls.length,1,'once a day');
-  // Rewind takes the plan back.
-  const ids=app.worldEngine.internals.morning.rewindAfter('2026-01-01T00:00:00Z',new Date().toISOString());assert.equal(ids.length,1);
-  assert.equal((await call('/api/play/whereabouts')).data.slots[2].people.find(p=>p.id===a.id).location_id,home);
 });

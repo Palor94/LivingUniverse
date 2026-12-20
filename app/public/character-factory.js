@@ -45,6 +45,7 @@ export function installCharacterFactoryUI({$,$$,esc,api,toast,heading,openProfil
         <div id="cf-thumbs" class="cf-thumbs"></div>
         <p class="muted"><small>${esc(t('cf.sourceNaming'))}</small></p>
         <fieldset class="cf-wants"><legend>${t('cf.wants')}</legend>
+          <label title="${esc(t('cf.seedHint'))}"><input type="checkbox" name="seed"> ${t('cf.wantSeed')}</label>
           <label><input type="checkbox" name="profile" checked> ${t('cf.wantProfile')}</label>
           <label><input type="checkbox" name="avatars" checked> ${t('cf.wantAvatars')}</label>
           ${['solo','palor'].map(set=>`<label><input type="checkbox" name="set_${set}" data-cf-set="${set}"> ${t('cf.set.'+set)}</label>
@@ -98,7 +99,7 @@ export function installCharacterFactoryUI({$,$$,esc,api,toast,heading,openProfil
       try{
         const pictures=[];for(const [i,f] of files.entries())pictures.push({name:f.name,data_url:await asDataUrl(f),note:(notes[i]||'').trim(),content:levels[i]||'non_intimate'});
         const scene_content=Object.fromEntries(SCENES.map(s=>[s.key,el['scene_'+s.key].value]));
-        const o=await api('/api/character-orders',{name:el.name.value,description:el.description.value,pictures,profile:el.profile.checked,avatars:el.avatars.checked,solo_set:el.set_solo.checked,with_palor:el.set_palor.checked,scene_content});
+        const o=await api('/api/character-orders',{name:el.name.value,description:el.description.value,pictures,seed:el.seed.checked,profile:el.profile.checked&&!el.seed.checked,avatars:el.avatars.checked,solo_set:el.set_solo.checked,with_palor:el.set_palor.checked,scene_content});
         files=[];notes=[];levels=[];draft={name:'',description:''};try{localStorage.removeItem(draftKey);}catch{}toast(t('cf.created',{name:o.name}));await paint();
       }catch(err){$('#cf-status').textContent='';toast(err.message,true);}finally{busy=false;}
     };

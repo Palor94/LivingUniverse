@@ -47,14 +47,9 @@ Typing “approved” in chat alone does not grant permission. Native ChatGPT
 write confirmations are additional client safeguards, not server-verifiable
 approval. OpenAI explicitly states that [tool annotations do not replace
 server authorization and confirmation](https://developers.openai.com/plugins/build/mcp-server).
-The single review page is a fallback using the existing authenticated editor,
-not a new approval dashboard or mobile application.
+The review link opens one authenticated approval page.
 
-The final approval step opens a private browser page; it is **not wholly inside
-the chat composer**. iPhone/iPad need Tailscale connected to the same account and
-access to the laptop's existing HTTPS address. Return to ChatGPT afterward.
-Specific device/client behavior still requires an on-device test. The laptop,
-desktop application and tunnel must remain running.
+Open the link on the authorized Tailscale account. Return to ChatGPT after approval. Keep the desktop application and tunnel running.
 
 ## Tools and permitted information
 
@@ -95,11 +90,11 @@ separately reviewed proposals.
 - The service retains the existing 4317 Host/Origin/cross-site checks and adds
   constant-time bearer validation for its narrow route. The token permits
   proposal/status/apply operations, **not approval**.
-- Approval is only available on the existing mobile listener after the exact
+- Approval is only available on the private approval service after the exact
   Tailscale identity, HTTPS Origin and CSRF checks. It binds the exact immutable
   proposal digest to that authenticated user. `_meta`, annotations and chat text
   are never evidence of consent. This trusts the existing local Tailscale Serve
-  proxy boundary, as the mobile editor already does; it does not defend against
+  proxy boundary. It cannot protect against
   a hostile process running as the Windows owner who can read/write the database.
 - A whole-profile content hash detects changed profile fields (including private
   notes, without disclosing them). Relationships compare the selected direction's
@@ -127,7 +122,7 @@ node mcp/enable-writes.mjs --config '<absolute local mcp-config.json>' --checkpo
 ```
 
 Setup preserves the previous local MCP config and never changes character data.
-It requires the existing restricted Tailscale mobile editor and refuses to replace
+It requires the [private approval service](PRIVATE_ACCESS.md) and refuses to replace
 an existing write configuration. Keep configuration/secret files local.
 
 1. Restart the desktop application with its existing `LIVING_UNIVERSE_DATA`.
@@ -160,7 +155,7 @@ Database recovery always requires separate approval and preservation of newer wo
 Files added or changed for this upgrade: `.gitignore`,
 `app/character-edit.mjs`, `app/mcp-changes.mjs`,
 `app/migrations/012-mcp-changes.up.sql`, `app/migrations/012-mcp-changes.down.sql`,
-`app/server.mjs`, `app/mobile.mjs`, `app/enhancements.mjs`,
+`app/server.mjs`, `app/private-access.mjs`, `app/enhancements.mjs`,
 `app/public/mcp-change.html`, `app/public/mcp-change.js`,
 `mcp/catalogue.mjs`, `mcp/server.mjs`, `mcp/writes.mjs`,
 `mcp/enable-writes.mjs`, `mcp/run-tunnel.ps1`,
@@ -179,7 +174,7 @@ an existing-process check also recognizes the preserved pre-mutex launcher.
 Local production activation is authenticated, all five reads pass against the
 existing catalogue, and approved-reference JPEG retrieval still works. ChatGPT
 metadata refresh exposes four write actions and six read actions, including all
-original five reads. iPhone/iPad approval is not yet device-verified.
+original five reads.
 
 On 26 October 2026, a real user-selected biography proposal completed the whole
 workflow through ChatGPT: retrieve, propose, personally approve on the private

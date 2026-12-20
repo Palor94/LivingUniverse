@@ -105,7 +105,7 @@ test('travel encounters: never between rooms, chance meetings with people out in
 test('Play: a parked car stays where it was left, driving moves it; items are put down and picked up',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-network-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),playRandom:()=>0.99});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),playRandom:()=>0.99});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

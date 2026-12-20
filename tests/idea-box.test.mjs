@@ -22,7 +22,7 @@ test('Ötletláda: in and out by journaled move, notes, out of the sorting inbox
   const un=path.join(root,'20_SHARED_MEDIA','Unassigned');await fs.mkdir(path.join(un,'Képregény'),{recursive:true});
   await fs.writeFile(path.join(un,'Képregény','panel.png'),'p1');await fs.writeFile(path.join(un,'mood.png'),'m1');
   const comicDir=path.join(un,'Generation plans, ideas','Képregény-kivágások');await fs.mkdir(comicDir,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};

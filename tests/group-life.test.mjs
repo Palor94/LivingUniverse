@@ -19,7 +19,7 @@ test('group: named person answers first, else the longest silent; save point kee
       opinions:{'Teszt Béla':[{about:'Aladár',text:'Aladár mindig a középpontban akar lenni.'}]}};
     if(req.system.includes('társas jelenetét'))return {replies:[{name:'Teszt Aladár',text:'Szia!'},{name:'Teszt Béla',text:'Na.'}],choices:['a','b','c']};
     return {reply:'Szia!'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T09:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const call=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -37,7 +37,7 @@ test('group: named person answers first, else the longest silent; save point kee
   g=(await call('/api/play/group-talk',{conversation_id:g.id,text:'Bélával akartam beszélni. Mi újság?'})).data;
   assert.match(last().user,/KI SZÓLAL MEG: Palor most Teszt Béla felé szólt: ő válaszol elsőként/,'a name with a case ending counts');
   g=(await call('/api/play/group-talk',{conversation_id:g.id,text:'És mi a helyzet?'})).data;
-  assert.match(last().user,/KI SZÓLAL MEG: Palor senkit nem szólított meg név szerint; elsőként Teszt (Aladár|Béla) válaszoljon/);
+  assert.match(last().user,/a név nélkül feltett kérdésre elsőként Teszt (Aladár|Béla) válaszoljon/);
   const ended=(await call(`/api/play/conversations/${g.id}/end`,{})).data;assert.equal(ended.status,'closed');
   const sumReq=requests.filter(r=>r.system.includes('társas jelenetet foglalsz')).at(-1);
   assert.match(sumReq.system,/Ténykezelés/);assert.match(sumReq.system,/"inner"/);

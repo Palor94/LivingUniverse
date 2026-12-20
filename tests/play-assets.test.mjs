@@ -24,7 +24,7 @@ test('Play picture pipeline over MCP: owner-declared collection origin, approval
   // Links Grok hands back: one serves a PNG, anything else is not downloadable.
   const fetched=[];
   const assetDownload=async url=>{fetched.push(url);if(url!=='https://imgs.example/x.png')throw Object.assign(new Error('The address could not be downloaded.'),{status:400});return {stream:(async function*(){yield png(1,2,3);})()};};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),assetDownload});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({})),worldClock:()=>new Date('2026-11-10T13:00:00'),assetDownload});
   t.after(async()=>{await app.close();await fs.rm(temp,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+app.server.address().port;
@@ -126,6 +126,12 @@ test('Play picture pipeline over MCP: owner-declared collection origin, approval
   const bareJob=(await mcp('job_start',{target:'figure',character_id:inv.id,expression:'alap',outfit:'shirtless'})).data;
   assert.equal(bareJob.outfit,'shirtless');assert.match(bareJob.prompt,/Clothing: shirtless/);assert.equal(path.basename(bareJob.save.folder),'felmeztelen');
   assert.equal(bareJob.content_expected,'non_intimate');
+  for(const [outfit,folder] of [['underwear','alsónemű'],['swimwear','úszónadrág']]){
+    const variant=await mcp('brief',{target:'figure',character_id:inv.id,expression:'alap',outfit});
+    assert.equal(variant.status,200);assert.equal(variant.data.outfit,outfit);
+    assert.equal(path.basename(variant.data.save.folder),folder);
+    assert.match(variant.data.prompt,new RegExp(outfit));
+  }
   assert.equal((await mcp('job_start',{target:'figure',character_id:inv.id,outfit:'naked'})).status,400);
   // Waist-up intimate figure: its own prompt and folder, only a few expressions.
   const close=(await mcp('brief',{target:'figure',character_id:inv.id,expression:'alap',outfit:'intimate'})).data;
@@ -134,6 +140,15 @@ test('Play picture pipeline over MCP: owner-declared collection origin, approval
   assert.equal((await mcp('brief',{target:'figure',character_id:inv.id,expression:'nevet',outfit:'intimate'})).status,400);
   const bareDone=(await mcp('job_finish',{job_id:bareJob.job_id,outcome:'done',media_id:media['c.png']})).data;
   assert.equal(bareDone.placed.outfit,'shirtless');
+  const profile=JSON.parse(app.db.prepare('SELECT value FROM application_settings WHERE key=?').get('ghost:character:'+inv.id).value);
+  profile.values.anatomy=entry('[Kánon] Fanszőrzet: barna. [Új javaslat] Undecided detail.');
+  app.db.prepare('UPDATE application_settings SET value=? WHERE key=?').run(JSON.stringify(profile),'ghost:character:'+inv.id);
+  const nude=(await mcp('brief',{target:'figure',character_id:inv.id,outfit:'nude'})).data;
+  assert.equal(nude.content_expected,'sexual_activity');
+  assert.match(nude.prompt,/Fanszőrzet: barna/);assert.doesNotMatch(nude.prompt,/Undecided detail/);
+  assert.match(nude.prompt,/fully transparent/);
+  assert.deepEqual(nude.sprite_inputs.map(s=>s.outfit),['shirtless','dressed']);
+  assert.equal(path.basename(nude.save.folder),'meztelen');
   assert.deepEqual(await fs.readFile(path.join(figDir,'felmeztelen','alap.png')),png(10,10,200));
   assert.deepEqual(await fs.readFile(path.join(figDir,'alap.png')),png(10,200,10),'the dressed figure is untouched');
   needs=(await mcp('needs',{target:'figure'})).data.needs;

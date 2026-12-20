@@ -8,12 +8,15 @@ Bal alsó sarok, **Rendszerállapot** gomb. A kezdőlapi figyelmeztetésből a *
 
 | Fül | Mit mutat |
 |---|---|
-| Ellenőrzések | A program kódja (kell-e újraindítás), az adatbázis mérete, a médiamappa, a szabad hely, a mobilos felület, a Tailscale, az indítási feladatok, a Grok gateway, a ChatGPT alagút, a szerverhibák és a kérések. A **Mély ellenőrzés** gomb az SQLite `quick_check`-et is lefuttatja. |
+| Ellenőrzések | A program kódja (kell-e újraindítás), az adatbázis mérete, a médiamappa, a szabad hely, a privát jóváhagyások szolgáltatása, a Tailscale, az indítási feladatok, a Grok gateway, a ChatGPT alagút, a szerverhibák és a kérések. A **Mély ellenőrzés** gomb az SQLite `quick_check`-et is lefuttatja. |
 | Hibák | Az utolsó szerverhibák, kinyitva a teljes hibaúttal (stack). |
 | Kérések | Az utolsó 300 API-kérés: módszer, útvonal, állapot, idő. Lekérdezési paraméter, kéréstörzs és fejléc nem kerül a naplóba. |
 | AI-hívások | Az utolsó 100 Grok-hívás. Hívásonként: modell, időtartam, az első szóig eltelt idő, tokenek (be, gyorsítótárazott, ki), és hogyan ért véget: `length` = levágva, vagy egy hibakód, pl. `AI_UNCERTAIN`. A kérés és a válasz szövege nem kerül naplóba. Fájl: `logs/ai-calls.log`. |
 | Lassú lekérdezések | A 150 ms-nál lassabb SQL-utasítások, csak a szövegük, értékek nélkül. Figyelmeztetés akkor jelenik meg, ha az utolsó órában legalább 20 volt. |
 | Újraindítási napló | A legutóbbi újraindítás kimenete. |
+| Hangpróba | Találd ki, ki mondta az idézett mondatot. Tippelhetsz vagy felfedheted a teljes nevet. A végén látható a találatok száma és a beszédstílus összesítése. |
+
+A **Hangpróba** helyben, új modellhívás nélkül válogat legfeljebb tíz különböző mondatot. Az utolsó 2000 aktív sorból a telefonos és személyes páros beszélgetések magyar szövegeit keresi. Kihagyja a csoportos és a vendéges beszélgetéseket. Ha legalább két partnernek ugyanazt a kérdést tetted fel, előnyben részesíti ezeket a válaszokat. Az összesítés a válaszok számát, az átlagos mondathosszt, a kérdések és a felkiáltások arányát mutatja. A nyelvet és a neveket szövegminták alapján becsüli.
 
 A böngészőben keletkező hibák (képernyőhiba, el nem kapott ígéret) is a Hibák fülre kerülnek „client” forrással, a nézet és a fájl nevével. Legfeljebb 30 hiba kerül be 10 percenként. A Mély ellenőrzés a 15 legnagyobb táblát is kiírja, a sorok számával.
 
@@ -22,6 +25,8 @@ A **Mindent újraindít** gomb az `ops/lu-control.ps1 restart` parancsot indítj
 API: `GET /api/dev/doctor[?deep=1]`, `GET /api/dev/log?kind=errors|requests|restart|ai|queries`, `POST /api/dev/client-error`, `POST /api/dev/restart {confirm:true}`.
 
 ## Parancssor
+
+Az `npm test`, az `npm run coverage` és a `Run Tests.cmd` egyszerre legfeljebb hat tesztfájlt futtat külön Node.js-folyamatokban. Ez a szűrt futásokra is érvényes. Ha másik ablakból újabb tesztelést indítasz, az megvárja az előző végét. A `--list` és a `--risk` közben is használható. A közvetlen `node --test` parancs megkerüli a közös futtatót.
 
 ```
 npm run doctor                  a futó program állapota (--deep, --errors, --requests, --port 4327)
@@ -46,7 +51,6 @@ npm run shots -- --travel-hints --verify-travel-hints   A25: azonnali és hossz�
 npm run shots -- --scene-transitions --verify-scene-transitions   A5/B8/A6: tartós jelenet, két képréteg, késleltetett betöltés
 npm run shots -- --scene-transitions --figures --daypart --verify-scene-transitions --verify-figures --verify-daypart   B9/B10: Worker-WebP figurák és napszakváltás
 npm run shots -- --dialog --verify-dialog   A3/B11/A4/A2/B3: piszkozat, javaslat, Esc-pirula és névjegy
-npm run shots -- --mobile --verify-mobile   a tényleges play-mobile.html/play-mobile.js ellenőrzése csak olvasható homokozó-adatokkal
 npm run shots -- --travel-choice --verify-map-layout --verify-travel-choice   A7/B6/V11/V12: utazási választó, módosítható indulás és térképi ütközések
 npm run shots -- --references --verify-references   V5: két jóváhagyott kivágásos profil; külön --reference-characters=id,id kapcsolóval célozható
 npm run shots -- --references --reference-failure --verify-references   V5: hibás előnézet helyőrzője szintetikus hibával
@@ -60,7 +64,7 @@ npm run dbdiff -- list          a pillanatképek listája
 ### Homokozó
 
 - A katalógust az SQLite online mentésével másolja, futó program mellett is biztonságosan. A másolat helye: `%LOCALAPPDATA%\LivingUniverse\sandbox\<idő>\`.
-- Kulcsot, mobil-, MCP-, Grok- és képgenerálási beállítást nem másol. Az AI csak próbaválaszt ad, ezért fizetős hívás nem történhet.
+- Kulcsot, jóváhagyási, MCP-, Grok- és képgenerálási beállítást nem másol. Az AI csak próbaválaszt ad, ezért fizetős hívás nem történhet.
 - **Média:** alapból a valódi médiamappát használja, de csak olvasásra. Fájlt érintő művelet nem futhat le; csak a játék, a világmotor, a fejlesztői eszközök és néhány tisztán adatbázis-írás engedélyezett. Az `--empty-media` kapcsolóval üres mappát kap, és akkor minden művelet kipróbálható.
 - Leállításkor (Ctrl+C vagy az ablak bezárása) törli a másolatot (`--keep` esetén megtartja). Ha a törlés mégsem sikerül, a következő indítás törli; az egy napnál régebbi másolatokat és a két legutóbbinál régebbieket is. Csak a `sandbox` mappán belül töröl.
 
@@ -72,7 +76,7 @@ amelyet a végén leállít és eltávolít. Telepített Edge-et és a már elé
 A Codex gépen meglévő futtatókörnyezete is használható; más csomagútvonalat a
 `LU_PLAYWRIGHT_CORE` környezeti változóval lehet megadni (a csomag belépőfájlja).
 
-Kimenet: `%LOCALAPPDATA%\LivingUniverse\ui-shots\<idő>\`, 1366×800 és 375×812.
+A képek a laptop teljes és keskenyebb böngészőablakában (1366×800 és 899×800) készülnek. A kimeneti mappa `%LOCALAPPDATA%\LivingUniverse\ui-shots\<idő>\`.
 A felsorolt hét nézetből 14 PNG készül (a T0 szövegében szereplő 12-es összeg
 nem egyezik a nézetlistával). A `report.json` rögzíti a képméreteket, a tényleges
 görgetési helyet és a látható képek betöltésének eredményét. A szkript megvárja
@@ -117,7 +121,7 @@ Nem utaztat, nem léptet időt, a Beállításokban nem ment semmit.
 A `--sleep-menu` a Játék felső sávját, majd a nyitott és ismét bezárt Várok
 menüt fényképezi le (a kezdőlappal együtt nyolc kép). Az alvásra nem kattint.
 A `--verify-sleep-menu` ellenőrzi, hogy az alvásgomb csak a nyitott menüben
-látszik és érhető el: a képernyőn ténylegesen megérinthető-e, telefonméretben
+látszik és érhető el: a képernyőn ténylegesen megérinthető-e, keskeny ablakban
 legalább 44 px magas-e, és a menü megnyitása nem küld-e időléptető kérést.
 
 ### A12 résztvevőválasztó-próba
@@ -153,12 +157,12 @@ is folytatódik az adott böngészőlapon. A Mégse eldobja a folyó mérést.
 A lezárt mérést automatikusan menti; hiba után a Mérések mentése gombbal
 újrapróbálható, ismételt sikeres mentés nem számít új mérésnek.
 
-Rendszerállapot → Heti jelentés: feladatonként és laptop/telefon szerint a mérések
+Rendszerállapot → Heti jelentés: feladatonként és a korábban rögzített eszköztípusok szerint a mérések
 száma, átlagos kattintásszáma és ideje. Ugyanez a `npm run doctor -- --weekly`
 jelentésben. A mérés csak előre megadott feladattípust, eszköztípust, azonosítót,
 kattintásszámot és időt küld; beírt szöveget, karakteradatot nem. Napló:
 az adatkönyvtár `logs/ux-measurements.log` fájlja, méretkorlátos rotálással.
-A telefon csak ezt a POST műveletet éri el, a megszokott azonosítás és CSRF mellett.
+Új mérés csak az asztali alkalmazásból érkezhet.
 
 ### W9 szövegkulcs-ellenőrzés
 
@@ -190,7 +194,7 @@ A Rendszerállapot „Válaszkészség” sora azt mutatja, hány ms-ra akadt me
 
 A Profil csomag szintetikus képernyőképes ellenőrzése: `npm run shots -- --profile-fixture --verify-profile-fixture`. A böngészőben helyettesíti a karakteradatokat és a mentési választ; a katalógusba nem ír. Olvasó/szerkesztő nézetet, csoportsávot, hosszú szöveget, szűrőket, készültségi jelvényeket és mentési állapotot ellenőriz mindkét méretben.
 
-Útvonalak és indítás ellenőrzése: `npm run shots -- --routes --verify-routes` (profilfül frissítése, böngészős Vissza/Előre, Folytatás, indítási preferencia, manifeszt és ikonok). Közvetlen játékindító: `Start Living Universe Play.cmd`. A böngésző telepítési menüjével külön ikon készíthető; telefonon a saját Tailscale `/play` oldalt kell telepíteni. Offline játék nincs: minden kérés az aktuális, hitelesített szerverhez kerül.
+Útvonalak és indítás ellenőrzése: `npm run shots -- --routes --verify-routes` (profilfül frissítése, böngészős Vissza/Előre, Folytatás, indítási preferencia, manifeszt és ikonok). Közvetlen játékindító: `Start Living Universe Play.cmd`. A böngésző telepítési menüjével külön ikon készíthető. Offline játék nincs: minden kérés az aktuális, hitelesített szerverhez kerül.
 
 Közös ablakok és értesítések: `npm run shots -- --interactions --verify-interactions`. Szintetikus űrlappal ellenőrzi az Escape-et, fókusz-visszaadást, szöveges adatkezelést, a portré alapértelmezését, az értesítési sort és a végrehajtás előtti visszavonást. Műveletet nem küld a szervernek.
 

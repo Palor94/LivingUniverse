@@ -8,7 +8,7 @@ try{
  if(!path.isAbsolute(config.database)||!path.isAbsolute(config.mediaRoot)||(await fs.stat(config.database)).isFile()!==true)throw Error();
  const app=await createApp({root:config.mediaRoot,dataDir:path.dirname(config.database)});
  const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
- try{await listen(app.server,4317);if(app.mobileServer)await listen(app.mobileServer,app.mobilePort);}
+ try{await listen(app.server,4317);if(app.privateServer)await listen(app.privateServer,app.privatePort);}
  catch(error){await app.close();throw error;}
  app.worldEngine.startScheduler();
  app.backgrounds.startWatcher();

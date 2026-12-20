@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import {t} from '../app/public/i18n.js';
 const source=readFileSync(new URL('../app/public/play.js',import.meta.url),'utf8');
 const chooser=source.slice(source.indexOf('export function chooseGroupParticipants(')).replace('export ','');
-const start=source.slice(source.indexOf('  async function startGroup('),source.indexOf('  function renderGroupDialog('));
+const start=source.slice(source.indexOf('  const groupSpeaker='),source.indexOf('  function renderGroupDialog('));
+const hidePhoto=source.match(/^  function hidePhoto\(\)\{[\s\S]*?^  \}/mu)[0];
 const people=['Ádám','Béla','Csaba','Dénes','Emil'].map((name,i)=>({id:'man-'+i,name:'Teszt '+name}));
 
 test('A12 chooser validates counts locally and returns exactly the selected objects after explicit submit',async()=>{
@@ -29,9 +30,12 @@ test('A12 chooser validates counts locally and returns exactly the selected obje
 
 test('A12 opener sends the chosen stable IDs once, and a failed start returns to the arrival state',async()=>{
   for(const failed of [false,true]){
-    const calls=[],ctx={talk:null,groupTalk:false,showHistory:false,showShared:false,sharedFor:[],talkCharacter:null,talkChannel:null,busy:false,
-      renderTalk(){},refreshStage(){},toast(){},$:()=>null,api:async(route,body)=>{calls.push({route,body});if(failed)throw Error('synthetic failure');return {id:'conversation'};}};
-    vm.createContext(ctx);vm.runInContext(start,ctx);await ctx.startGroup([people[4],people[1]]);
+    const calls=[],ctx={talk:null,groupTalk:false,groupUnavailable:false,showHistory:false,showShared:false,sharedFor:[],talkCharacter:null,talkChannel:null,busy:false,
+      photoMode:true,photoSmall:true,photoRequest:0,photoObserver:null,photoList:[{media_id:'old'}],photoFor:'previous-talk',lastPhotoId:'old',
+      renderTalk(){},refreshStage(){},toast(){},$:()=>null,talkApi:async(body,route)=>{calls.push({route,body});if(failed)throw Error('synthetic failure');return {id:'conversation'};}};
+    vm.createContext(ctx);vm.runInContext(hidePhoto+start,ctx);await ctx.startGroup([people[4],people[1]]);
+    assert.equal(ctx.photoMode,false);assert.equal(ctx.photoSmall,false);assert.equal(ctx.photoRequest,1);
+    assert.equal(ctx.photoList.length,0);assert.equal(ctx.photoFor,null);assert.equal(ctx.lastPhotoId,null);
     assert.equal(calls.length,1);assert.equal(calls[0].route,'/api/play/group-talk');assert.equal(calls[0].body.opener,true);
     assert.deepEqual(Array.from(calls[0].body.character_ids),[people[4].id,people[1].id]);assert.equal(ctx.busy,false);
     if(failed){assert.equal(ctx.groupTalk,false);assert.equal(ctx.talkCharacter,null);}

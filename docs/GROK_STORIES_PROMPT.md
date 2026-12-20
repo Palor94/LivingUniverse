@@ -46,6 +46,7 @@ SZERKEZET (szigorúan)
 - Legalább 3 különböző befejezés: "good", "neutral", "bad" vagy "spicy".
 - Egy blokk szövege 3–6 mondat, legfeljebb 1000 karakter; érzékletes, a helyhez illő részletek.
 - A választás szövege legfeljebb 120 karakter, Palor cselekvése vagy mondata.
+- A szöveg mindig kövesse Palor korábbi választásait. Soha ne írj bizonytalan, „X vagy Y” helyszínt vagy cselekvést („a konyhaasztalra vagy a szénára hajlít”, „a hátsó ülésen vagy a motorháztetőn”). Ha két út máshol folytatódik, írj nekik külön blokkot (pl. "n7" a konyhához, "n7b" a pajtához), és az utána következő blokkok is ahhoz a helyhez illjenek.
 - Nem lehet körbe vezető ág: minden út befejezésben ér véget, és minden blokk elérhető a kezdőblokkból.
 - Ha egy történet csak bizonyos napszakban hihető, add meg a "slots" mezőt: "reggel", "delutan", "este", "ejszaka". Ha csak autóval vagy csak gyalog/tömegközlekedéssel van értelme, add meg a "transport" mezőt: "car" vagy "foot" (különben "any" vagy hagyd el).
 

@@ -1,0 +1,70 @@
+/* Hallmark review · Play travel and street encounters, using the existing Play palette. */
+/* Keep the crossing visible behind the person and put the decision within thumb reach. */
+:root {
+  --journey-ink: #fffaf3;
+  --journey-shade: #080c10;
+  --journey-clear: transparent;
+  --journey-glass: rgb(16 19 22 / .91);
+  --journey-line: rgb(255 250 243 / .32);
+  --journey-focus: #ffcf86;
+  --journey-shadow: rgb(0 0 0 / .48);
+}
+dialog:is(.journey-film,.journey-meeting) {
+  position: fixed; inset: 0; margin: auto; padding: 0; border: 0; border-radius: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden;
+  background: var(--journey-clear); color: var(--journey-ink); isolation: isolate;
+}
+dialog:is(.journey-film,.journey-meeting)::backdrop { background: var(--journey-shadow); }
+.journey-view { position: absolute; inset: 0; overflow: hidden; animation: journey-in .28s ease-out both; }
+.journey-view :is(img,video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.journey-view img { animation: journey-forward 2.8s ease-out both; }
+.journey-caption {
+  position: absolute; inset: auto 0 0; z-index: 2; text-align: center;
+  background: linear-gradient(var(--journey-clear),var(--journey-glass));
+  padding: 18vh 1rem max(6vh,env(safe-area-inset-bottom));
+  text-shadow: 0 2px 8px var(--journey-shade);
+}
+.journey-caption > * { display: block; max-width: 45rem; margin: .35rem auto; overflow-wrap: anywhere; }
+.journey-caption > :empty { display: none; }
+.journey-caption strong { font-size: clamp(1.4rem,3vw,2.35rem); }
+.journey-film > button {
+  position: absolute; z-index: 3; top: max(1rem,env(safe-area-inset-top)); right: max(1rem,env(safe-area-inset-right));
+  background: var(--journey-glass); border: 1px solid var(--journey-line); color: inherit; min-height: 44px;
+}
+dialog:is(.journey-film,.journey-meeting) button:focus-visible { outline: 3px solid var(--journey-focus); outline-offset: 2px; }
+.journey-actor {
+  position: absolute; z-index: 1; left: 30%; bottom: 0; width: 48%; height: 91%;
+  display: grid; place-items: center; transform: translateX(-50%); animation: journey-approach .65s ease-out both;
+}
+.journey-film .journey-actor { left: 50%; }
+.journey-actor .journey-portrait {
+  width: min(85%,42vh); aspect-ratio: 1; object-fit: cover; object-position: center top;
+  border-radius: 50%; box-shadow: 0 12px 40px var(--journey-shadow);
+}
+.journey-actor .play-mono { display: none; }
+.journey-actor.has-cutout img {
+  width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center bottom;
+  filter: drop-shadow(0 12px 14px var(--journey-shadow));
+}
+.journey-meeting .ps-card {
+  position: absolute; z-index: 2; top: 50%; right: max(5%,calc((100% - 82rem)/2)); transform: translateY(-50%);
+  width: min(43%,32rem); max-height: 92%; overflow: auto; display: block;
+  background: var(--journey-glass); color: var(--journey-ink); border: 1px solid var(--journey-line);
+  box-shadow: none; overflow-wrap: anywhere;
+}
+.journey-meeting .ps-choice { min-height: 44px; align-items: center; }
+@media (max-width: 680px) and (orientation: portrait) {
+  .journey-meeting[open] { display: grid; grid-template-rows: minmax(0,1fr) auto; }
+  .journey-meeting .ps-card {
+    position: relative; inset: auto; transform: none; grid-row: 2; margin: 0 auto max(.8rem,env(safe-area-inset-bottom));
+    width: calc(100% - 1.5rem); max-height: 58dvh;
+  }
+  .journey-meeting .journey-actor { position: relative; grid-row: 1; width: 95%; height: 98%; left: 50%; align-self: end; min-height: 0; }
+  .journey-actor .journey-portrait { max-height: 95%; width: auto; max-width: 95%; height: min(30vh,95%); }
+}
+@keyframes journey-in { from { opacity: 0; } }
+@keyframes journey-forward { from { transform: scale(1); } to { transform: scale(1.14); } }
+@keyframes journey-approach { from { opacity: 0; transform: translateX(-46%) scale(.93); } }
+@media (prefers-reduced-motion: reduce) {
+  .journey-view,.journey-view img,.journey-actor,.journey-meeting .ps-text { animation: none; }
+}

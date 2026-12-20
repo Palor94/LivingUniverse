@@ -2,6 +2,50 @@
 
 A Szellemprofil külön, nem játszható sablonkarakter a karaktergyűjteményben. Stabil technikai azonosítója system:ghost-profile; nem résztvevője a történetnek, nincs saját életrajza vagy kapcsolata. A mezőszerkezete minden karakter rendes profiljára vonatkozik. A korábban elfogadott strukturált értékek ugyanott, a rendes profilban jelennek meg. A korábbi szabad szövegek és kapcsolatok megmaradnak.
 
+## Rövid intim adatlap
+
+A szerkesztőben az [intim személyiség, a súlyozott preferenciák és a Palorhoz kötődő vágyak](INTIM_SZEMELYISEG.md) külön is beállíthatók. Olvasó nézetben a **Mit használ a játék?** sor mutatja a felismert ízlést.
+
+A karakter rendes profiljában öt rövid mezőt szerkeszthetsz. A mentéskor ellenőrzött határokon belül a Play mindegyik kitöltött mezőt teljes egészében átadja a szereplő intim válaszához, társas jelenetben is.
+
+| Hol találod? | Mező | Karakter | Hogyan használd? |
+| --- | --- | ---: | --- |
+| Szexuális preferenciák | Szexuális szerep | 100 | Az automatikus párosításhoz írd be az **aktív**, **passzív** vagy **váltós** szót. Bővebb szöveget is megadhatsz a párbeszédhez. |
+| Szexuális preferenciák | Fétisek | 300 | Külön tételeket adj meg. A világmotor azonos megnevezéseket keres. |
+| Szexuális preferenciák | Tiltólista | 300 | Írd be, ami ennél a szereplőnél semmiképp sem jöhet szóba. A szerep tiltása a saját szerepére vonatkozik. |
+| Megjelenés | Farokméret | 120 | Az állapotot és a mértékegységet is add meg. Külön jelöld a hosszt és a körfogatot. |
+| Megjelenés | Fanszőrzet | 160 | Csak azt add meg, amit tudsz a színéről, sűrűségéről, formájáról és ápolásáról. |
+
+A fétiseket és a tiltólista tételeit vesszővel, pontosvesszővel vagy sortöréssel válaszd el. A kis- és nagybetűk közötti különbség nem számít. A szinonimákat a program nem kapcsolja össze.
+
+### A korábbi szövegek
+
+A régi adatlapokon az öt új mező kezdetben üres. A játék olvasáskor használja a 2026. december 19-től naplózott, alkalmazott és még aktuális saját szexualitásleírásokat. Egy frissebb kézi döntés elsőbbséget kap. A karakter egyértelmű önleírásában a top, bottom és versatil vagy verzatil alakok is segítik a párosítást. Az „inkább” enyhébb preferenciát jelez. A saját tempó és egyéb ízlés külön is befolyásolhatja a választást. Egy általános kedvteléstől a fétislista üres marad.
+
+A rövid méret- és szőrzetadat hiányában az azonosítható saját leírás mellett a hosszú anatómia és a megjelenés szövegének rövid, eredeti mondatai is felhasználhatók. A program nem számít méretet más testrészből. A bizonytalan vagy egymásnak ellentmondó részletek kimaradhatnak. Egy rövid mező kézi törlése a régi adat automatikus kiemelését is megakadályozza. A hosszú eredeti leírás, a képek és a vizuális kánon változatlanok maradnak.
+
+### A jelenet és a háttérvilág
+
+Személyes flörtnél a partner a saját szerepére és ízlésére finoman célozhat. Az intim adatlap bizalmas. A közös modellkérésen belül mindenki a saját nevénél kapja meg az adatait. A szereppreferencia a kezdeményezést alakítja. A jelenetben kialakult szereposztást csak tényleges váltás vagy kézi korrekció módosítja.
+
+**Palorral** a szerep- vagy ízléskülönbség nem zárja ki az együttlétet. Ha egy konkrét kérés határba ütközik, a partner más közös lehetőséget ajánlhat. A megállás továbbra is azonnali.
+
+**Két háttérszereplőnél** az egymást kiegészítő szerepek és az engedélyezett közös ízlés előnyt jelent. Két azonos kötött szerep vagy két kitöltött, közös megengedett tétel nélküli fétislista mellett a találkozó megmaradhat randevúnak. Az ismeretlen adat semleges. A helyi találkozón mindkét félnek külön akarnia kell az együttlétet. A világmotor a megjelölt intim eseményeket mentés előtt ellenőrzi. Több résztvevőnél a háttéresemény nem nevez meg külön párokat, ezért minden párosnak össze kell illenie. A jelöletlen szabad szöveg felismerése korlátozott.
+
+### A válaszok ellenőrzése
+
+Az `ops/intimacy-live.mjs` három kitalált felnőtt profilhoz készíti elő a Play tényleges szöveges kérését. Az előkészítés helyi. A `run` fizetős, ezért csak az elkészült terv, azonosító, becslés és keret külön jóváhagyásával indítsd. A helyi `score` parancs a mentett válaszokat olvassa. A négy eredmény a méretre, a fanszőrzetre, a szerepre és a fétisre vonatkozik. A `match` egyezést, a `conflict` eltérést, az `unclear` kézzel ellenőrizendő választ jelent. A próba közvetlen kérdésre adott egyetlen választ vizsgál profilonként.
+
+```powershell
+$terv = Join-Path $env:LOCALAPPDATA ("LivingUniverse\reports\intim-" + [guid]::NewGuid() + ".json")
+node ops/intimacy-live.mjs prepare $terv
+# Külön jóváhagyás után a tervhez kapott azonosítóval és kerettel
+node ops/intimacy-live.mjs run $terv $azonosito $keretUSD --ack-cost
+node ops/intimacy-live.mjs score $terv
+```
+
+Bizonytalan kimenetelnél a futás leáll. A kiküldött kérés teljes kerete foglalva marad. Ugyanez a kérés nem ismételhető. A külön indítható `unsent` csak a jóváhagyott terv még el sem kezdett, független próbáit engedi, külön naplóval. A `score` mindkét naplót figyelembe veszi.
+
 ## Használat
 
 1. A karaktergyűjteményben nyisd meg a külön Szellemprofil sablonkaraktert a közös mezők szerkesztéséhez. Az elfogadott adatok és a letöltő/feltöltő műveletek a rendes karakterprofilon vannak.
@@ -114,13 +158,13 @@ Böngészős szintetikus ellenőrzés: hárommezős javaslatból két szerkeszte
 
 A felhasználó pontosítása felülírja a korábbi, karakterenkénti Szellemprofil-fül megoldást. Az új, nem játszható sablonkarakter nem kap játékbeli rekordot, így nem keveredik kapcsolatokba, eseményekbe vagy médiagenerálásba. A profil mezőszerkesztője egyszerű mezőnév/csoport/adattípus űrlap. Új mező automatikusan megjelenik minden meglévő és későbbi karakter normál profilján; kitöltése ettől nem történik meg. A korábban elfogadott adatokra ugyanaz a tárolás épül, nincs másolás vagy újrajóváhagyás.
 
-A normál asztali és mobil karakterprofilba beépült az üres sablon letöltése, a karakteradatokkal készített AI-csomag letöltése és a JSON-javaslathalmaz feltöltése. A felugró elbírálás végső mentése azonnal frissíti a profil integrált mezőit. A megőrzött korábbi szabad szövegek külön jelöltek, nem írjuk felül őket automatikusan.
+Az asztali karakterprofilba beépült az üres sablon letöltése, a karakteradatokkal készített AI-csomag letöltése és a JSON-javaslathalmaz feltöltése. A felugró elbírálás végső mentése azonnal frissíti a profil integrált mezőit. A megőrzött korábbi szabad szövegek külön jelöltek, nem írjuk felül őket automatikusan.
 
 Böngészős szintetikus próba: külön sablonkarakterben egy új Péniszméret szövegmező hozzáadása, mentés, két karakter normál profilján megjelenés; az elsőn kitöltés és kérdéssoros jóváhagyás, a másodikon üres mező. Meglévő személyiség és korábbi profilűrlap megmaradt.
 
 ### Teljes profilgenerálás és a profilrészek sorrendje
 
-A régi profil és a kapcsolatok maradnak felül; a Szellemprofilból származó teljes mezőstruktúra és a generálási/feltöltési műveletek alattuk vannak, asztali és mobilnézetben is. Az elfogadott strukturált adatok a profil ezen részébe kerülnek.
+A régi profil és a kapcsolatok maradnak felül; a Szellemprofilból származó teljes mezőstruktúra és a generálási/feltöltési műveletek alattuk vannak. Az elfogadott strukturált adatok a profil ezen részébe kerülnek.
 
 A Teljes profilgenerálási csomag kifejezetten megköveteli az összefüggő háttértörténet (identity), személyiség (personality), szexualitás (sexuality), kommunikáció (speech) és rövid megjelenés javaslatát, majd a további sablonmezőket. A meglévő profilszövegeket, elfogadott értékeket és kapcsolati kontextust adja alapul. Új fikció csak jelölt, jóváhagyandó hipotézisként javasolható, kitalált proveniencia nélkül. Ez a csomag a hívó AI munkáját készíti elő; letöltése nem indít fizetős modellhívást.
 
@@ -140,7 +184,7 @@ A profilűrlap korábbi Kijelölt mezők javaslatának mentése gombja Adatok j�
 
 ### Felső profiláttekintő (2026-10-30)
 
-A normál asztali/mobil profil és a privát elbíráló oldal felső részén automatikus, területenkénti összefoglaló jelenik meg. Minden sabloncsoport szerepel, az egyéni bővítésekkel és az irányított kapcsolatokkal együtt. A szöveg az elfogadott mezők tömörített kivonata; megfelelő strukturált érték hiányában a kapcsolódó meglévő profilszöveg külön megjelölt forrásként használható. Explicit elfogadott üres érték nem töltődik vissza régi szöveggel. A nulla skálaérték megmarad. Hipotézis, benyomás, korábbi munkaszöveg és vizuális kánon külön jelöltek; privát jelölés megmarad. Függő javaslat és adminjegyzet nem kerül az összefoglalóba.
+Az asztali profil és a privát elbíráló oldal felső részén automatikus, területenkénti összefoglaló jelenik meg. Minden sabloncsoport szerepel, az egyéni bővítésekkel és az irányított kapcsolatokkal együtt. A szöveg az elfogadott mezők tömörített kivonata; megfelelő strukturált érték hiányában a kapcsolódó meglévő profilszöveg külön megjelölt forrásként használható. Explicit elfogadott üres érték nem töltődik vissza régi szöveggel. A nulla skálaérték megmarad. Hipotézis, benyomás, korábbi munkaszöveg és vizuális kánon külön jelöltek; privát jelölés megmarad. Függő javaslat és adminjegyzet nem kerül az összefoglalóba.
 
 A nézet kizárólag származtatott megjelenítés: nincs külső modellhívás, új tény, tárolt profilfelülírás vagy automatikus kánonváltozás. Jóváhagyás után azonnal újraépül. Böngészős szintetikus próba igazolta a felső elhelyezést, az elfogadott személyiség módosítása utáni frissülést és az egyetlen áttekintő/eredeti profilűrlap megmaradását.
 

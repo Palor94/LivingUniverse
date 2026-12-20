@@ -28,8 +28,15 @@ test('a person on the town street stops Palor in the street window, once per day
   for(const to of ['n-home','n-cafe','n-home','n-cafe','n-home','n-cafe']){
     const r=await w.call('/api/play/travel',{node_id:to});const sm=r.trip?.encounter?.street_meet;
     if(sm?.character_id===w.a.id){met++;metOnce=r;
+      assert.equal(sm.view?.id,'n-street','the choice uses this town’s actual street, even when there is no photo');
+      assert.equal(sm.destination_id,to,'walking on still targets the requested destination');
+      assert.ok(r.people.some(p=>p.id===w.a.id),'the person appears at the actual stop');
+      const restored=await w.call('/api/play/place/n-town?preview=1');
+      assert.ok(restored.people.some(p=>p.id===w.a.id),'reopening the street retains the person');
       // The talk opens right there on the street.
       const talk=await w.call('/api/play/talk',{character_id:w.a.id,channel:'in_person',opener:true});assert.equal(talk.status,'open');
+      assert.match(w.requests.at(-1).user,/MOST ÉPPEN: Útközben összefutottatok az utcán\./);
+      assert.doesNotMatch(w.requests.at(-1).user,/MIÉRT VAGY ITT: Palorral beszéltétek meg/);
       await w.end(talk);
       const inv=await w.call('/api/play/invariants');assert.equal(inv.ok,true,JSON.stringify(inv.errors));
       // Walk on to the original destination before the next trip.

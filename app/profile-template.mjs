@@ -1,4 +1,5 @@
 import {digest} from './character-edit.mjs';
+import {PROFILE_FIELD_LIMIT} from './public/ghost-import.js';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const id=v=>typeof v==='string'&&/^[a-z][a-z0-9_]{0,63}$/.test(v);
@@ -8,7 +9,7 @@ function shape(v,keys){if(!object(v)||Object.keys(v).some(k=>!keys.includes(k)))
 // Return bounded field definitions, never character values or private notes.
 export function readProfileTemplate(template,args={}){
   shape(args,['field_ids','limit','offset']);const {field_ids,limit=20,offset=0}=args;
-  if(!Number.isSafeInteger(limit)||limit<1||limit>20||!Number.isSafeInteger(offset)||offset<0||offset>100)fail('INVALID_ARGUMENT','Use limit 1–20 and offset 0–100.');
+  if(!Number.isSafeInteger(limit)||limit<1||limit>20||!Number.isSafeInteger(offset)||offset<0||offset>PROFILE_FIELD_LIMIT)fail('INVALID_ARGUMENT','Use limit 1–20 and offset 0–'+PROFILE_FIELD_LIMIT+'.');
   if(field_ids!==undefined&&(!Array.isArray(field_ids)||!field_ids.length||field_ids.length>20||field_ids.some(v=>!id(v))||new Set(field_ids).size!==field_ids.length))fail('INVALID_ARGUMENT','Select 1–20 distinct field IDs.');
   if(field_ids?.some(id=>!template.fields.some(f=>f.id===id)))fail('UNKNOWN_FIELD','A selected field is not in the current shared template.',404);
   const selected=field_ids?template.fields.filter(f=>field_ids.includes(f.id)):template.fields;
@@ -28,7 +29,7 @@ export function validateTemplatePatch(args){
   const seen=new Set();
   for(const f of updates){shape(f,['id','label','group','guidance']);if(!id(f.id)||seen.has(f.id)||Object.keys(f).length<2)fail('INVALID_ARGUMENT','Use distinct field IDs and at least one changed property.');seen.add(f.id);}
   for(const f of additions){shape(f,['id','label','group','type','max','source','guidance']);if(!id(f.id)||seen.has(f.id)||!['text','scale'].includes(f.type)||f.type==='text'&&Object.hasOwn(f,'max')||f.source!==undefined&&(typeof f.source!=='string'||!['biography','personality','appearance','speech_style','sexuality'].includes(f.source)))fail('INVALID_ARGUMENT','Invalid new field definition or duplicate ID.');seen.add(f.id);}
-  if(args.field_order!==undefined&&(!Array.isArray(args.field_order)||!args.field_order.length||args.field_order.length>100||args.field_order.some(v=>!id(v))||new Set(args.field_order).size!==args.field_order.length))fail('INVALID_ARGUMENT','field_order must contain each field ID exactly once.');
+  if(args.field_order!==undefined&&(!Array.isArray(args.field_order)||!args.field_order.length||args.field_order.length>PROFILE_FIELD_LIMIT||args.field_order.some(v=>!id(v))||new Set(args.field_order).size!==args.field_order.length))fail('INVALID_ARGUMENT','field_order must contain each field ID exactly once.');
   if(!updates.length&&!additions.length&&!args.field_order)fail('INVALID_ARGUMENT','Specify field_updates, add_fields or field_order.');
   return digest(args);
 }

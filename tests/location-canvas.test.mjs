@@ -28,7 +28,7 @@ test('Locations endpoints preserve SQL catalogue, require creator CSRF, refuse s
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-location-canvas-'));let app;
   try{
     const root=path.join(temp,'media'),dataDir=path.join(temp,'data');await fs.mkdir(root);
-    app=await createApp({root,dataDir,mobile:{enabled:false},mcpWrites:null,imageGeneration:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));let origin='http://127.0.0.1:'+app.server.address().port;
+    app=await createApp({root,dataDir,privateAccess:{enabled:false},mcpWrites:null,imageGeneration:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));let origin='http://127.0.0.1:'+app.server.address().port;
     async function call(route,body,headers={}){const response=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',...headers}:headers,body:body?JSON.stringify(body):undefined});return{status:response.status,body:await response.json()};}
     const place=(await call('/api/locations',{name:'Known place'})).body;
     const tablesBefore=app.db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all();
@@ -50,7 +50,7 @@ test('Locations endpoints preserve SQL catalogue, require creator CSRF, refuse s
     assert.equal((await call('/api/location-canvas/revisions/'+first)).body.id,first);
     await call('/api/locations',{name:'Another source'});view=await call('/api/location-canvas');assert.equal((await call('/api/location-canvas/draft',{...approve,expected_head:approved,request_key:randomUUID()},headers)).status,409);
     assert.equal((await fetch(origin+'/location-canvas.js')).status,200);assert.equal((await fetch(origin+'/location-canvas.css')).status,200);assert.equal((await fetch(origin+'/location-canvas.json')).status,404);
-    await app.close();app=await createApp({root,dataDir,mobile:{enabled:false},mcpWrites:null,imageGeneration:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+app.server.address().port;
+    await app.close();app=await createApp({root,dataDir,privateAccess:{enabled:false},mcpWrites:null,imageGeneration:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+app.server.address().port;
     view=await call('/api/location-canvas');assert.equal(view.body.approved_head,approved);assert.equal(view.body.history.length,2);assert.equal(app.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   }finally{await app?.close();assert.equal(path.dirname(path.resolve(temp)),path.resolve(os.tmpdir()));await fs.rm(temp,{recursive:true,force:true});}
 });

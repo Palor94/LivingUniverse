@@ -17,7 +17,7 @@ test('director notes: saved, used in the next reply, withdrawn, policy-checked',
   await fs.mkdir(dataDir,{recursive:true});
   await fs.writeFile(path.join(dataDir,'character-policy.json'),JSON.stringify({reject_female_characters:true}));
   const requests=[];
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(req=>{requests.push(req);return {reply:'Szia, Géza!'};}),worldClock:()=>new Date('2026-11-10T09:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(req=>{requests.push(req);return {reply:'Szia, Géza!'};}),worldClock:()=>new Date('2026-11-10T09:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

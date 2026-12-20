@@ -36,6 +36,9 @@ const median=values=>{const v=values.filter(Number.isFinite).sort((a,b)=>a-b);re
 export function outagesFrom(changes,{now=Date.now()}={}){
   const out=[],open=new Map();
   for(const c of [...changes].sort((a,b)=>a.at.localeCompare(b.at))){
+    // Older builds recorded "unknown" on every string-valued Tailscale
+    // sample. Keep the log, but never start or close an outage on no evidence.
+    if(c.what==='tailscale'&&(c.state==='unknown'||c.ok==null))continue;
     if(!c.ok&&!open.has(c.what))open.set(c.what,c);
     if(c.ok&&open.has(c.what)){const s=open.get(c.what);open.delete(c.what);out.push({what:c.what,state:s.state,from:s.at,to:c.at,minutes:Math.round((Date.parse(c.at)-Date.parse(s.at))/60000)});}
   }
@@ -89,7 +92,8 @@ export function createJobLedger({dataDir,now=()=>Date.now(),all=null,worldEngine
     if(!systemStatus)return;
     let s;try{s=await systemStatus.status({fresh:true});}catch{return;}
     const states=[['gateway',s.gateway?'ok':'down',!!s.gateway],['tunnel',s.tunnel===true?'ok':(s.tunnel_status?.reason||'down'),s.tunnel===true]];
-    if(s.tailscale)states.push(['tailscale',s.tailscale.state||'unknown',s.tailscale.state==='Running']);
+    const ts=typeof s.tailscale==='string'?s.tailscale:s.tailscale?.state;
+    if('tailscale' in s)states.push(['tailscale',ts||'unknown',!ts||ts==='unknown'?null:ts==='Running']);
     for(const [what,state,ok] of states){
       // Still coming up after a start (system-status grace): not an outage.
       if(s.starting?.includes(what))continue;
@@ -128,7 +132,9 @@ export function createJobLedger({dataDir,now=()=>Date.now(),all=null,worldEngine
     const history=jobsFile?readLines(jobsFile,limit):recent.slice(-limit);
     const changes=netFile?readLines(netFile,500):[];
     return {running:[...running.values()],recent:history.reverse(),stuck:stuck(),
-      connectivity:{current:Object.fromEntries([...lastNet]),outages:outagesFrom(changes,{now:now()}).slice(0,30)},cost:cost()};
+      connectivity:{current:Object.fromEntries(lastNet),outages:outagesFrom(changes,{now:now()}).slice(0,30),
+        unverified_since:changes.find(c=>c.what==='tailscale'&&c.state==='unknown'&&c.ok===false)?.at||null,
+        unverified_until:changes.findLast(c=>c.what==='tailscale'&&c.state==='unknown'&&c.ok===false)?.at||null},cost:cost()};
   }
 
   function unstick({kind,confirm}={}){

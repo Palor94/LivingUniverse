@@ -11,12 +11,44 @@
 //   npm test -- --risk               what the current changes touch: affected screens and the
 //                                    tests to run (from the changed files), runs nothing
 import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
 import {readdirSync,statSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const all=readdirSync(path.join(project,'tests')).filter(f=>f.endsWith('.test.mjs')).sort();
+const maxWorkers=6;
+
+export function testArguments(files,coverage){
+  const flags=coverage?['--experimental-test-coverage','--test-coverage-include=app/**','--test-coverage-include=mcp/**']:[];
+  return ['--test',`--test-concurrency=${maxWorkers}`,...flags,...files.map(f=>path.join('tests',f))];
+}
+
+// Serialise test runs across terminals. SQLite releases the OS lock on exit,
+// even after a crash. This empty file is outside OneDrive and the catalogue.
+async function runTests(files,coverage){
+  const {DatabaseSync}=await import('node:sqlite');
+  const lock=new DatabaseSync(path.join(tmpdir(),'living-universe-tests.sqlite'));
+  try{
+    let waiting=false;
+    for(;;){
+      try{lock.exec('BEGIN IMMEDIATE');break;}
+      catch(error){
+        if(error.errcode!==5)throw error; // SQLITE_BUSY
+        if(!waiting)console.log('Waiting for another Living Universe test run to finish...');
+        waiting=true;
+        await delay(500);
+      }
+    }
+    console.log(`Running ${files.length} of ${all.length} test files (max ${maxWorkers} workers)${files.length<all.length?': '+files.map(f=>f.replace('.test.mjs','')).join(', '):''}`);
+    const child=spawn(process.execPath,testArguments(files,coverage),{cwd:project,stdio:'inherit'});
+    const [code]=await once(child,'exit');
+    return code??1;
+  }finally{lock.close();}
+}
 
 // Module "app/play-assets.mjs" → words ["play","assets"]; a test matches when its name holds the
 // module's base name, or the module lives in a folder (app/play/) named in the test.
@@ -24,9 +56,10 @@ export function relatedTests(changed,tests=all){
   const picked=new Set();
   for(const file of changed){
     const f=file.replace(/\\/g,'/');
-    if(f.startsWith('tests/')&&f.endsWith('.test.mjs')){picked.add(path.posix.basename(f));continue;}
+    if(f.startsWith('tests/')&&f.endsWith('.test.mjs')){if(tests.includes(path.posix.basename(f)))picked.add(path.posix.basename(f));continue;}
     // The developer tools in ops/ are covered by one file (their names match no test).
     if(f.startsWith('ops/')){for(const t of tests)if(t==='ops-tools.test.mjs')picked.add(t);continue;}
+    if(f.startsWith('app/migrations/')&&f.endsWith('.sql')){for(const t of tests)picked.add(t);continue;}
     if(!/\.(mjs|js)$/.test(f))continue;
     const base=path.posix.basename(f).replace(/\.(mjs|js)$/,'');
     const folder=path.posix.basename(path.posix.dirname(f));
@@ -44,14 +77,13 @@ export function relatedTests(changed,tests=all){
 // can name several; shared files (server, translations, styles) reach every screen.
 export const SCREEN_RULES=[
   [/play|place-network|sprite|figure|scene|media-director|game-clock|backdrop/,'Játék'],
-  [/world-(engine|prompts|ai|social|rewind)|living-world|world-common/,'Élő világ'],
+  [/world-(engine|prompts|ai|social)|living-world|world-common/,'Élő világ'],
   [/world-review|quick-tag|analysis/,'Képelemzés és címkézés'],
   [/character|ghost-profile|canon|reference|identity|rename/,'Szereplők és profilok'],
   [/location|place|canvas|tree/,'Helyszínek'],
   [/media|thumb|duplicate|reconcil|folder|tidy|sorting|import|upload|new-images|permanent/,'Médiatár és rendezés'],
   [/image-(generation|workshop|providers)|generation|sogni/,'Képgyártás'],
-  [/^mcp\/|connector|schema-lint|call-log/,'ChatGPT és Grok csatlakozó'],
-  [/mobile/,'Telefon'],
+  [/^mcp\/|private-access|connector|schema-lint|call-log/,'ChatGPT és Grok csatlakozó'],
   [/dev-tools|doctor|system-status|error-log|job-ledger|data-audit|bug-report|weekly|debug|layout-check/,'Rendszerállapot és hibakeresés'],
 ];
 export function changeRisk(changed,tests=all){
@@ -96,8 +128,5 @@ if(args.includes('--changed'))files=relatedTests(changedFiles(since));
 if(words.length)files=files.filter(f=>words.some(w=>f.toLowerCase().includes(w.toLowerCase())));
 if(args.includes('--list')){console.log(files.join('\n')||'(none)');process.exit(0);}
 if(!files.length){console.log('No test file matches.');process.exit(words.length||args.includes('--changed')?0:1);}
-console.log(`Running ${files.length} of ${all.length} test files${files.length<all.length?': '+files.map(f=>f.replace('.test.mjs','')).join(', '):''}`);
-const coverage=args.includes('--coverage')?['--experimental-test-coverage','--test-coverage-include=app/**','--test-coverage-include=mcp/**']:[];
-const child=spawn(process.execPath,['--test',...coverage,...files.map(f=>path.join('tests',f))],{cwd:project,stdio:'inherit'});
-child.on('exit',code=>process.exit(code??1));
+process.exitCode=await runTests(files,args.includes('--coverage'));
 }

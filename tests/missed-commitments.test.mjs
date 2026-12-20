@@ -10,15 +10,15 @@ import {createMockProvider} from '../app/world-ai.mjs';
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'synthetic test',visibility:'creator'});
 const cases=[
-  {name:'Teszt Aladár',values:{attachment:9,directness:9},promise:/elutasításként éled meg, fáj/,date:/elutasításként éled meg, fáj/,expression:/egyenesen kimondja/},
-  {name:'Teszt Béla',values:{recognition:9,expressiveness:2},promise:/sértésként éled meg/,date:/sértésként éled meg/,expression:/inkább elhallgat vagy visszahúzódik/},
-  {name:'Teszt Csaba',values:{security:9,emotional_stability:2},promise:/megingatja a bizalmadat/,date:/megingatja a bizalmadat/,expression:/hamar kibillen/},
-  {name:'Teszt Dénes',values:{autonomy:9,attachment:4},promise:/nem is számítottál rá nagyon/,date:/kicsit megkönnyebbültél/},
-  {name:'Teszt Ernő',values:{attachment:2},promise:/nem veszed különösebben a szívedre/,date:/nem veszed különösebben a szívedre/},
-  {name:'Teszt Ferenc',values:{},promise:null,date:null},
+  {name:'Teszt Aladár',values:{attachment:9,directness:9},promise:/elutasításként éled meg, fáj/,expression:/egyenesen kimondja/},
+  {name:'Teszt Béla',values:{recognition:9,expressiveness:2},promise:/sértésként éled meg/,expression:/inkább elhallgat vagy visszahúzódik/},
+  {name:'Teszt Csaba',values:{security:9,emotional_stability:2},promise:/megingatja a bizalmadat/,expression:/hamar kibillen/},
+  {name:'Teszt Dénes',values:{autonomy:9,attachment:4},promise:/nem is számítottál rá nagyon/},
+  {name:'Teszt Ernő',values:{attachment:2},promise:/nem veszed különösebben a szívedre/},
+  {name:'Teszt Ferenc',values:{},promise:null},
 ];
 
-test('missed promises and dates reach the next talk with each man’s own reaction, once',async t=>{
+test('the next talk gets a personal reaction to a lapsed promise and one neutral reminder of an unverified date',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-commitments-'));
   const root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
@@ -29,7 +29,7 @@ test('missed promises and dates reach the next talk with each man’s own reacti
     return /foglalsz össze/.test(req.system)?summary:{reply:'Szia, Palor!',beat:'talk',spark:0,choices:[]};
   });
   // This fixture injects logical game days; real-time break capping is tested separately.
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -81,18 +81,18 @@ test('missed promises and dates reach the next talk with each man’s own reacti
     await call('/api/play/talk',{conversation_id:conv.id,text:'Bocsánat.'});
     assert.doesNotMatch(requests.at(-1).user,/ELMARADT:|A SAJÁT CÉLOD EBBEN A BESZÉLGETÉSBEN: szóvá tenni/);
     await end(conv);
-    // Seed a known accepted date that Palor did not attend.
+    // An accepted date without a recorded conversation proves no one was absent.
     const ap='missed-'+c.id;
     app.db.prepare("INSERT INTO play_appointments VALUES(?, ?, ?, '2026-11-14','reggel','accepted','2026-11-13T10:00:00Z')").run(ap,c.id,cafe.id);
     app.db.prepare('INSERT INTO play_dates(appointment_id,created_at) VALUES(?,?)').run(ap,'2026-11-13T10:00:00Z');
     conv=await talk(c.id);
-    const dateBlock=requests.at(-1).user.split('\n').find(line=>line.startsWith('ELMARADT RANDEVÚ:'));
-    assert.ok(dateBlock,'missed date must reach the actual provider request');
-    assert.match(dateBlock,/Palor nem jött el.*2026-11-14.*Teszt kávézó/);
-    checkReading(dateBlock,scenario.date,scenario.expression);
+    const dateBlock=requests.at(-1).user.split('\n').find(line=>line.startsWith('KORÁBBI RANDEVÚ:'));
+    assert.ok(dateBlock,'the past date must reach the actual provider request');
+    assert.match(dateBlock,/2026-11-14.*Teszt kávézó.*Nincs igazolt közös beszélgetés/);
+    assert.doesNotMatch(dateBlock,/ELMARADT RANDEVÚ: Palor nem jött el/);
     assert.ok(app.db.prepare('SELECT missed_noted_at FROM play_dates WHERE appointment_id=?').get(ap).missed_noted_at);
     await call('/api/play/talk',{conversation_id:conv.id,text:'Bocsánat a tegnapért.'});
-    assert.doesNotMatch(requests.at(-1).user,/ELMARADT RANDEVÚ:/);
+    assert.doesNotMatch(requests.at(-1).user,/KORÁBBI RANDEVÚ:/);
     await end(conv);
   });
 });

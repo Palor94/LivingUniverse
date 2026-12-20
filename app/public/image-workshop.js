@@ -1,4 +1,5 @@
 import {openGenerationQueue} from './generation-queue.js';
+import {spriteWorkshop} from './sprite-workshop.js';
 import {openPictureOrder} from './picture-order.js';
 import {openAssetGeneration} from './asset-generation.js';
 import {sortNames} from './name-picker.js';
@@ -18,7 +19,7 @@ const MARKS=['none','match','mismatch','unsure'],MARK_ICON={none:'·',match:'✓
 const STARTER='Use the Living Universe connector. First call get_generation_instructions and follow it exactly for this whole chat. Then start: list_generation_needs, open a batch of 3 jobs and make them one by one. Reply to me in Hungarian.';
 
 export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfile,openMediaReview,getState}){
-  let tab='inbox',keyHandler=null,busy=false,moreObserver=null;let autoSignals=true;try{autoSignals=localStorage.getItem('lu-workshop-auto-signals')!=='off';}catch{}
+  let tab='inbox',keyHandler=null,busy=false,moreObserver=null,localPoll=null;let autoSignals=true;try{autoSignals=localStorage.getItem('lu-workshop-auto-signals')!=='off';}catch{}
   const inbox={missing:'any',character:'',items:[],total:0,counts:null,sel:0};
   const checks={status:'open',items:[],sel:0,marks:new Map()};
   const signals=createSignalsWorker(api);
@@ -27,6 +28,7 @@ export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfi
   const run=fn=>async(...a)=>{if(busy)return;busy=true;try{await fn(...a);}catch(e){toast(e.message,true);}finally{busy=false;}};
 
   async function render(root,preset){
+    clearTimeout(localPoll);
     moreObserver?.disconnect();if(preset&&TABS.includes(preset))tab=preset;if(tab!=='inbox')signals.stop?.();
     root.innerHTML=`<div class="iw"><header class="mr-head"><h1>${t('iw.title')}</h1><p class="muted">${t('iw.lead')}</p>
       <div class="mr-tabs" role="tablist">${TABS.map(x=>`<button role="tab" aria-selected="${x===tab}" class="${x===tab?'active':''}" data-iw-tab="${x}">${t('iw.tab.'+x)}</button>`).join('')}</div></header><div id="iw-body"></div></div>`;
@@ -34,7 +36,7 @@ export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfi
     detachKeys();
     await ({inbox:paintInbox,generation:paintGeneration,checks:paintChecks,suggestions:paintSuggestions,readiness:paintReadiness,ideas:paintIdeas})[tab](root);
   }
-  function leave(){detachKeys();moreObserver?.disconnect();signals.stop?.();}
+  function leave(){clearTimeout(localPoll);detachKeys();moreObserver?.disconnect();signals.stop?.();}
   function detachKeys(){if(keyHandler)document.removeEventListener('keydown',keyHandler);keyHandler=null;}
   function attachKeys(root,fn){keyHandler=e=>{if(!root.isConnected||!$('#iw-body')){detachKeys();return;}if(e.target.closest?.('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;fn(e);};document.addEventListener('keydown',keyHandler);}
 
@@ -131,15 +133,61 @@ export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfi
 
   // ---- 2. Képgyártás ---------------------------------------------------------------------------
   async function paintGeneration(){
-    const box=$('#iw-body');const g=await api('/api/workshop/generation');if(!$('#iw-body'))return;
+    const box=$('#iw-body');const [g,fitted]=await Promise.all([api('/api/workshop/generation'),api('/api/sprites/fitted-queue')]);if(!$('#iw-body'))return;
     const open=g.jobs.filter(j=>j.status==='open'),stuck=g.jobs.filter(j=>['refused','failed'].includes(j.status));
     box.innerHTML=`<div class="iw-banner"><span>${t('iw.gen.lead')}</span><button type="button" id="iw-queue">${t('queue.title')}</button><button class="primary" id="iw-starter">${t('iw.gen.copyStarter')}</button></div>
+      <details><summary>Helyszínhez illesztett meztelen figurák</summary>${fitted.map(c=>`<details><summary>${esc(c.name)} · ${c.done.length} kész, ${c.missing.length} hiányzik</summary>${['done','missing'].map(k=>`<p><b>${k==='done'?'Kész':'Hiányzik'}</b> ${c[k].map(x=>esc(x.pose+' ('+(x.state==='erect'?'merev':'ernyedt')+')')).join(', ')||'—'}</p>`).join('')}</details>`).join('')}</details>
+      <details id="iw-sprite-plan"><summary>Napirendi sprite tervezése és illesztése</summary><div></div></details>
+      <details id="iw-pose-coverage"><summary>Melyik helyszíni póz hiányzik?</summary>
+        <div class="iw-needs" aria-live="polite"></div></details>
       <h2>${t('iw.gen.needs',{count:g.total})}</h2>
       <div class="iw-needs">${g.needs.map((n,i)=>`<details class="iw-need" data-iw-need="${i}"><summary><span class="iw-target">${t('we.gen.'+n.target)}</span> <b>${esc(n.name||'')}</b>${n.target==='figure'?` · ${t('iw.gen.outfit.'+(n.outfit||'dressed'))}`:''}${n.expression?` · ${esc(n.expression)}`:''}${n.time_of_day?` · ${esc(n.time_of_day)}`:''} <small class="muted">${esc(n.why||'')}</small></summary><div class="iw-brief muted">${t('iw.loading')}</div></details>`).join('')||`<p class="muted">${t('iw.gen.none')}</p>`}</div>
       ${g.blocked_figures?.length?`<h2>${t('iw.gen.missingPictures')}</h2><ul class="iw-jobs">${g.blocked_figures.map(c=>`<li><b>${esc(c.name)}</b> · ${esc(c.source_folder)}</li>`).join('')}</ul>`:''}
       ${open.length?`<h2>${t('iw.gen.open',{count:open.length})}</h2><ul class="iw-jobs">${open.map(j=>`<li>${t('we.gen.'+j.target)} · ${esc(j.character||j.location||'')}${j.brief?.owner_note?` — <i>${esc(j.brief.owner_note)}</i>`:''}</li>`).join('')}</ul>`:''}
       ${stuck.length?`<h2>${t('iw.gen.stuck')}</h2><ul class="iw-jobs">${stuck.map(j=>`<li>${t('we.gen.'+j.target)} · ${esc(j.character||j.location||'')} · ${esc(j.status)}${j.note?` — ${esc(j.note)}`:''} <button class="subtle" data-iw-clear="${esc(j.id)}">${t('iw.gen.offerAgain')}</button></li>`).join('')}</ul>`:''}`;
     $('#iw-queue').onclick=run(()=>openGenerationQueue({needs:g.needs,api,esc}));
+    spriteWorkshop($('#iw-sprite-plan'),{api,esc,toast});
+    const report=$('#iw-pose-coverage');
+    report.ontoggle=async()=>{
+      if(!report.open||report.dataset.loaded)return;
+      report.dataset.loaded='1';
+      const target=report.querySelector('.iw-needs');
+      target.textContent='A napirendek és a képek ellenőrzése…';
+      try{
+        const {rows,candidates,wardrobe}=await api('/api/play/pose-coverage');
+        if(!report.isConnected)return;
+        const reasons={missing:'Hiányzik az alak',placement:'Az elhelyezést kell ellenőrizni',selection:'A megfelelő kép már megvan',review:'Képellenőrzés szükséges',ok:'A választás és az illesztés egyezik'};
+        const outfits={dressed:'utcai ruhában',shirtless:'felső nélkül',intimate:'nyugalmi állapotban',police:'egyenruhában',swimwear:'úszónadrágban'};
+        const mood={alap:'alapkép',mosoly:'mosoly',figyel:'figyelem',flortol:'flört'};
+        const dressRow=r=>`<details class="iw-need"><summary><b>${esc(r.name)}</b> · ${esc(outfits[r.outfit])} · ${esc(r.expression?mood[r.expression]:r.place)}
+          <small>${r.observed} mentett jelenet · ${r.weekly} kétórás idősáv</small></summary>
+          <p>${esc(r.place)} · ${r.reference?'Van megfelelő alapkép.':'A helyszínen szükséges alapkép hiányzik.'}
+            ${r.attentionBase?'A figyelő archoz a semleges alap marad.':''}</p>
+          <p>${r.missing.length?'Hiányzó változatok · '+esc(r.missing.map(k=>mood[k]).join(', ')):'A vizsgált változatok megvannak.'}
+            ${r.faceExpressions?.length?'Külön arckép · '+esc(r.faceExpressions.map(k=>mood[k]).join(', '))+'.':''}
+            ${r.portraits?'Rögzített testhelyzetben külön portréval megoldható reakciók száma '+r.portraits+'.':''}</p>
+          <p class="muted">Szereplő <code>${esc(r.actorId)}</code> · Hely <code>${esc(r.locationId)}</code></p>
+        </details>`;
+        const clothing=wardrobe?`<details><summary>Öltözet és mimika · ${wardrobe.needs.length} ellenőrzendő helyzet</summary>
+          <p>${wardrobe.missingDressed} szereplőnek nincs utcai alapképe. A ténylegesen választott öltözethez ${wardrobe.missingRequiredBase} férfinál hiányzik az alap.</p>
+          <p>Az alapképhez nyilvános napirend vagy mentett jelenet szükséges. A mimikánál csak a mentett reakció számít. Azonos jelenet újratöltése nem növeli a számot.</p>
+          ${wardrobe.needs.map(dressRow).join('')||'<p>A vizsgált helyzetek alapján most nincs indokolt pótlás.</p>'}
+          <details><summary>Részletes leltár · ${wardrobe.rows.length} helyzet</summary>${wardrobe.rows.map(dressRow).join('')}</details></details>`:'';
+        const rowHTML=r=>`<details class="iw-need"><summary><b>${esc(r.name)}</b> · ${esc(r.action)} · ${esc(reasons[r.reason])}
+          <small>${r.observed} mentett jelenet · ${r.weekly} kétórás idősáv</small></summary>
+          <p>${esc(r.place)} · ${esc(outfits[r.outfit])} · ${esc(r.camera)}</p>
+          <p>${esc(r.checks.join(' '))}</p>
+          <p class="muted">Szereplő <code>${esc(r.actorId)}</code> · Hely <code>${esc(r.locationId)}</code> · Póz <code>${esc(r.expression)}</code></p>
+          ${r.imageId?`<a href="/media/${encodeURIComponent(r.imageId)}" target="_blank" rel="noopener">Háttérkép</a>`:'A háttér még ellenőrzendő.'}
+          ${r.reference?` · <a href="/api/sprites/${encodeURIComponent(r.reference.id)}" target="_blank" rel="noopener">Meglévő referencia</a>`:' · Nincs megfelelő alapfigura.'}
+        </details>`;
+        const keys=new Set(candidates.map(r=>r.key));
+        target.innerHTML=`<p>A javaslatok a nyilvános napirendből készültek. A próba a jelenlegi képválasztást vizsgálja. A mentett jeleneteknél csak az azonos helyen igazolt testhelyzet számít. Az arcot, a testarányokat, a fényt és a méretet külön kell ellenőrizni.</p>
+          ${wardrobe?.weekStart?`<p>A heti bontás ${esc(wardrobe.weekStart)} napjától hét játéknapot vesz figyelembe, az órarendi és évszakos eltérésekkel együtt.</p>`:''}
+          ${clothing}<h3>Új pózra tett javaslatok (${candidates.length})</h3>${candidates.map(rowHTML).join('')||'<p>Nincs új javaslat.</p>'}
+          <details><summary>További vizsgált helyzetek (${rows.length-candidates.length})</summary>${rows.filter(r=>!keys.has(r.key)).map(rowHTML).join('')}</details>`;
+      }catch(e){target.textContent=e.message;delete report.dataset.loaded;}
+    };
     $('#iw-starter').onclick=run(async()=>{await navigator.clipboard.writeText(STARTER);toast(t('iw.copied'));});
     for(const b of $$('[data-iw-clear]'))b.onclick=run(async()=>{await api('/api/play/generation/jobs/'+b.dataset.iwClear+'/clear',{});await paintGeneration();});
     for(const d of $$('[data-iw-need]'))d.addEventListener('toggle',()=>{if(d.open&&!d.dataset.loaded){d.dataset.loaded='1';loadBrief(d,g.needs[Number(d.dataset.iwNeed)]);}});
@@ -200,12 +248,18 @@ export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfi
 
   // ---- 4. Javaslatok -----------------------------------------------------------------------------
   async function paintSuggestions(){
-    const box=$('#iw-body');const [s,tg]=await Promise.all([api('/api/workshop/suggestions'),api('/api/workshop/tagging')]);if(!$('#iw-body'))return;
+    const box=$('#iw-body');const [s,tg,local]=await Promise.all([api('/api/workshop/suggestions'),api('/api/workshop/tagging'),api('/api/workshop/local-analysis')]);if(tab!=='suggestions'||!box?.isConnected||!$('#iw-body'))return;
     box.innerHTML=`<h2>${t('iw.sug.title',{count:s.total})}</h2><p class="muted">${t('iw.sug.lead')}</p>
       <div class="iw-sugs">${s.suggestions.map((x,i)=>`<article class="iw-sug" data-iw-sug="${i}"><p>${x.kind==='content'?t('iw.sug.content',{count:x.media_ids.length,level:t('ml.level.'+x.level)}):t('iw.sug.people',{count:x.media_ids.length+(x.more||0),names:esc(x.names.join(', '))})}
         <small class="muted">${x.reason==='folder'?t('iw.sug.folder',{folder:esc(x.folder),share:x.share}):t('iw.sug.duplicate')}</small></p>
         <div class="iw-refs">${x.examples.map(id=>`<img class="iw-example" src="${small(id)}" alt="" loading="lazy">`).join('')}<span class="iw-arrow">→</span>${x.media_ids.slice(0,8).map(id=>`<img src="${small(id)}" alt="" loading="lazy">`).join('')}</div>
         <div class="we-row"><button class="primary" data-apply>${t('iw.sug.apply')}</button><button class="subtle" data-dismiss>${t('iw.sug.dismiss')}</button></div></article>`).join('')||`<p class="muted">${t('iw.sug.none')}</p>`}</div>
+      <h2>${t('iw.local.title')}</h2><p>${t('iw.local.lead')}</p>
+      <p class="muted">${t(local.installed?'iw.local.installed':'iw.local.downloading',{done:(local.downloaded_bytes/1e9).toFixed(1),total:(local.total_bytes/1e9).toFixed(1)})}</p>
+      <ul>${local.next.map(x=>`<li>${esc(x.file)}</li>`).join('')}</ul>
+      <div class="we-row"><button class="primary" id="iw-local-run"${local.next.length&&local.installed&&local.job?.status!=='running'?'':' disabled'}>${t('iw.local.run')}</button><button id="iw-local-plan"${local.next.length?'':' disabled'}>${t('iw.local.plan')}</button></div><div id="iw-local-command"></div>
+      ${local.job?`<p role="status">${t('iw.local.job',{status:t('iw.local.status.'+local.job.status),done:local.job.completed||0,count:local.job.count})}${local.job.error?' · '+esc(local.job.error):''}</p>`:''}
+      <div class="iw-sugs">${local.items.map(x=>`<article class="iw-sug"><button class="subtle iw-local-picture" data-iw-local-media="${esc(x.media_id)}">${thumb(x.media_id)}${esc(x.file)}</button><p>${esc(x.caption?.text||t('iw.local.captionMissing'))}</p>${x.error?`<p class="muted">${esc(x.error)}</p>`:''}<p>${esc((x.tagger?.tags||[]).map(tag=>tag.name+' '+Math.round(tag.score*100)+'%').join(' · '))}</p><p class="muted">WD: ${esc(Object.entries(x.tagger?.ratings||{}).map(([name,score])=>name+' '+Math.round(score*100)+'%').join(' · '))}</p><p class="muted">${t(x.stale?'iw.local.stale':'iw.local.pending')}</p></article>`).join('')}</div>
       <h2>${t('iw.tag.title')}</h2>
       <p>${t('iw.tag.lead',{count:tg.untagged,per:tg.per_image_usd===null?'?':tg.per_image_usd.toFixed(3),total:tg.total_usd===null?'?':tg.total_usd.toFixed(2),calls:tg.measured_calls})}</p>
       <ol class="iw-taglist">${tg.next.map(x=>`<li>${esc(x.file)} <small class="muted">${esc(x.people.join(', ')||t('mr.nobody'))}${x.usable!==null?' · '+t('iw.tag.usable',{count:x.usable}):''}</small></li>`).join('')}</ol>
@@ -218,6 +272,10 @@ export function installImageWorkshopUI({$,$$,esc,api,toast,mediaDialog,openProfi
       el.querySelector('[data-dismiss]').onclick=run(async()=>{await api('/api/workshop/suggestions/dismiss',{key:x.key});el.remove();});}
     $('#iw-tagplan').onclick=run(async()=>{const p=await api('/api/workshop/tagging/plan',{limit:25});
       $('#iw-tagcmd').innerHTML=`<p>${t('iw.tag.written',{count:p.count,usd:p.usd===null?'?':p.usd.toFixed(2)})}</p><p class="muted">${t('iw.tag.estimateFirst')}</p><pre>${esc(p.estimate_command)}</pre><p class="muted">${t('iw.tag.thenTrial')}</p><pre>${esc(p.trial_command)}</pre>`;});
+    $('#iw-local-plan').onclick=run(async()=>{const p=await api('/api/workshop/local-analysis/plan',{limit:3});$('#iw-local-command').innerHTML=`<p>${t('iw.local.written',{count:p.count})}</p><pre>${esc(p.run_command)}</pre><p>${t('iw.local.import')}</p><pre>${esc(p.preview_command)}</pre><pre>${esc(p.import_command)}</pre>`;});
+    $('#iw-local-run').onclick=run(async()=>{await api('/api/workshop/local-analysis/run',{limit:3,media_ids:local.next.map(x=>x.media_id)});await paintSuggestions();});
+    for(const button of $$('[data-iw-local-media]'))button.onclick=()=>mediaDialog(button.dataset.iwLocalMedia);
+    if(local.job?.status==='running')localPoll=setTimeout(()=>{if(tab==='suggestions'&&box.isConnected)paintSuggestions().catch(e=>toast(e.message,true));},5000);
   }
 
   // ---- 5. Készültség -----------------------------------------------------------------------------

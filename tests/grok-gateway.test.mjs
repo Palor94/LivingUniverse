@@ -66,8 +66,8 @@ test('authenticated Streamable HTTP reuses existing tools and private approval w
   const stub={call:async()=>({data:{}})};
   const events=[];
   gateway=createGateway({config,dispatch:async request=>dispatcher(request),onEvent:event=>events.push(event)});await new Promise(r=>gateway.server.listen(0,'127.0.0.1',r));config.port=gateway.server.address().port;
-  app=await createApp({root,dataDir,mcpWrites:local,mobile:{enabled:true,origin:local.origin,login:local.login},grokConfig:config});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.mobileServer.listen(0,'127.0.0.1',r));
-  const appUrl='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.mobileServer.address().port,base='http://127.0.0.1:'+gateway.server.address().port;
+  app=await createApp({root,dataDir,mcpWrites:local,privateAccess:{enabled:true,origin:local.origin,login:local.login},grokConfig:config});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));await new Promise(r=>app.privateServer.listen(0,'127.0.0.1',r));
+  const appUrl='http://127.0.0.1:'+app.server.address().port,remote='http://127.0.0.1:'+app.privateServer.address().port,base='http://127.0.0.1:'+gateway.server.address().port;
   await fs.writeFile(writeConfig,JSON.stringify({...local,app_url:appUrl}));reader=await createCatalogue({database,mediaRoot:root});const dispatcher=createDispatcher({catalogue:reader,refreshWriter:()=>createWriteClient({database,writeConfig})});
   const request=async(route,body,headers={},method=body?'POST':'GET')=>{const r=await fetch(base+route,{method,redirect:'manual',headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined});return {status:r.status,headers:r.headers,body:r.status===302?null:await r.json()};};
   assert.equal((await request('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'})).status,401);

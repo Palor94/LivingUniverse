@@ -3,7 +3,7 @@ import {dimensions} from '../mcp/images.mjs';
 
 // One shared, versioned document in the existing SQLite settings/backup system.
 // This is creator development data; it never enters character prompts or canon.
-export function installDevTasks({one,run,transaction,authenticate}){
+export function installDevTasks({observer,one,run,transaction,authenticate}){
   const key='development:tasks',csrf=randomBytes(32).toString('hex');
   const fail=(message,status=400,code='INVALID_ARGUMENT')=>{throw Object.assign(Error(message),{status,code});};
   const load=()=>{const row=one('SELECT value FROM application_settings WHERE key=?',key);return row?JSON.parse(row.value):{version:0,nodes:[],active_id:null,previous_ids:[],intents:[]};};
@@ -67,11 +67,19 @@ export function installDevTasks({one,run,transaction,authenticate}){
     });
   }
   async function handle({p,req,res,body,json}){
+    const handoff=p.match(/^\/api\/dev-tasks\/palor-observer\/handoff\/([0-9a-f]{64})$/);
+    if(handoff&&req.method==='GET'){
+      const preview=observer.handoff(handoff[1]);
+      if(preview)json(preview);else json({error:'Ez az elemzés már nem érvényes az aktuális idővonalon.'},404);
+      return true;
+    }
+    if(p==='/api/dev-tasks/palor-observer/history'&&req.method==='GET'){json({reports:observer.history()});return true;}
     const match=p.match(/^\/api\/dev-tasks\/([^/]+)\/images\/([^/]+)$/);
     if(match&&req.method==='GET'){try{const value=image({task_id:match[1],attachment_id:match[2]});res.writeHead(200,{'Content-Type':value.mime_type,'Content-Length':value.bytes,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.from(value.data,'base64'));}catch(error){json({error:error.message},error.status||500);}return true;}
-    if(!['/api/dev-tasks','/api/mcp-tasks'].includes(p))return false;
+    const observing=p==='/api/dev-tasks/palor-observer';
+    if(!observing&&!['/api/dev-tasks','/api/mcp-tasks'].includes(p))return false;
     try{if(p==='/api/mcp-tasks'){authenticate(req.headers.authorization);if(req.method!=='POST')fail('POST művelet szükséges.',405);shape(body,['operation','arguments']);const result=apply(body.operation,body.arguments);delete result.csrf;json(result);return true;}
-      if(req.method==='GET'){json(view());return true;}const token=req.headers['x-lu-tasks-csrf'];if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||!timingSafeEqual(Buffer.from(token),Buffer.from(csrf)))fail('Frissítsd a feladatlistát a módosítás előtt.',403,'FORBIDDEN');shape(body,['operation','arguments']);json(apply(body.operation,body.arguments));return true;
+      if(req.method==='GET'){json(observing?observer.snapshot():view());return true;}const token=req.headers['x-lu-tasks-csrf'];if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||!timingSafeEqual(Buffer.from(token),Buffer.from(csrf)))fail('Frissítsd a feladatlistát a módosítás előtt.',403,'FORBIDDEN');if(observing){void observer.analyze();json(observer.snapshot());return true;}shape(body,['operation','arguments']);json(apply(body.operation,body.arguments));return true;
     }catch(error){json({code:error.code||'TASKS_UNAVAILABLE',error:error.status?error.message:'A feladatlista nem érhető el.'},error.status||500);return true;}
   }
   return {view,apply,handle};

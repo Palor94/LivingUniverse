@@ -8,3 +8,8 @@
 
 .profile-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}.profile-overview-grid>section{padding:16px;border:1px solid #465058;border-radius:10px;min-width:0}.profile-overview-grid h3{margin:0 0 10px;font-size:17px}.profile-overview-grid p{font-size:14px;line-height:1.65;overflow-wrap:anywhere;margin:10px 0}.profile-overview-grid small{display:block;color:#b6ac97;font-size:11px}.profile-overview{margin-bottom:24px}.profile-overview>p{color:#a9acac}
 [hidden]{display:none!important}.pf-nav{position:sticky;top:8px;z-index:9;display:flex;flex-wrap:wrap;gap:6px;background:#111416;padding:8px 0}.pf-nav button.active{background:#665333}.pf-field-metadata{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}.pf-kind-badge,.pf-visibility{border:1px solid #54606b;border-radius:999px;padding:2px 8px}.pf-read-text{white-space:pre-wrap;overflow-wrap:anywhere}.pf-read-text.pf-long-collapsed{max-height:calc(6 * 1.6em);overflow:hidden}.pf-field textarea.pf-long-collapsed{field-sizing:fixed;height:calc(6 * 1.6em + 20px);max-height:calc(6 * 1.6em + 20px);overflow:auto;resize:none}.pf-view-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.pf-remote-conflict{border:1px solid #e89a9a;border-radius:8px;padding:10px;overflow-wrap:anywhere}.pf-savebar{position:sticky;bottom:0;background:#242c33;padding:12px;z-index:10}
+
+.pf-taste-picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.pf-taste-picker>input{flex:1 1 155px;min-width:120px}
+.pf-taste-picker>select{width:auto;max-width:100%}
+.pf-portrait-content{padding:0 16px 12px;overflow-wrap:anywhere}

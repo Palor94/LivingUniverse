@@ -201,7 +201,6 @@ taken from a save point leaves the original timeline untouched.
 | 4.5 | Figure expression from the reply's mood with a short crossfade; scene transitions; time-of-day tint | M |
 | 4.6 | Sound: ambient loops per place kind and a few interface sounds from owner-supplied or freely licensed files (decision D3) | M |
 | 4.7 | Voices: spoken replies. Paid cloud speech or a local model, both needing owner approval and a per-character voice choice (decision D4) | L |
-| 4.8 | Play on the phone (C6) | L |
 
 ### Phase 5: visual identity
 

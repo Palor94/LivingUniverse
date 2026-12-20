@@ -24,7 +24,7 @@ test('MCP living-world streak tools preserve canon and fill only empty fields',a
   const writes={enabled:true,token,origin,login:'tibor',approval_mode:'trusted',database_id:databaseIdentity(database)};
   await fs.mkdir(dataDir,{recursive:true});
   await fs.writeFile(path.join(dataDir,'mcp-writes.json'),JSON.stringify(writes));
-  const app=await createApp({root,dataDir,mobile:{enabled:false},mcpWrites:writes});
+  const app=await createApp({root,dataDir,privateAccess:{enabled:false},mcpWrites:writes});
   const cid=randomUUID(),other=randomUUID(),mid=randomUUID(),bytes=Buffer.from('fixture');
   await fs.writeFile(path.join(root,'shot.bin'),bytes);
   const hash=createHash('sha256').update(bytes).digest('hex'),stat=await fs.stat(path.join(root,'shot.bin'));

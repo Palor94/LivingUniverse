@@ -51,13 +51,14 @@ export function mockProvider(rand){
 }
 
 export function budgetGuard(provider,{maxUsd,prices}){
+  let reserved=0;
   const state={spent:0,calls:0,refused:0,exhausted:false};
   return {state,provider:{name:provider.name,model:provider.model,async complete(req){
     const reserve=priceOf({input:Buffer.byteLength(String(req.system)+'\n'+String(req.user),'utf8')+256,output:req.maxTokens||600},prices);
-    if(state.spent+reserve>maxUsd){state.refused++;state.exhausted=true;throw Object.assign(new Error('Robot budget reached.'),{code:'AI_FAILED'});}
-    state.calls++;
-    try{const r=await provider.complete(req);state.spent+=priceOf(r.usage||{},prices);return r;}
-    catch(e){if(e.code!=='AI_FAILED'&&e.code!=='AI_KEY')state.spent+=reserve;throw e;}
+    if(state.spent+reserved+reserve>maxUsd){state.refused++;state.exhausted=true;throw Object.assign(new Error('Robot budget reached.'),{code:'AI_FAILED'});}
+    reserved+=reserve;state.calls++;
+    try{const r=await provider.complete(req);state.spent+=r.usage?.input>0?priceOf(r.usage,prices):reserve;return r;}
+    catch(e){if(e.code!=='AI_FAILED'&&e.code!=='AI_KEY')state.spent+=reserve;throw e;}finally{reserved-=reserve;}
   }}};
 }
 
@@ -73,8 +74,7 @@ async function main(){
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
   const dataDir=path.join(base,'sandbox','robot-'+stamp);
   const outDir=arg('out',path.join(base,'robot-reports'));
-  console.log('Copying the world…');await copyCatalogue({liveDir,target:dataDir});
-  const root=path.join(dataDir,'media');await fs.mkdir(root,{recursive:true});
+
   const rand=seededRandom(seed),pick=a=>a[Math.floor(rand()*a.length)];
   let guard=null,provider=mockProvider(rand);
   if(live){
@@ -82,7 +82,9 @@ async function main(){
     guard=budgetGuard(createXaiProvider({key,model}),{maxUsd,prices:pricesFor(model)});provider=guard.provider;
     console.log(`LIVE: ${model}, budget $${maxUsd}`);
   }
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,playRandom:seededRandom(seed),worldProvider:provider});
+  console.log('Copying the world…');await copyCatalogue({liveDir,target:dataDir});
+  const root=path.join(dataDir,'media');await fs.mkdir(root,{recursive:true});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,playRandom:seededRandom(seed),worldProvider:provider});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const report={started:new Date().toISOString(),seed,live,model:live?arg('model',DEFAULT_MODEL):'mock',steps:0,actions:{},http_errors:[],refused:0,invariant_issues:new Map(),reply_issues:[],talks:[],cost:null};

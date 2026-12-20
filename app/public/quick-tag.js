@@ -52,7 +52,7 @@ export function installQuickTag({$,$$,esc,api,toast,mediaDialog,getState}){
   }
 
   function selected(){return $$('[data-qt-select]:checked').map(box=>Number(box.dataset.qtSelect));}
-  function updateToolbar(){const n=selected().length;$('#qt-count').textContent=t('sort.selectedOnPage',{count:n});$('#qt-confirm').disabled=!n||busy;$('#qt-confirm').textContent=t('qt.confirm',{count:n});}
+  function updateToolbar(){const n=selected().length;$('.qt-toolbar')?.classList.toggle('has-selection',n>0);$('#qt-count').textContent=t('sort.selectedOnPage',{count:n});$('#qt-confirm').disabled=!n||busy;$('#qt-confirm').textContent=t('qt.confirm',{count:n});}
 
   async function render(host){
     if(!initialized){const summary=await api('/api/quick-tag/summary');counts=summary.identity;group=['single','pair','other'].find(key=>counts[key]>0)||(summary.locations?.untagged?'locations':'single');initialized=true;}
@@ -79,7 +79,7 @@ export function installQuickTag({$,$$,esc,api,toast,mediaDialog,getState}){
     return `<article class="qt-card" data-ql-card="${index}"><label class="qt-select"><input type="checkbox" data-ql-select="${index}" ${locQuery?'checked':''} aria-label="${esc(t('qt.selectCard',{name:item.filename}))}"></label><button type="button" class="qt-thumb" data-qt-open="${esc(item.media_id)}" title="${esc(t('qt.openFull'))}">${preview}</button>${hint}${guess}${item.locations.length?`<p class="qt-guess"><b>${t('qt.already')}</b> ${esc(item.locations.join(', '))}</p>`:''}${item.characters.length?`<small class="qt-people-names">${esc(item.characters.join(' · '))}</small>`:''}<small class="qt-file" title="${esc(item.folder+'\\'+item.filename)}">${esc(item.folder?item.folder.split('\\').pop()+' · ':'')}${esc(item.filename)}</small><div class="qt-card-actions"><button type="button" class="subtle qt-exclude" data-ql-type="collage" data-ql-index="${index}">${t('qt.markCollage')}</button><button type="button" class="subtle qt-exclude" data-ql-type="reference" data-ql-index="${index}">${t('qt.markReference')}</button><button type="button" class="subtle qt-exclude" data-ql-trash="${index}">${t('qt.trash')}</button></div></article>`;
   }
   function locSelected(){return $$('[data-ql-select]:checked').map(box=>Number(box.dataset.qlSelect));}
-  function updateLocToolbar(){const n=locSelected().length;$('#ql-count').textContent=t('sort.selectedOnPage',{count:n});const apply=$('#ql-apply');apply.disabled=!n||!locPlace||busy;apply.textContent=t('qt.applyLocation',{count:n});}
+  function updateLocToolbar(){const n=locSelected().length;$('.qt-toolbar')?.classList.toggle('has-selection',n>0);$('#ql-count').textContent=t('sort.selectedOnPage',{count:n});const apply=$('#ql-apply');apply.disabled=!n||!locPlace||busy;apply.textContent=t('qt.applyLocation',{count:n});}
   async function renderLocations(host){
     locData=await api('/api/quick-tag/locations?'+new URLSearchParams({q:locQuery,untagged:locUntagged?'1':'0',noai:locNoAi?'1':'0',neutral:locNeutral?'1':'0',suggested:locSuggested?'1':'0',offset:locOffset}));
     const pageHints=locData.items.filter(i=>i.suggestion).length;

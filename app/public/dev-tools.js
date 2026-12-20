@@ -2,6 +2,7 @@ import {confirmBox} from './interactions.js';
 // Rendszerállapot (developer tools, 2026-11-12): checks, recent errors with details, the last
 // API requests and the explicit "restart everything" action. Server side: app/dev-tools.mjs.
 import {t} from './i18n.js';
+import {showVoiceTrial} from './voice-trial.js';
 
 export function installDevToolsUI({$,$$,esc,api,toast,heading}){
   let tab='checks',deep=false,waiting=null;
@@ -12,7 +13,7 @@ export function installDevToolsUI({$,$$,esc,api,toast,heading}){
     if(c.id==='code')return c.count?t('dev.d.code',{count:c.count}):'';
     if(c.id==='database')return t('dev.d.database',{size:c.size_mb,wal:c.wal_mb});
     if(c.id.startsWith('disk_'))return c.free_gb===null?'':t('dev.d.disk',{free:c.free_gb});
-    if(c.id==='mobile')return c.state==='off'?t('dev.d.mobileOff'):t('dev.d.mobile',{port:c.port,origin:c.origin||''});
+    if(c.id==='private_access')return c.state==='off'?t('dev.d.privateAccessOff'):t('dev.d.privateAccess',{port:c.port,origin:c.origin||''});
     if(c.id==='tailscale')return t('dev.d.tailscale',{state:c.backend,name:c.name||''});
     if(c.id==='task')return c.name+(c.problems?.length?' ('+c.problems.map(p=>t('sys.part.'+p)).join(', ')+')':'');
     if(c.id==='tunnel')return c.reason?t('dev.d.tunnel.'+c.reason):'';
@@ -70,6 +71,9 @@ export function installDevToolsUI({$,$$,esc,api,toast,heading}){
 
   // ---- debugging package (2026-11-13): jobs, data audit, connector, weekly report, bug reports ----
   const time=v=>v?new Date(v).toLocaleTimeString('hu-HU'):'';
+  async function paintVoice(box){
+    showVoiceTrial(box,await api('/api/dev/voice-trial'),esc);
+  }
   async function paintJobs(box){
     const j=await api('/api/dev/jobs');
     const money=v=>v===null||v===undefined?'–':v.toFixed(2)+' $';
@@ -78,7 +82,9 @@ export function installDevToolsUI({$,$$,esc,api,toast,heading}){
       ${c?`<p class="${c.day_alert||c.run_alert?'dev-warn':''}">${esc(t('dev.costLine',{today:money(c.today_usd),usual:money(c.usual_day_usd),run:money(c.latest_run_usd),usualRun:money(c.usual_run_usd)}))}${c.day_alert?' · '+esc(t('dev.costDayAlert')):''}${c.run_alert?' · '+esc(t('dev.costRunAlert')):''}</p>`:''}
       <h3>${t('dev.jobsRunning',{count:j.running.length})}</h3>${j.running.length?`<ul class="dev-log">${j.running.map(r=>`<li>${esc(t('dev.job.'+r.kind))} ${r.detail?`<small class="muted">${esc(r.detail)}</small>`:''} · ${esc(t('dev.since',{at:time(r.started_at)}))}</li>`).join('')}</ul>`:`<p class="muted">${t('dev.none')}</p>`}
       <h3>${t('dev.jobsRecent')}</h3>${j.recent.length?`<table class="dev-table"><thead><tr><th>${t('dev.col.time')}</th><th>${t('dev.col.job')}</th><th>${t('dev.col.ms')}</th><th>${t('dev.col.result')}</th></tr></thead><tbody>${j.recent.map(r=>`<tr class="${r.outcome==='done'?'':'dev-bad'}"><td>${esc(when(r.started_at))}</td><td>${esc(t('dev.job.'+r.kind))} <small class="muted">${esc(r.detail||'')}</small></td><td>${r.ms??'–'}</td><td>${esc(t('dev.outcome.'+r.outcome))}${r.error?': '+esc(r.error.message):''}</td></tr>`).join('')}</tbody></table>`:`<p class="muted">${t('dev.none')}</p>`}
-      <h3>${t('dev.outages')}</h3>${j.connectivity.outages.length?`<ul class="dev-log">${j.connectivity.outages.map(o=>`<li class="${o.to?'':'dev-bad'}">${esc(t('dev.net.'+o.what))}: ${esc(o.state)} · ${esc(when(o.from))}${o.to?' – '+esc(time(o.to)):' – '+esc(t('dev.now'))} (${o.minutes} ${t('dev.minutes')})</li>`).join('')}</ul>`:`<p class="muted">${t('dev.noOutages')}</p>`}`;
+      <h3>${t('dev.outages')}</h3>
+      ${j.connectivity.unverified_since?`<p class="muted">A korábbi Tailscale-mérések bizonytalanok voltak (${esc(when(j.connectivity.unverified_since))} – ${esc(when(j.connectivity.unverified_until))}). Ezeket kihagytuk a kiesésekből.</p>`:''}
+      ${j.connectivity.outages.length?`<ul class="dev-log">${j.connectivity.outages.map(o=>`<li class="${o.to?'':'dev-bad'}">${esc(t('dev.net.'+o.what))}: ${esc(o.state)} · ${esc(when(o.from))}${o.to?' – '+esc(time(o.to)):' – '+esc(t('dev.now'))} (${o.minutes} ${t('dev.minutes')})</li>`).join('')}</ul>`:`<p class="muted">${t('dev.noOutages')}</p>`}`;
     for(const b of $$('[data-unstick]',box))b.onclick=async()=>{if(!await confirmBox(t('dev.unstickConfirm')))return;try{await api('/api/dev/jobs/unstick',{kind:b.dataset.unstick,confirm:true});toast(t('dev.unstuck'));paint();}catch(e){toast(e.message,true);}};
   }
 
@@ -151,11 +157,11 @@ export function installDevToolsUI({$,$$,esc,api,toast,heading}){
   async function paint(){
     if(!host)return;
     host.innerHTML=heading(t('dev.kicker'),t('dev.title'),t('dev.lead'),`<button id="dev-refresh" class="subtle">${t('dev.refresh')}</button>`)
-      +`<div class="we-row dev-tabs">${['checks','errors','requests','ai','queries','jobs','audit','connector','weekly','reports','restart'].map(x=>`<button class="${x===tab?'primary':'subtle'}" data-dev-tab="${x}">${t('dev.tab.'+x)}</button>`).join('')}</div><section id="dev-body"><p class="muted">${t('dev.loading')}</p></section>`;
+      +`<div class="we-row dev-tabs">${['checks','voice','errors','requests','ai','queries','jobs','audit','connector','weekly','reports','restart'].map(x=>`<button class="${x===tab?'primary':'subtle'}" data-dev-tab="${x}">${t('dev.tab.'+x)}</button>`).join('')}</div><section id="dev-body"><p class="muted">${t('dev.loading')}</p></section>`;
     $('#dev-refresh').onclick=()=>paint();
     for(const b of $$('[data-dev-tab]'))b.onclick=()=>{tab=b.dataset.devTab;paint();};
     const box=$('#dev-body');
-    try{await ({checks:paintChecks,errors:paintErrors,requests:paintRequests,ai:paintAi,queries:paintQueries,jobs:paintJobs,audit:paintAudit,connector:paintConnector,weekly:paintWeekly,reports:paintReports,restart:paintRestartLog}[tab])(box);}
+    try{await ({checks:paintChecks,voice:paintVoice,errors:paintErrors,requests:paintRequests,ai:paintAi,queries:paintQueries,jobs:paintJobs,audit:paintAudit,connector:paintConnector,weekly:paintWeekly,reports:paintReports,restart:paintRestartLog}[tab])(box);}
     catch(e){box.innerHTML=`<p class="qt-error">${esc(e.message)}</p>`;}
     deep=false;
   }

@@ -1,3 +1,4 @@
+import {district} from './district-paths.mjs';
 // Reads the place names of the location tree and links them into a living network:
 // what kind of place each one is, which town it belongs to, which places are branches of
 // the same chain in different towns, the route between two places, where a vehicle parks,
@@ -12,7 +13,7 @@ const KINDS=[
   ['shop',/bolt|\bspar|interspar|tesco|lidl|aldi|penny|\bcoop|ikea|pláza|plaza|áruház|supermarket|szupermarket|piac|trafik|benzinkút|pékség/i],
   ['public',/rendőrség|fogda|iskola|gimnázium|egyetem|könyvtár|hivatal|templom|posta|önkormányzat/i],
   ['work',/kórház|osztály|klinika|rendelő|iroda|építkezés|üzem|gyár|szerviz|műhely|raktár|ügyelet|\bzárt\b|szolgálat|fotózás/i],
-  ['leisure',/edzőterem|fitness|wellness|kávézó|presszó|kocsma|\bbár\b|klub|disco|diszkó|étterem|csárda|büfé|strand|beach|nudi|uszoda|szauna|\bpark\b|liget|mozi|koncert|színpad|stadion|kilátó|ünnepi/i],
+  ['leisure',/edzőterem|fitness|wellness|kávézó|kávéház|\bpub\b|söröző|presszó|kocsma|\bbár\b|klub|disco|diszkó|étterem|csárda|büfé|strand|beach|nudi|uszoda|szauna|\bpark\b|liget|mozi|koncert|színpad|stadion|kilátó|ünnepi/i],
   ['nature',/erdő|\btó\b|^tó$|tópart|folyó|duna|tisza|balaton|mező|\brét\b|hegy|mountain|határa|természet/i]
 ];
 export const KIND_LABEL={vehicle:'jármű',transit:'utca / útvonal',room:'helyiség',home:'otthon',shop:'bolt',public:'intézmény',work:'munkahely',leisure:'szórakozóhely',nature:'természet',town:'település',area:'környék',place:'hely'};
@@ -21,7 +22,22 @@ export const KIND_LABEL={vehicle:'jármű',transit:'utca / útvonal',room:'helyi
 const isPlace=n=>!!n&&(!n.kind||n.kind==='place');
 export function kindOf(node){
   if(!isPlace(node))return 'area';
+  if(node.street_section)return 'transit';
   const short=node.short_name||node.name||'';
+  if(/^klinikai pihenő$/iu.test(short))return 'room';
+  if(/közért$/iu.test(short))return 'shop';
+  if(/(?:campus|községháza előtti tér|iskola melletti park)$/iu.test(short))return 'public';
+  if(/(?:lakóházépítés|logisztikai udvar|grafikai műterem|lánc & kávé)$/iu.test(short))return 'work';
+  if(/(?:konditerem|gesztenyés sétány|sportpálya széle)$/iu.test(short))return 'leisure';
+  // The truck stop's stationary cab is a destination, not a drivable vehicle.
+  if(/^M7 Kamion-pihenő - Kamionfülke$/iu.test(node.name||''))return 'room';
+  // Classify the actual destination before looking at a parent truck stop or site.
+  if(/^(?:útszéli étkezde|étkezőkonténer|sofőrpihenő|pihenőtér|lakótelepi (?:lépcsőház|lift))$/iu.test(short))return 'room';
+  if(/^(?:borbélyüzlet|önkiszolgáló mosoda)$/iu.test(short))return 'shop';
+  if(/^helyközi busz$/iu.test(short))return 'transit';
+  // A lorry park, service area and transport company remain accessible on foot.
+  if(/kamion[ -]?(?:parkoló|pihenő)/iu.test(short))return 'transit';
+  if(/kamionos cég/iu.test(short))return 'work';
   for(const [kind,re] of KINDS)if(re.test(short))return kind;
   for(const [kind,re] of KINDS)if(kind!=='room'&&re.test(node.name||''))return kind;
   return 'place';
@@ -84,26 +100,32 @@ export const isSettlement=node=>!!geoOf(node);
 // lake (Tó with its shore) and the forest (car park → forest → mountain). It opens like a town.
 const REGIONS=new Set(['kaloz hatara']);
 export const isRegion=node=>!!node&&REGIONS.has(fold(node.short_name||node.name));
-// Passages are walked through, never visited: a town's street ("Utca", "Budapest - street") and
-// the stairwell of a block of flats. Their pictures and happenings belong to the whole town;
-// they are not pins on the town map and not places of their own.
+// The town node is the playable street stop. Its Utca/Street child supplies
+// the photograph and location ID without a duplicate route or building pin.
+// A stairwell is still only a passage.
 const PASSAGE=/^(utca|street)$|lépcsőház/i;
 export const isPassage=node=>!!node&&(!node.kind||node.kind==='place')&&PASSAGE.test(String(node.short_name||node.name||'').trim());
 // The room one arrives in: the living room of a home, the common room of a dormitory or
 // workers' hostel, the shore of the lake ("Nagyszoba" is the living room of a village house).
 // "Nézőtér" is the stadium's way in (owner, 2026-11-14); "Recepció" the hotel's (2026-11-15).
-const ORIGIN=/(^|\s)(nappali|közösségi tér|tópart|nagyszoba|nézőtér|recepció)$/i;
+// A factory or public office is entered through its foyer (owner, 2026-11-23).
+const ORIGIN=/(^|\s)(nappali|közösségi tér|tópart|nagyszoba|nézőtér|recepció|előtér)$/i;
 export const isOriginName=node=>ORIGIN.test(String(node?.short_name||node?.name||'').trim());
+const hospitalCorridor=(node,parent)=>/\bkorhaz\b/.test(fold(parent?.short_name||parent?.name))&&/(^|\s)folyoso$/.test(fold(node?.short_name||node?.name));
 // The entry room of a place: a direct child with an entry-room name (first by tree order).
 // index (optional, from originIndex): the same answer without scanning the tree (2026-11-14).
 export function originChild(nodes,id,index=null){
   if(index)return index.get(id)||null;
-  return nodes.find(n=>n.parent_id===id&&!n.archived&&n.placed!==false&&isOriginName(n))||null;
+  const children=nodes.filter(n=>n.parent_id===id&&!n.archived&&n.placed!==false),parent=nodes.find(n=>n.id===id);
+  return children.find(n=>hospitalCorridor(n,parent))||children.find(isOriginName)||null;
 }
 // Every place's entry room in one pass (parent id -> first entry-room child), 2026-11-14.
 export function originIndex(nodes){
-  const out=new Map();
-  for(const n of nodes)if(!n.archived&&n.placed!==false&&!out.has(n.parent_id)&&isOriginName(n))out.set(n.parent_id,n);
+  const out=new Map(),byId=new Map(nodes.map(n=>[n.id,n]));
+  for(const n of nodes)if(!n.archived&&n.placed!==false){
+    const corridor=hospitalCorridor(n,byId.get(n.parent_id));
+    if(corridor&& !hospitalCorridor(out.get(n.parent_id),byId.get(n.parent_id))||!out.has(n.parent_id)&&isOriginName(n))out.set(n.parent_id,n);
+  }
   return out;
 }
 // A flat in a block (not a family house): reached through the stairwell.
@@ -112,6 +134,7 @@ const insideOf=(byId,id,ancestorId)=>{for(let n=byId.get(id);n;n=n.parent_id?byI
 // Where a trip really ends: a place with an entry room is entered there, unless Palor is already
 // inside it (from the lake shore he can go into the water itself).
 export function arrivalOf(nodes,byId,fromId,toId,index=null){
+  if(toId===district.house)return toId; // Its exterior is a playable threshold.
   const o=originChild(nodes,toId,index);if(!o)return toId;
   return fromId&&insideOf(byId,fromId,toId)?toId:o.id;
 }
@@ -168,6 +191,15 @@ function roadKm([lon1,lat1],[lon2,lat2]){
 // above it takes this long (the mountain is a long hike from the forest car park).
 const LEGS={'kaloz hatara':10,'to':12,'topart':2,'erdei parkolo':15,'erdo':25,'mountain':110,'hegy':110,'kirandulo hely a hegyekben':25};
 const legOf=n=>{for(const s of [n?.short_name,n?.name]){const k=fold(s);const v=LEGS[k]??LEGS[k.split(/\s+[–-]\s+/)[0]];if(v!==undefined)return v;}return 0;};
+// Price one confirmed local exit. The countryside starts at the town street:
+// its own walking leg already accounts for the crossing in either direction.
+// Ordinary building exits keep their two minutes, entrances their town rate.
+export function localStepMinutes(byId,fromId,toId,{mode='foot'}={}){
+  const a=byId.get(fromId),b=byId.get(toId);
+  if(isRegion(a)&&a.parent_id===toId)return legOf(a);
+  if(isRegion(b)&&b.parent_id===fromId)return legOf(b);
+  return travelMinutes(byId,fromId,toId,{mode});
+}
 // Travel time; the game clock advances by it. mode: 'foot' (default inside a town), 'bike',
 // 'car' or 'train' between towns. vehicle:true is the older spelling of mode 'car'.
 export function travelMinutes(byId,fromId,toId,{vehicle=false,mode=null}={}){
@@ -175,6 +207,15 @@ export function travelMinutes(byId,fromId,toId,{vehicle=false,mode=null}={}){
   mode=mode||(vehicle?'car':'foot');
   const a=townOf(byId,fromId),b=townOf(byId,toId);
   if(a&&a.id===b?.id&&walkOnly(a))mode='foot';
+  const from=byId.get(fromId),to=byId.get(toId);
+  if(a&&a===b&&(from.street_section||to.street_section)){
+    const [street,other]=from.street_section?[from,to]:[to,from];
+    if(street.street_sites.includes(anchorOf(byId,other.id)?.id))return 1;
+    const [car,foot]=IN_TOWN[geoOf(a)?.size||'village'];
+    const minutes=Math.max(2,Math.round((mode==='car'?car:foot)/4));
+    if(other===a)return minutes;
+    if(other.street_section)return minutes*2;
+  }
   // Countryside legs (lake, forest, mountain): walked, whatever brought Palor to the town.
   // Each step down costs the leg of the place entered, each step up the leg of the place left.
   const path=route(byId,fromId,toId);let legs=0;

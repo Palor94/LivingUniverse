@@ -17,6 +17,8 @@ export async function renderQuality(root,{api,esc,toast}){
     const side=key=>`<section><b>${t('iq.'+key)}</b><p>${t('iq.advisory')}</p>${report.references[key].map(s=>`<img src="/api/characters/${encodeURIComponent(report.character_id)}/references/${encodeURIComponent(s.media_id)}/image?revision_id=${encodeURIComponent(report.canon_id)}${s.reference_id?'&reference_id='+encodeURIComponent(s.reference_id):''}" alt="" loading="lazy"><small>${report[key].scores.find(x=>x.media_id===s.media_id)?.score.toFixed(3)||t('iq.unknown')}</small>`).join('')||t('iq.unknown')}<select data-verdict="${key}">${['unknown','match','mismatch'].map(v=>`<option value="${v}">${t('iq.'+v)}</option>`).join('')}</select></section>`;
     out.innerHTML=`<div class="id-grid">${side('face')}${side('body')}</div><button data-save>${t('iq.save')}</button>`;
     for(const ref of out.querySelectorAll('img'))Object.assign(ref.style,{maxWidth:'100%',maxHeight:'240px',objectFit:'contain',display:'block'});
+    out.querySelector('[data-verdict="face"]').disabled=!report.references.face.length;
+    out.querySelector('[data-verdict="body"]').disabled=!report.references.body.length||['PERSON_SCOPE_REQUIRED','MULTIPLE_PEOPLE'].includes(report.body.reason);
     out.querySelector('[data-save]').onclick=async()=>{try{await api('/api/identity/quality/review',{report_id:report.id,face:out.querySelector('[data-verdict="face"]').value,body:out.querySelector('[data-verdict="body"]').value});out.innerHTML='';toast(t('play.saved'));}catch(error){toast(error.message,true);}};
   }catch(error){toast(error.message,true);}finally{f.querySelector('button').disabled=false;}};
   await load();

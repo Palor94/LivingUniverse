@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {createApp} from '../app/server.mjs';
 import {createMockProvider,createXaiProvider,readXaiKey,estimateTokens,priceOf,TEXT_MODELS} from '../app/world-ai.mjs';
 import {distinctness} from '../app/character-distinctness.mjs';
+import {directAnswer} from '../app/reply-check.mjs';
 import {CAST} from '../tests/fixtures/distinctness-cast.mjs';
 
 export const SCENARIOS=[
@@ -25,7 +26,7 @@ export async function prepare({model,prices,maxTokens=null}){
   try{
     const root=path.join(temp,'media');await mkdir(root);
     const requests=[],provider=createMockProvider(req=>{requests.push({system:req.system,user:req.user,maxTokens:req.maxTokens});return {reply:'Szintetikus tesztválasz.',choices:[]};});
-    app=await createApp({root,dataDir:path.join(temp,'data'),mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-23T10:00:00+01:00')});
+    app=await createApp({root,dataDir:path.join(temp,'data'),mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-23T10:00:00+01:00')});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const api=async(route,body)=>{const r=await fetch('http://127.0.0.1:'+app.server.address().port+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(route+' '+r.status);return r.json();};
     await api('/api/characters',{name:'Palor',gender:'férfi'});
@@ -73,7 +74,9 @@ export async function execute({plan,expectedHash,maxUsd,ackCost=false,receipt,pr
       entry.reply=parsed.reply;entry.status='succeeded';await save();
     }catch(e){entry.status='uncertain_or_failed_no_retry';entry.error=e.code||e.message;journal.status='stopped';await save();throw e;}
   }
-  journal.metrics=SCENARIOS.map(s=>({scenario:s.id,...distinctness(journal.jobs.filter(j=>j.scenario===s.id).map(j=>j.reply),{names:Object.keys(CAST)})}));
+  // direct: does each reply respond to the scenario's message, and does it name or count anything the prompt did not contain (reply-check.mjs; a screening heuristic, read the flagged ones by hand).
+  journal.metrics=SCENARIOS.map(s=>({scenario:s.id,...distinctness(journal.jobs.filter(j=>j.scenario===s.id).map(j=>j.reply),{names:Object.keys(CAST)}),
+    direct:journal.jobs.filter(j=>j.scenario===s.id).map(j=>({character:j.character,...directAnswer({question:s.text,reply:j.reply,context:plan.jobs.find(x=>x.id===j.id)?.request?.user||''})}))}));
   journal.status='complete';journal.finished_at=new Date().toISOString();await save();return journal;
 }
 async function main(args){

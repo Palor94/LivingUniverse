@@ -1,6 +1,6 @@
 // World audit 2026-11-12: night belongs to its day, pause and resume, validated level changes,
 // memory recall, promises (open threads), running summary of long talks, invitations from
-// characters, rewind of dates and promises, restore of older backups. Synthetic data and the
+// characters, dates and promises, restore of older backups. Synthetic data and the
 // mock provider only: no network, no cost.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import {createApp} from '../app/server.mjs';
 import {createMockProvider} from '../app/world-ai.mjs';
 import {normalizeEvents} from '../app/world-prompts.mjs';
 import {worldDayAt} from '../app/world-common.mjs';
+import {smsHistory} from './helpers/sms-history.mjs';
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',visibility:'creator'});
 const node=(id,name,parent_id,source_id)=>({id,name,parent_id,kind:'place',source_id,type_ids:[],placed:true,archived:false,order:0,note:'',x:null,y:null});
@@ -23,7 +24,7 @@ async function world({respond,at}){
   const requests=[];let now=new Date(at);
   const provider=createMockProvider(r=>{requests.push(r);return respond(r);});
   // This fixture injects logical game days; real-time break capping is tested separately.
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,clockBreakCap:false,worldClock:()=>now});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json().catch(()=>null)};};
@@ -60,8 +61,11 @@ test('after midnight it is still the previous night: play clock, invitations and
 });
 
 test('switching the world back on continues from now: no replay of the paused days, no stale messages',async()=>{
-  const w=await world({respond:r=>isGm(r)?{events:[]}:isAgent(r)?{intention:'Dolgozik.',location_id:null,wants_to_meet:[],message_to_palor:'Szia Palor!'}:reply,at:'2026-11-14T13:00:00'});
+  // A different message each day: an identical one is held back as a repeat (owner audit 2026-12-01).
+  const daily=r=>['Moziba megyek ma este.','Túrázni indulok a hegyekbe.','Süteményt sütöttem, kérsz?','Festeni kezdtem, képzeld!'][Number(r.user.match(/Dátum: \d{4}-\d{2}-(\d{2})/)?.[1]||0)%4];
+  const w=await world({respond:r=>isGm(r)?{events:[]}:isAgent(r)?{intention:'Dolgozik.',location_id:null,wants_to_meet:[],message_to_palor:daily(r)}:reply,at:'2026-11-14T13:00:00'});
   try{
+    smsHistory(w.app.db,w.a.id,'2026-11-14',{request:'Írj, ha kész a sütemény.'});
     const s=w.app.worldEngine.settings();w.app.worldEngine.writeSettings({...s,enabled:false,last_day:'2026-11-10',last_slot:3});
     await w.call('/api/world-engine/settings',{enabled:true,tempo:'lively'});
     const state=(await w.call('/api/world-engine')).data;
@@ -71,6 +75,7 @@ test('switching the world back on continues from now: no replay of the paused da
     // Catch-up days (engine left on while the PC was off) run, but send no old phone messages.
     w.app.worldEngine.writeSettings({...w.app.worldEngine.settings(),last_day:'2026-11-12',last_slot:3});
     w.setNow('2026-11-15T07:00:00');
+    smsHistory(w.app.db,w.a.id,'2026-11-15',{request:'Jelezz, ha elkezdtél festeni.'});
     const caught=(await w.call('/api/world-engine/run',{})).data;
     assert.deepEqual(caught.days.map(d=>d.day),['2026-11-13','2026-11-14','2026-11-15']);
     const days=w.app.db.prepare('SELECT world_day FROM world_messages ORDER BY world_day').all().map(r=>r.world_day);
@@ -134,7 +139,7 @@ test('a character who holds grudges recalls old hurts (profile grievances, 2026-
   }finally{await w.close();}
 });
 
-test('promises from a talk return in later talks, lapse after their day, and are undone by rewind',async()=>{
+test('promises from a talk return in later talks, lapse after their day, and persist',async()=>{
   let summary={title:'Kávé',summary:'Megbeszélték.',level_delta:0,promises:[{by:'palor',text:'Pénteken felhívom.',due:'2026-11-13'},{by:'x',text:'rossz'}]};
   const w=await world({respond:r=>isSummary(r)?summary:quiet(r),at:'2026-11-12T10:00:00'});
   try{
@@ -149,7 +154,6 @@ test('promises from a talk return in later talks, lapse after their day, and are
     summary={title:'Újra',summary:'Megint.',level_delta:0,promises:[]};
     await w.call(`/api/play/conversations/${second.id}/end`,{});
     assert.match(w.requests.at(-1).user,/NYITOTT TERVEK:\n1\. Palor: Pénteken felhívom\./);
-    const savePoint=w.app.db.prepare("SELECT closed_at FROM play_conversations WHERE id=?").get(second.id).closed_at;
     // Saturday: Friday's call never came. He brings it up once.
     w.setNow('2026-11-15T10:00:00');
     const third=(await w.call('/api/play/talk',{character_id:w.a.id,channel:'in_person',text:'Hali!'})).data;
@@ -164,13 +168,6 @@ test('promises from a talk return in later talks, lapse after their day, and are
     summary={title:'Kávé',summary:'Meghozta.',level_delta:0,kept:[1]};
     await w.call(`/api/play/conversations/${fourth.id}/end`,{});
     assert.deepEqual(rows().map(r=>r.status).sort(),['kept','lapsed']);
-    // Rewind to the save point before Saturday: the later plan is undone, the lapsed one open again.
-    const rw=(await w.call('/api/play/rewind',{time:savePoint})).data;assert.ok(rw.id);
-    const after=rows();
-    assert.equal(after.find(r=>r.text==='Holnap hozok kávét.').rewound_at!==null,true);
-    const call=after.find(r=>r.text==='Pénteken felhívom.');assert.equal(call.status,'open');assert.equal(call.noted_at,null);
-    // Undo brings everything back.
-    assert.equal((await w.call('/api/play/rewind/undo',{})).status,200);
     assert.deepEqual(rows().filter(r=>!r.rewound_at).map(r=>r.status).sort(),['kept','lapsed']);
     const detail=(await w.call('/api/play/relationship/'+w.a.id)).data;
     assert.equal(detail.threads.length,2);
@@ -197,21 +194,62 @@ test('a talk quotes his last replies as not to repeat and carries a scene state 
   try{
     let conv=(await w.call('/api/play/talk',{character_id:w.a.id,channel:'in_person',text:'Szia!'})).data;
     const memoOf=()=>JSON.parse(w.app.db.prepare('SELECT memo_json FROM play_conversations WHERE id=?').get(conv.id).memo_json||'null');
-    assert.deepEqual(memoOf(),{scene:'Állapot 1'});
+    assert.equal(memoOf().scene,'Állapot 1');assert.equal(memoOf().flow.version,1);
     assert.doesNotMatch(w.requests.at(-1).user,/UTOLSÓ VÁLASZAID/);
     conv=(await w.call('/api/play/talk',{conversation_id:conv.id,text:'És?'})).data;
     assert.match(w.requests.at(-1).user,/A JELENET MOST \(innen lépj tovább\): Állapot 1/);
     // An empty scene keeps the previous one.
-    assert.deepEqual(memoOf(),{scene:'Állapot 1'});
+    assert.equal(memoOf().scene,'Állapot 1');assert.equal(memoOf().flow.version,1);
     conv=(await w.call('/api/play/talk',{conversation_id:conv.id,text:'Tovább?'})).data;
     assert.match(w.requests.at(-1).user,/UTOLSÓ VÁLASZAID[^\n]*\n- Válasz 1\n- Válasz 2/);
-    assert.deepEqual(memoOf(),{scene:'Állapot 3'});
+    assert.equal(memoOf().scene,'Állapot 3');assert.equal(memoOf().flow.turn,3);
     assert.match(w.requests.at(-1).system,/"scene"/);
-    // Suggestions: one reaction plus two diverging ones; the last suggestions and Palor's own
-    // lines come back as not to repeat; intimate examples stay out of an ordinary talk.
+    // Suggestions (2026-11-24): Palor's own words only, each reacting AND moving the story on,
+    // never splitting up; the last suggestions and Palor's own lines come back as not to repeat;
+    // intimate examples stay out of an ordinary talk.
     assert.match(w.requests.at(-1).system,/kizárólag a történet továbbhaladását szolgálja/);assert.doesNotMatch(w.requests.at(-1).system,/pózváltás/);
+    assert.match(w.requests.at(-1).system,/KIZÁRÓLAG Palor saját szava vagy tette/);assert.match(w.requests.at(-1).system,/érdemben reagáljon[^"]*vigye előre/);
+    assert.match(w.requests.at(-1).system,/ne javasolja, hogy szétváljatok/);
     assert.match(w.requests.at(-1).user,/"choices" NE ismételje[^\n]*\n(- .*\n)*- Szia!\n- És\?\n/);
     for(const ch of reply.choices||[])assert.ok(w.requests.at(-1).user.includes('- '+ch));
+  }finally{await w.close();}
+});
+
+test('a friendly level, old SMS and an inactive two-sided history cannot authorize a message or invitation',async()=>{
+  let cafeId;
+  const w=await world({at:'2026-11-14T13:00:00',respond:r=>isAgent(r)?{
+    intention:'Dolgozom.',message_to_palor:'Most érnék rá.',
+    invite_palor:{location_id:cafeId,slot:'este',text:'Eljössz a kávézóba?'}
+  }:quiet(r)});
+  try{
+    cafeId=w.cafe.id;
+    const {db,worldEngine}=w.app;
+    await w.call('/api/world-engine/levels',{source_id:w.a.id,target_id:w.palor.id,level:2});
+    worldEngine.internals.invitationAvailable=()=>true;
+    const run=async(id,label)=>{
+      w.requests.length=0;
+      await worldEngine.simulateDay('2026-11-14',{id,label});
+      const request=w.requests.find(isAgent);
+      assert.ok(request,'the ordinary world turn still runs');
+      assert.doesNotMatch(request.system,/invite_palor/);
+      assert.equal(db.prepare("SELECT count(*) n FROM world_messages WHERE world_day='2026-11-14'").get().n,0);
+      assert.equal(db.prepare('SELECT count(*) n FROM play_appointments').get().n,0);
+    };
+    await run('reggel','reggel');
+    db.prepare(`INSERT INTO world_messages(id,from_character_id,text,world_day,created_at)
+      VALUES('older',?,'Tegnap ott voltam.','2026-11-09','2026-11-09T08:00:00Z')`).run(w.a.id);
+    smsHistory(db,w.a.id,'2026-11-10'); // Four days ago.
+    const group=smsHistory(db,w.a.id,'2026-11-11',{locationId:cafeId});
+    db.prepare("UPDATE play_conversations SET mode='group' WHERE id=?").run(group.id);
+    const rewound=smsHistory(db,w.a.id,'2026-11-12');
+    db.prepare("UPDATE play_conversations SET rewound_at='2026-11-13T10:00:00Z' WHERE id=?").run(rewound.id);
+    const undone=smsHistory(db,w.a.id,'2026-11-13');
+    db.prepare("INSERT INTO play_turn_revisions VALUES('undo','unique-request',?,?,'undo','done','{}','2026-11-13T12:00:00Z')").run(undone.id,undone.partnerLine);
+    db.prepare("INSERT INTO play_line_retractions VALUES(?,'undo')").run(undone.playerLine);
+    assert.equal(db.prepare('SELECT count(*) n FROM active_play_lines WHERE conversation_id=?').get(undone.id).n,1);
+    const ongoing=smsHistory(db,w.a.id,'2026-11-14');
+    db.prepare("UPDATE play_conversations SET status='open',closed_at=NULL WHERE id=?").run(ongoing.id);
+    await run('delutan','délután');
   }finally{await w.close();}
 });
 
@@ -220,6 +258,7 @@ test('a friendly character may invite Palor; Palor answers on the phone and he r
   const w=await world({respond:r=>isGm(r)?{events:[]}:isAgent(r)?{intention:'Vár valakit.',location_id:cafeId,wants_to_meet:[],message_to_palor:null,invite_palor:{location_id:cafeId,slot:'este',text:'Gyere át este a kávézóba!'}}:reply,at:'2026-11-12T10:00:00'});
   try{
     cafeId=w.cafe.id;
+    smsHistory(w.app.db,w.a.id,'2026-11-12',{locationId:cafeId});
     // Not close enough yet: the prompt does not even offer it.
     await w.call('/api/world-engine/settings',{enabled:true,tempo:'lively'});
     await w.call('/api/world-engine/run',{});
@@ -258,12 +297,56 @@ test('a backup made before newer columns existed still restores (missing columns
     delete backup.world_threads;delete backup.play_invitations;
     // Restore goes into an empty catalogue (a separate data folder).
     const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-audit-restore-'));await fs.mkdir(path.join(base,'media'));
-    const fresh=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(quiet)});
+    const fresh=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(quiet)});
     await new Promise(r=>fresh.server.listen(0,'127.0.0.1',r));
     try{
       const res=await fetch('http://127.0.0.1:'+fresh.server.address().port+'/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(backup)});
       assert.equal(res.status,200,await res.text());
       assert.equal(fresh.db.prepare('SELECT mode FROM play_conversations WHERE id=?').get(conv.id).mode,'normal');
     }finally{await new Promise(r=>fresh.server.close(r));fresh.db.close();await fs.rm(base,{recursive:true,force:true});}
+  }finally{await w.close();}
+});
+
+// Owner audit 2026-12-01: Kevin sent nearly the same message every day and Palor never answered.
+test('two unanswered messages still delay a reminder for a newly confirmed date by three days',async()=>{
+  const w=await world({at:'2026-11-18T13:00:00',respond:r=>isAgent(r)?{
+    intention:'Asztalt foglalok.',message_to_palor:'A találkozónkra lefoglaltam az ablak melletti asztalt.'
+  }:quiet(r)});
+  try{
+    const {db,worldEngine}=w.app;
+    await w.call('/api/world-engine/levels',{source_id:w.a.id,target_id:w.palor.id,level:2});
+    const sent=db.prepare('INSERT INTO world_messages(id,from_character_id,text,world_day,created_at) VALUES(?,?,?,?,?)');
+    sent.run('first',w.a.id,'Véget ért az edzés.','2026-11-14','2026-11-14T12:00:00Z');
+    sent.run('second',w.a.id,'Elkészült az új könyv.','2026-11-16','2026-11-16T12:00:00Z');
+    db.prepare(`INSERT INTO play_appointments(id,character_id,location_id,world_day,slot,status,created_at)
+      VALUES('date',?,?,'2026-11-19','este','accepted','2026-11-17T12:00:00Z')`).run(w.a.id,w.cafe.id);
+    for(const day of ['2026-11-18','2026-11-19']){
+      w.setNow(day+'T13:00:00');
+      await worldEngine.simulateDay(day,{id:'delutan',label:'délután'});
+    }
+    assert.ok(w.requests.some(r=>isAgent(r)&&r.user.includes('Palor az utóbbi üzeneteidre nem válaszolt')));
+    assert.deepEqual(db.prepare('SELECT world_day FROM world_messages ORDER BY rowid').all().map(m=>m.world_day),
+      ['2026-11-14','2026-11-16','2026-11-19']);
+  }finally{await w.close();}
+});
+
+test('a later conversation permits a new message but not a repeat, and an unanswered SMS never renews the reason',async()=>{
+  const byDay={'14':'Szia Palor! Ma futok a ligetben, gyere el.','15':'Szia Palor! Ma futok a ligetben, gyere el.','16':'Képzeld, új könyvet olvasok, ajánljam?',
+    '17':'Holnap koncertre megyek, van egy jegyem.','18':'Láttam egy jó kiállítást, elmennél velem?','19':'A kertben ültettem paradicsomot ma.'};
+  const prompts=[];
+  const w=await world({respond:r=>{if(isGm(r))return {events:[]};if(!isAgent(r))return reply;prompts.push(r.user);
+    return {intention:'Dolgozik.',location_id:null,wants_to_meet:[],message_to_palor:byDay[r.user.match(/Dátum: \d{4}-\d{2}-(\d{2})/)?.[1]]||null};},at:'2026-11-14T13:00:00'});
+  try{
+    for(const d of ['14','15','16','17','18','19']){
+      const request={'14':'Szólj, ha futsz a ligetben.','15':'Írj, ha találsz egy érdekes könyvet.','19':'Írj, ha ültettél paradicsomot.'}[d];
+      if(request)smsHistory(w.app.db,w.a.id,'2026-11-'+d,{request});
+      w.app.worldEngine.writeSettings({...w.app.worldEngine.settings(),enabled:true,last_day:'2026-11-'+String(Number(d)-1).padStart(2,'0'),last_slot:3});
+      w.setNow('2026-11-'+d+'T13:00:00');await w.call('/api/world-engine/run',{});
+    }
+    const sent=w.app.db.prepare('SELECT world_day,text FROM world_messages ORDER BY world_day').all();
+    // 15: the duplicate was blocked. 16 can use the still unused request.
+    // 17 and 18 have no new request, even though the last talk was recent.
+    assert.deepEqual(sent.map(m=>m.world_day),['2026-11-14','2026-11-16','2026-11-19']);
+    assert.ok(prompts.some(p=>/KORÁBBI ÜZENETEID PALORNAK[^]*Ma futok a ligetben/.test(p)),'he sees what he already wrote');
   }finally{await w.close();}
 });

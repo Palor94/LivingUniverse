@@ -21,7 +21,7 @@ test('crop sides resize independently, corners remain free, movement is bounded 
 });
 test('replacing and restoring a crop retains identity, assignments, sorting, notes and original bytes; stale and canon edits fail',async()=>{
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-crops-')),root=path.join(temp,'pictures'),dataDir=path.join(temp,'data');await fs.mkdir(root);const original=png(32,24),cropped=png(16,12);await fs.writeFile(path.join(root,'test.png'),original);await fs.writeFile(path.join(root,'reference.png'),original);let app,base;
- async function start(){app=await createApp({root,dataDir,mobile:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;}
+ async function start(){app=await createApp({root,dataDir,privateAccess:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;}
  const request=(route,body,method)=>fetch(base+route,{method:method||(body?'POST':'GET'),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});async function call(...args){const r=await request(...args),d=await r.json();assert.ok(r.ok,JSON.stringify(d));return d;}
  await start();try{
   await call('/api/scan',{});const items=(await call('/api/media')).items,m=items.find(m=>m.relative_path==='test.png'),ref=items.find(x=>x.id!==m.id),cid=(await call('/api/characters',{name:'Árvíztűrő'})).id;

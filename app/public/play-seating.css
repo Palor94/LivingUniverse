@@ -1,0 +1,93 @@
+/* Separate portrait plane whenever a physical pose would be misleading. */
+.vn .vn-stage.vn-insets-only{inset:0;height:100%;padding:0;pointer-events:none}
+.play .vn .vn-stage .vn-figure.vn-reaction{
+  position:absolute;inset:auto var(--reaction-right,16px) auto auto;
+  top:var(--reaction-top,60px);width:var(--reaction-width,170px);height:var(--reaction-height,215px);
+  --route-name-y:5%;z-index:2200;pointer-events:auto;min-width:0;max-width:none;transform:none;
+  justify-content:center;animation:none;transition:opacity .2s ease;
+}
+.play .vn .vn-stage .vn-figure.vn-reaction::after{display:none}
+.play .vn .vn-stage .vn-figure.vn-reaction .vn-card{
+  display:grid;place-items:start center;position:relative;overflow:hidden;padding:0;
+  margin:0;width:100%;height:100%;isolation:isolate;border-radius:20px;
+  background:radial-gradient(ellipse at 38% 36%,#886674 0%,#4c364e 49%,#26172b 100%);
+  border:1px solid #f5d2b380;box-shadow:0 10px 24px #1209185e,inset 0 0 20px #f4ccb615;
+}
+.play .vn .vn-stage .vn-figure.vn-reaction .vn-sleep-card{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:6px;padding-bottom:20%;color:#fff3dc;
+  background:radial-gradient(ellipse at 38% 36%,#465575,#252b47 65%,#19182d);
+}
+.play .vn .vn-stage .vn-sleep-card svg{width:2.2em;height:2.2em}
+.play .vn .vn-stage .vn-reaction .vn-card::after{
+  content:"";position:absolute;inset:0;background:linear-gradient(transparent 62%,#140d1ceb);
+}
+.play .vn .vn-stage .vn-reaction .vn-card-photo{
+  position:absolute;inset:0;width:100%;height:100%;max-height:none;max-width:none;
+  object-position:50% 20%;object-fit:cover;border-radius:0;background:transparent;
+}
+.play .vn .vn-stage .vn-reaction [data-portrait-sprite]{
+  top:6%;left:50%;width:auto;height:243%;transform:translateX(-50%);object-fit:contain;object-position:top center;
+}
+.play .vn .vn-stage .vn-reaction.vn-speaking .vn-card,
+.play .vn .vn-stage .vn-reaction:is(:hover,:focus-visible) .vn-card{
+  border-color:#ffbf92;box-shadow:0 0 0 2px #411f39cc,0 6px 24px #1a071888;
+}
+.play .vn .vn-stage .vn-reaction.vn-figure .vn-name{
+  display:block;position:absolute;opacity:1;bottom:5%;top:auto;left:50%;transform:translateX(-50%);
+  text-align:center;max-width:95%;padding:3px 6px;background:none;color:white;text-shadow:0 1px 3px #210c1f;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1vw,17px);font-weight:600;
+}
+.vn-stage .vn-foreground{z-index:2000}
+.play .vn .vn-stage .vn-crowd-portrait.vn-reaction .vn-card{border-radius:11px}
+.play .vn .vn-stage .vn-crowd-portrait.vn-reaction .vn-name{
+  background:#1b1024e3;border-radius:6px;bottom:2px;box-sizing:border-box;font-size:12px;padding:2px 4px;
+}
+.play .vn .vn-stage .vn-crowd-portrait.vn-reaction [data-portrait-sprite]{height:286%}
+.vn .vn-game-hint{margin:4px 0 0;width:fit-content;padding:4px 9px;border-radius:8px;
+  color:#fff1dc;background:#241421d9;font-size:13px;line-height:1.35;pointer-events:none}
+.vn.vn-conversation .vn-game-hint{display:none}
+.vn-expression{
+  position:relative;float:left;display:block;width:46px;height:46px;overflow:hidden;
+  margin:0 10px 1px 0;border-radius:50%;border:1px solid #e8bb98bb;background:#493449;
+}
+.vn-expression img{position:absolute;top:3%;left:50%;height:315%;width:auto;max-width:none;transform:translateX(-50%)}
+.vn-expression[data-face-only="1"]{width:54px;height:58px;border-radius:12px}
+.vn-expression[data-face-only="1"] img{inset:0;width:100%;height:100%;object-fit:contain;transform:none}
+.vn-dialog .vn-group-line:has(.vn-expression),.vn-dialog .vn-reply-bubble:has(.vn-expression){display:flow-root}
+/* Keep the seated group visible above the composer, even with two rows of controls. */
+.vn[data-fixed-stage].vn-conversation .vn-dialog .vn-box:not(.vn-arrival){
+  background:linear-gradient(to bottom,transparent calc(100% - var(--fixed-controls,95px) - 18px),#160e1de8 calc(100% - var(--fixed-controls,95px)),#160e1df5 100%);
+}
+.vn[data-fixed-stage].vn-conversation .vn-group-controls button[aria-pressed=false]:not(:hover),
+.vn[data-fixed-stage].vn-conversation .vn-dialog .vn-reply-bubble,
+.vn[data-fixed-stage].vn-conversation .vn-group .vn-exchange>.vn-who{background:#211726cc}
+.vn[data-fixed-stage].vn-conversation .vn-group .vn-exchange>.vn-who{width:fit-content;padding:3px 8px;border-radius:8px}
+.vn-scene-actions{display:flex;flex-flow:row wrap;gap:4px 12px;align-items:flex-start;flex:none}
+.vn-scene-actions>details[open]{flex:1 0 100%;min-width:0}
+.vn-scene-actions>details{max-width:100%}
+.vn-scene-actions>details>summary{cursor:pointer}
+.vn-scene-actions:empty{display:none}
+/* A zoomed laptop window leaves less space above the composer. Give the
+   exchange room for the speaker's answer even when pace controls are shown. */
+@media(min-width:900px) and (max-height:680px){
+  .vn.vn-conversation .vn-dialog:has([data-scene-control]){max-height:90%}
+  .vn.vn-conversation .vn-dialog .vn-box:has([data-scene-control]){max-height:calc(var(--conversation-height,700px) * .9)}
+}
+.vn-scene-actions select[data-scene-control]{
+  min-width:8rem;max-width:min(13.5rem,100%);height:30px;margin:1px 0 5px;
+  padding:3px 8px;font-size:13px;border-radius:9px;cursor:pointer;text-overflow:ellipsis;
+  color:#f5ebff;background:#281d34;border:1px solid #b98cff85;color-scheme:dark
+}
+.vn-scene-actions select[data-scene-control]:focus-visible{outline:2px solid #ffd1e1;outline-offset:1px}
+.vn-scene-actions select[data-scene-control]:disabled{opacity:.68;cursor:progress}
+.vn-scene-actions:has([data-scene-control] option[value="partner"]:checked) button[data-initiative="lead"]{
+  background:#ffd1e1;color:#2c1421
+}
+.vn-scene-actions button[data-initiative]{
+  max-width:100%;margin:1px 0 5px;padding:4px 11px;min-height:30px;font-size:13px;
+  line-height:1.35;white-space:normal;overflow-wrap:anywhere;border-radius:16px;
+  background:#281d34;color:#f5ebff;border-color:#b98cff85;pointer-events:auto;
+}
+.vn-scene-actions button[data-initiative="lead"]{color:#ffe0e8;background:#3a2034;border-color:#ff7aa586}
+.vn-scene-actions button[data-initiative]:is(:focus-visible,:hover){border-color:currentColor;background:#503551}

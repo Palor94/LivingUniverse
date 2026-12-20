@@ -9,7 +9,7 @@ import {createApp} from '../app/server.mjs';
 test('first meeting with Palor becomes a proposed story event and relationship lines that append to owner text',async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'living-universe-test-')),root=path.join(temp,'resources');await fs.mkdir(root);
   let app,base;
-  const start=async()=>{app=await createApp({root,dataDir:path.join(temp,'data'),mobile:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;};
+  const start=async()=>{app=await createApp({root,dataDir:path.join(temp,'data'),privateAccess:{enabled:false}});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+app.server.address().port;};
   const call=async(route,body)=>{const r=await fetch(base+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error),{status:r.status});return data;};
   try{
     await start();

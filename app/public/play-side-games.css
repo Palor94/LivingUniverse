@@ -1,0 +1,14 @@
+.vn-side-game{--game-ink:#f6cb8c;min-width:0;max-width:100%;margin:3px 0;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
+.vn-side-game[data-game="reeds"]{--game-ink:#91d9ba}
+.vn-side-game[data-game="home"]{--game-ink:#f3acca}
+.vn-side-game[data-game="truck"]{--game-ink:#a9c5ff}
+.vn-side-game>summary{cursor:pointer;color:var(--game-ink);padding:.25rem .4rem;line-height:1.3}
+.vn-side-game>summary b{font-variant-numeric:tabular-nums;padding-inline:.5em}
+.vn-side-game>section{padding:9px 12px;border-left:2px solid var(--game-ink);background:#1b141ff0;color:#f6edf5;border-radius:4px 12px 12px 4px;max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+.vn-side-game p{margin:4px 0 7px;line-height:1.4}
+.vn-side-game small{color:#dacbdb;line-height:1.25}
+.vn-side-game [role="status"],.vn-side-game strong{color:var(--game-ink)}
+.vn-side-game [hidden]{display:none!important}
+.vn-side-game strong{display:block;margin:6px 0}
+.vn-side-options{display:flex;flex-wrap:wrap;gap:6px;margin-block:6px}
+.vn-side-game button.subtle{font:inherit;line-height:1.3;min-height:32px;max-width:100%;white-space:normal;text-align:left;word-break:normal}

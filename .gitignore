@@ -13,8 +13,8 @@
 !/docs/ASSISTED_SORTING.md
 !/package.json
 !/Start Living Universe.cmd
-!/Enable Mobile Access.cmd
-!/docs/MOBILE_ACCESS.md
+!/Enable Private Access.cmd
+!/docs/PRIVATE_ACCESS.md
 !/docs/MCP_WRITES.md
 !/mcp/
 /mcp/*
@@ -43,6 +43,7 @@
 
 # Secrets, dependencies, Python caches, and local databases.
 .env
+private-access.json
 mobile-access.json
 mcp-writes.json
 mcp-config.json
@@ -121,3 +122,22 @@ grok-gateway.json
 *.m4v
 *.avi
 *.mkv
+
+# Shipped game terrain generated from the schematic world map.
+!/app/public/corner-street.jpg
+!/app/public/corner-lane.jpg
+!/app/public/corner-aerial.jpg
+!/app/public/corner-pub.jpg
+!/app/public/corner-garage.jpg
+!/app/public/atlas-valley.jpg
+!/app/public/atlas-valley-night.jpg
+!/app/public/vista-pecs.jpg
+!/app/public/vista-budapest.jpg
+!/app/public/vista-gardony.jpg
+!/app/public/vista-balaton.jpg
+!/app/public/vista-m7.jpg
+!/app/public/vista-sarbogard.jpg
+!/app/public/vista-fehervar.jpg
+!/app/public/vista-countryside.jpg
+!/app/public/world-aerial.jpg
+!/app/public/world-aerial-night.jpg

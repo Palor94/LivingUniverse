@@ -1,3 +1,6 @@
+import {flirtingStyle,invitationAllowed} from './play/lifelike.mjs';
+import {palorAddress} from './play/voice-variety.mjs';
+import {messageContext,greetingOnly} from './play/message-context.mjs';
 ﻿// World engine: the world lives on without the player (Concordia pattern, built here).
 // Each due day part: every autonomous character states an intention (agent turn), then
 // a game master resolves what happens (GM turn). Everyday events save automatically as
@@ -5,12 +8,25 @@
 // accept/refuse. Palor stays frozen at home while away; characters may message him.
 // Rules (DECISIONS.md 2026-11-09): off by default, daily cost cap, never kill
 // characters, never invent characters or biography facts, only characters with a
-// Szellemprofil act on their own, explicit profile fields stay out of daily prompts.
+// Szellemprofil act on their own. Personal preferences belong to their own agent.
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-import {DEFAULT_MODEL,DEFAULT_PRICES,TEXT_MODELS,pricesFor,priceOf,estimateTokens,parseJson} from './world-ai.mjs';
+import {DEFAULT_MODEL,DEFAULT_PRICES,OPENAI_CHAT_PRICES,OPENAI_CHAT_MODEL,TEXT_MODELS,pricesFor,priceOf,estimateTokens,parseJson} from './world-ai.mjs';
 import {LEVELS,WEEKDAYS,SLOTS,WHOLE_DAY,LIVE,slotLabel,localDay,addDays,pairKey,clip,parse,worldDayAt,slotIndexAt} from './world-common.mjs';
 import {agentPrompt,gmPrompt,pacingHint,normalizeEvents,LEVELS_SYSTEM,GM_TOKENS,salvageEvents} from './world-prompts.mjs';
+// Only people sharing a known physical place can exchange news incidentally.
+// The event itself, including messages and memories, still involves everyone.
+export function meetingGroups(payload){
+  const groups=new Map();
+  for(const id of payload.character_ids){
+    const place=payload.character_locations?payload.character_locations[id]:payload.location_id;
+    if(!place)continue;
+    if(!groups.has(place))groups.set(place,[]);
+    groups.get(place).push(id);
+  }
+  return [...groups.values()].filter(ids=>ids.length>1);
+}
+
 // At most this many character turns at the same time (2026-11-13; a round sent 39 at once).
 const AGENT_PARALLEL=5;
 // Runs fn over items with at most `limit` running at once; the results keep the items' order.
@@ -21,26 +37,43 @@ export async function mapLimit(items,limit,fn){
   await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
   return out;
 }
-import {installWorldSocial} from './world-social.mjs';
+import {installWorldSocial,leakChance} from './world-social.mjs';
 import {installInnerState,effectiveIntensity} from './inner-state.mjs';
 import {installSocialExperiences,DIMENSIONS} from './social-experiences.mjs';
 import {installWorldFactGate} from './world-fact-gate.mjs';
 import {installKnownPlaces} from './known-places.mjs';
 import {installMorning} from './morning.mjs';
 import {installHiddenEvents} from './hidden-events.mjs';
+import {installStoryThreads} from './story-threads.mjs';
 import {bm25} from './world-text-rank.mjs';
-import {plan as offscreenPlan,record as offscreenRecord} from './offscreen-life.mjs';
+import {installPrivateLife} from './private-life.mjs';
+import {plan as offscreenPlan,record as offscreenRecord,publicPresence,SLOT_ROLES} from './offscreen-life.mjs';
+import {installWants,outcomeRecord} from './wants.mjs';
 import {readFileSync as readSql} from 'node:fs';
+// Owner audit 2026-12-01: Kevin sent nearly the same message every day. Two messages repeat each other when
+// most of the shorter one's words are in the other, or when they open with the same four words.
+const messageWords=text=>String(text||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[a-z0-9]+/g)||[];
+export function repeatsMessage(a,b){
+  const x=new Set(messageWords(a).filter(w=>w.length>=4)),y=new Set(messageWords(b).filter(w=>w.length>=4));
+  if(!x.size||!y.size)return false;
+  const shared=[...x].filter(w=>y.has(w)).length;
+  return shared/Math.min(x.size,y.size)>=.6||messageWords(a).slice(0,4).join(' ')===messageWords(b).slice(0,4).join(' ');
+}
+const dayGap=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/864e5);
 export {LEVELS,SLOTS,localDay} from './world-common.mjs';
 
 const SETTINGS_KEY='world:engine';
 const ROLES=['home','work','routine','other'];
-// Profile → prompt text (explicit fields kept out of everyday prompts, meta fields never sent).
+// Profile → prompt text (private fields scoped to their owner, meta fields never sent).
 import {profileText,profileScale} from './profile-prompt.mjs';
+import {offscreenWish} from './play/private-wishes.mjs';
+import {adultCastMember as adultPartner} from './play/desire.mjs';
+import {relationshipCue} from './world-intimacy.mjs';
+import {playProfileReader} from './play/intimacy-profile.mjs';
 // Memories that carry a hurt (quarrel, letdown, lie …): weighted by the character's grievances.
 const HURT=/veszeked|sért|csalód|harag|dühö|bánt|elmaradt|cserben|hazud|megaláz|szakít|vereked|kiabál|féltékeny|elárul/i;
 const MAX_CATCH_UP_DAYS=7;
-const DEFAULT_SETTINGS=Object.freeze({enabled:false,world_provider:'xai',daily_cap_usd:1.5,model:DEFAULT_MODEL,prices:DEFAULT_PRICES,last_day:null,last_slot:null,last_run_at:null,last_error:null});
+const DEFAULT_SETTINGS=Object.freeze({enabled:false,everyday_provider:'xai',world_provider:'xai',daily_cap_usd:1.5,model:DEFAULT_MODEL,prices:DEFAULT_PRICES,last_day:null,last_slot:null,last_run_at:null,last_error:null});
 
 // Season from the month, so the world dresses and behaves accordingly.
 const SEASON=['tél','tél','tavasz','tavasz','tavasz','nyár','nyár','nyár','ősz','ősz','ősz','tél'];
@@ -56,7 +89,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
   // Full place path for prompts ("Káloz › Cigánytelep › Sanyi háza"), else the plain name.
   const placePath=async(id,name)=>locationTree?await locationTree.pathOf(id,name):name;
   db.exec(readFileSync(new URL('./migrations/027-world-engine.up.sql',import.meta.url),'utf8'));
-  // 029: rewind marks events and messages as undone instead of deleting them.
+  // 029: legacy rewind marked events and messages as undone instead of deleting them.
   for(const table of ['world_events','world_messages'])if(!all(`PRAGMA table_info(${table})`).some(c=>c.name==='rewound_at'))db.exec(`ALTER TABLE ${table} ADD COLUMN rewound_at TEXT`);
   // Run log: one row per simulated day part (what happened, what it cost).
   db.exec('CREATE TABLE IF NOT EXISTS world_runs(id TEXT PRIMARY KEY,world_day TEXT NOT NULL,slot TEXT NOT NULL,events INTEGER NOT NULL,messages INTEGER NOT NULL,dropped INTEGER NOT NULL,cost_usd REAL NOT NULL,created_at TEXT NOT NULL)');
@@ -72,6 +105,8 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
   const social=installWorldSocial({db,one,all,run,remember:(...a)=>remember(...a),onHeard:x=>experiences.heard(x),now});
   // E2 (2026-11-21): each character's inner state, carried between conversations.
   const inner=installInnerState({db,one,all,run,now});
+  // Three-tier wants (2026-12-02): the medium tier lives here, moved by dice in every round.
+  const wants=installWants({db,one,all,run,now});
   // Known places (2026-11-22).
   const knownPlaces=installKnownPlaces({db,one,all,run,now});
   // The morning step (S3, 2026-11-22).
@@ -98,6 +133,11 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // Grok text model (owner 2026-11-13): one of TEXT_MODELS; used from the next reply on.
     if(body.model!==undefined){if(!Object.hasOwn(TEXT_MODELS,body.model))throw fail('Unknown Grok model.');s.model=body.model;s.prices=TEXT_MODELS[body.model].prices;}
     // Model of the background world rounds (2026-11-13), separate from the talks' model.
+    if(body.everyday_provider!==undefined){
+      if(!['xai','openai'].includes(body.everyday_provider))throw fail('Ismeretlen beszélgetési szolgáltató.');
+      if(body.everyday_provider==='openai'&&!provider?.('openai-dialogue'))throw fail('Az OpenAI API-kulcs nincs beállítva.',409);
+      s.everyday_provider=body.everyday_provider;
+    }
     if(body.world_provider!==undefined){if(!['xai','ollama'].includes(body.world_provider))throw fail('Válassz Grok vagy helyi Ollama szolgáltatót.');s.world_provider=body.world_provider;}
     if(body.world_model!==undefined){if(!Object.hasOwn(TEXT_MODELS,body.world_model))throw fail('Unknown Grok model.');s.world_model=body.world_model;}
     if(body.daily_cap_usd!==undefined){const cap=Number(body.daily_cap_usd);if(!Number.isFinite(cap)||cap<0||cap>20)throw fail('The daily cap must be between 0 and 20 USD.');s.daily_cap_usd=Math.round(cap*100)/100;}
@@ -135,9 +175,10 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
   // onText (optional): called with the raw answer text received so far (streamed replies).
   // purpose 'world' (2026-11-13): background rounds use their own model (world_model, the fast one
   // by default) and its prices; Play talks keep the owner's chosen model.
-  async function ask(system,user,maxTokens,{onText=null,purpose='play'}={}){
-    const ai=provider?.(purpose);if(!ai)throw Object.assign(fail('No Grok key is configured. Run Connect Grok first.',409),{code:'NO_PROVIDER'});
-    const s0=settings(),s=purpose==='world'?{...s0,prices:pricesFor(s0.world_model||DEFAULT_MODEL,s0.prices)}:s0,estimate=ai.local?0:priceOf({input:estimateTokens(system+user),output:maxTokens},s.prices);
+  async function ask(system,user,maxTokens,{onText=null,purpose='play',estimateLimit=Infinity}={}){
+    const ai=provider?.(purpose);if(!ai&&purpose==='openai-dialogue')throw Object.assign(fail('Az OpenAI API-kulcs nincs beállítva.',409),{code:'NO_PROVIDER'});if(!ai)throw Object.assign(fail('No Grok key is configured. Run Connect Grok first.',409),{code:'NO_PROVIDER'});
+    const s0=settings(),s=purpose==='openai-dialogue'?{...s0,prices:OPENAI_CHAT_PRICES}:purpose==='world'?{...s0,prices:pricesFor(s0.world_model||DEFAULT_MODEL,s0.prices)}:s0,estimate=ai.local?0:priceOf({input:purpose==='openai-dialogue'?Buffer.byteLength(system+user,'utf8')+128:estimateTokens(system+user),output:maxTokens},s.prices);
+    if(Number.isFinite(estimateLimit)&&(!Number.isFinite(estimate)||estimate>estimateLimit))throw fail('Ez a lépés meghaladná a kijelzett becsült díjkeretet. A kérés nem indult el.',429);
     if(spentToday()+reserved+estimate>s.daily_cap_usd)throw Object.assign(fail('The daily AI cost cap is reached. The world continues tomorrow.',429),{code:'CAP_REACHED'});
     reserved+=estimate;
     try{const result=await ai.complete({system,user,maxTokens,...(onText?{onDelta:onText}:{})});record(result.usage,ai.name==='mock'||ai.local?0:priceOf(result.usage,s.prices));
@@ -151,6 +192,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
       // Timed out or cut: it may still be billed. Count the worst-case estimate against today's
       // cap (kept apart as "uncertain"), so repeated timeouts cannot pass the cap unnoticed.
       if(e.code==='AI_UNCERTAIN'&&ai.name!=='mock')recordUncertain(estimate);
+      if(purpose==='openai-dialogue')throw Object.assign(fail(e.code==='AI_UNCERTAIN'?'Az OpenAI-kérés megszakadt, a díja bizonytalan.':e.code==='AI_KEY'?'Az OpenAI elutasította az API-kulcsot.':'Az OpenAI nem tudott válaszolni.',e.code==='AI_UNCERTAIN'?504:502),{code:e.code||'AI_FAILED'});
       throw Object.assign(fail(e.code==='AI_UNCERTAIN'?'Grok did not answer in time. Try again in a moment.':e.code==='AI_KEY'?'The Grok key was refused. Run Connect Grok again.':'Grok could not answer this time. Try again.',e.code==='AI_UNCERTAIN'?504:502),{code:e.code||'AI_FAILED'});}
     finally{reserved-=estimate;}
   }
@@ -160,7 +202,8 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
   const ACTIVE_CHARACTERS='SELECT c.id,c.name FROM characters c LEFT JOIN character_ui u ON u.character_id=c.id WHERE u.merged_into IS NULL'+(hasGroups?' AND c.id NOT IN (SELECT character_id FROM character_groups)':'');
   const people=()=>all(ACTIVE_CHARACTERS+' ORDER BY c.name');
   const palor=()=>one(ACTIVE_CHARACTERS+" AND lower(trim(c.name))='palor' LIMIT 1")||null;
-  function profile(cid){try{return ghostProfiles.get(cid);}catch{return null;}}
+  const readProfile=playProfileReader(db,ghostProfiles);
+  function profile(cid){try{return readProfile(cid);}catch{return null;}}
   const filled=(p,id)=>{const v=p?.values?.[id]?.value;return v!==undefined&&v!==null&&String(v).trim()!=='';};
   // Only characters with goals or a routine in their Szellemprofil act on their own.
   // Only the few characters that have a Szellemprofil record are loaded at all.
@@ -183,7 +226,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // The default "Nem: férfi." line of a new character is not profile text.
     const text=r=>[r.biography,r.personality,r.speech_style].map(s=>String(s||'').replace(/^\s*Nem:[^\n]*$/gim,'')).join('').trim();
     const rest=all(ACTIVE_CHARACTERS.replace('SELECT c.id,c.name','SELECT c.id,c.name,c.biography,c.personality,c.speech_style,EXISTS(SELECT 1 FROM application_settings s WHERE s.key=\'ghost:character:\'||c.id) ghost')+' ORDER BY c.name')
-      .filter(c=>c.id!==pid&&!ids.has(c.id)&&(c.ghost||text(c))).map(c=>({id:c.id,name:c.name,profile:profile(c.id)})).filter(c=>c.profile);
+      .filter(c=>c.id!==pid&&!ids.has(c.id)&&(c.ghost||text(c)||one("SELECT 1 FROM application_settings WHERE key=? AND json_extract(value,'$.play_roster')=1",'world:schedule:'+c.id))).map(c=>({id:c.id,name:c.name,profile:profile(c.id)})).filter(c=>c.profile);
     meetMemo={key,value:[...acting,...rest].sort((a,b)=>a.name.localeCompare(b.name,'hu'))};return meetMemo.value;
   }
   function loadCast(){
@@ -290,8 +333,14 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     let miss=0;if(upset)miss+=0.5;if(att!==null&&att<=3)miss+=0.3;
     return {miss:Math.min(0.8,miss),extra:!upset&&att!==null&&att>=7};
   }
-  function recallMemories(cid,{about=[],place='',text='',limit=12}={}){
-    const rowsFull=all("SELECT m.id,m.text,s.importance,s.recall_count,s.last_recalled_day FROM character_memories m LEFT JOIN memory_salience s ON s.memory_id=m.id WHERE m.character_id=? AND m.status='approved' ORDER BY m.rowid DESC LIMIT 300",cid);
+  function recallMemories(cid,{about=[],place='',text='',limit=12,excludePrivate=false}={}){
+    const privateFilter=excludePrivate?`AND NOT EXISTS (SELECT 1 FROM world_events e WHERE e.id=coalesce(m.related_event_id,CASE WHEN m.reason LIKE 'Világmotor esemény %' THEN substr(m.reason,length('Világmotor esemény ')+1) END)
+      AND (json_extract(e.payload_json,'$.private')=1 OR json_extract(e.payload_json,'$.intimate')=1))`:'';
+    const rowsFull=all(`SELECT m.id,m.text,s.importance,s.recall_count,s.last_recalled_day,m.rowid rid FROM character_memories m LEFT JOIN memory_salience s ON s.memory_id=m.id WHERE m.character_id=? AND m.status='approved' ${privateFilter} ORDER BY m.rowid DESC LIMIT 300`,cid);
+    // E7b (2026-11-23): turning points and grudges older than the newest 300 stay candidates (the
+    // twelve most important, importance >= 4), so a worry from weeks ago can still come back when
+    // the talk is about that person or place. They score like any other, with recency near zero.
+    if(rowsFull.length>=300)rowsFull.push(...all(`SELECT m.id,m.text,s.importance,s.recall_count,s.last_recalled_day,m.rowid rid FROM character_memories m JOIN memory_salience s ON s.memory_id=m.id WHERE m.character_id=? AND m.status='approved' ${privateFilter} AND s.importance>=4 AND m.rowid<? ORDER BY s.importance DESC,m.rowid DESC LIMIT 12`,cid,rowsFull[rowsFull.length-1].rid));
     const rows=rowsFull.map(r=>r.text);
     if(rows.length<=limit)return rows.reverse();
     const names=[...new Set(about.flatMap(n=>String(n||'').split(/[\s-]+/)).filter(n=>n.length>=3).map(stem))];
@@ -376,13 +425,15 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     const recent=all(`SELECT world_day,kind FROM world_events WHERE ${LIVE} AND world_day<? AND status IN ('applied','accepted','proposed') ORDER BY world_day DESC LIMIT 40`,day);
     return pacingHint({day,recent,firstDay:one(`SELECT min(world_day) d FROM world_events WHERE ${LIVE}`)?.d});
   }
-  async function agentTurn(c,{when,byId,cast,pid,day,messaging=true,roundIndex=-1}){
+  async function agentTurn(c,{when,byId,pid,day,messaging=true,roundIndex=-1}){
     const relations=all('SELECT r.target_id,r.description,l.level FROM relationships r LEFT JOIN world_relationship_levels l ON l.source_id=r.source_id AND l.target_id=r.target_id WHERE r.source_id=?',c.id).filter(r=>byId.has(r.target_id)).map(r=>({...r,name:byId.get(r.target_id).name}));
     // People he met in the world (a level, no written note) are relations too (2026-11-12): before,
     // the agent saw them only as names, without knowing how they stand.
     const noted=new Set(relations.map(r=>r.target_id));
     for(const l of all('SELECT target_id,level FROM world_relationship_levels WHERE source_id=?',c.id))if(!noted.has(l.target_id)&&byId.has(l.target_id))relations.push({target_id:l.target_id,description:'(a világban ismerkedtetek meg)',level:l.level,name:byId.get(l.target_id).name});
-    const known=new Map(relations.map(r=>[r.target_id,r.name]));for(const o of cast)if(o.id!==c.id)known.set(o.id,o.name);
+    // The game master sees the cast. A character's own action only sees acquaintances.
+    // The game master can still resolve a first meeting between strangers.
+    const known=new Map(relations.filter(r=>r.target_id!==c.id).map(r=>[r.target_id,r.name]));
     const places=await Promise.all(placesOf(c.id).map(async p=>({...p,location_name:await placePath(p.location_id,p.location_name)})));
     const doneToday=all(`SELECT title FROM world_events WHERE ${LIVE} AND world_day=? AND status IN ('applied','accepted') AND EXISTS(SELECT 1 FROM json_each(payload_json,'$.character_ids') WHERE value=?) ORDER BY rowid`,day,c.id).map(e=>e.title);
     // His last real conversation with Palor (Play mode), so Palor stays on his mind.
@@ -390,7 +441,39 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // Recall: memories about the people closest to him and what is on his mind today.
     const close=relations.filter(r=>(r.level??0)>=2).map(r=>r.name),memories=recallMemories(c.id,{about:[...close,...(pid?['Palor']:[])],text:[...doneToday,palorTalk,clip(c.profile?.values?.goals?.value,300)].join(' ')});
     const threads=openThreadsFor(c.id,day);
-    const prompt=agentPrompt({name:c.name,when,profile:profileText(c.profile,{use:'agent',secrets:true}),places,relations,known,memories,relationshipChanges:experiences.pairPrompt(c.id,[...known.keys()]),doneToday,palorTalk,threads,messaging:messaging&&!!pid,canInvite:messaging&&roundIndex>=0&&canInvite(c.id,pid,day)});
+    const basis=messaging&&pid&&known.has(pid)&&hasTable('play_conversations')?messageContext(one,c.id,day,now()):null;
+    const mayInvite=!!basis?.invite&&roundIndex>=0&&canInvite(c.id,pid,day);
+    const prompt=agentPrompt({name:c.name,when,profile:profileText(c.profile,{use:'agent',secrets:true}),places,relations,known,memories,relationshipChanges:experiences.pairPrompt(c.id,[...known.keys()]),doneToday,palorTalk,threads,messaging:!!basis,canInvite:mayInvite});
+    prompt.user+='\n'+flirtingStyle(c.profile,{level:pid?levelOf(c.id,pid)??0:0,stage:'a profil és kapcsolat szerint'});
+    prompt.user+='\nGondold végig, kivel szeretnél ma találkozni és miért. A wants_to_meet mezőbe ismert férfi is kerülhet Paloron kívül. Egy korábbi meghívásra válaszolhatsz, közös tervet folytathatsz, vagy te kezdeményezhetsz. Más bizalmas történetét ne add tovább.';
+    const personal=relationshipCue(all,c,known,day,pid);
+    if(personal)prompt.user+='\n'+personal;
+    if(pid&&known.has(pid)&&hasTable('play_conversations')&&adultPartner(c.id,c.profile,day)){
+      const thought=offscreenWish(all,c.profile,c.id,day,mayInvite,pid);
+      if(thought)prompt.user+='\n'+thought;
+    }
+    if(basis)prompt.user+='\n'+basis.reason+' Csak akkor írj, ha ehhez konkrét új mondanivalód van. Egy általános köszönés, flört vagy érdeklődés kevés. Máskor hagyd üresen az üzenetet. Bizalmas részleteket ne idézz.';
+    if(mayInvite)prompt.user+='\nA meghívás a közös beszélgetés folytatása legyen. Ne találj ki közös múltat. Palor szabadon nemet mondhat.';
+    const again=mayInvite&&internals.agreements?.view(c.id).active.find(a=>a.topic==='meet_again'&&a.value==='again');
+    if(again&&worldDayAt(new Date(again.created_at))<day&&!one(`SELECT 1 FROM world_messages
+      WHERE from_character_id=? AND created_at>? AND ${LIVE} LIMIT 1`,c.id,again.created_at)){
+      prompt.user+='\nPALORRAL MEGBESZÉLTÉTEK, HOGY SZÍVESEN TALÁLKOZTOK MEGINT. Ha a programod engedi, küldhetsz neki egy egyszerű privát meghívót az invite_palor mezőben. A személyes előzményeket ne írd bele a meghívóba vagy a napi tervedbe.';
+    }
+    // His own earlier messages to Palor (newest first) and how many Palor left unanswered since they last talked.
+    const earlier=basis?all(`SELECT text,world_day FROM world_messages WHERE ${LIVE} AND from_character_id=? ORDER BY rowid DESC LIMIT 4`,c.id):[];
+    const answeredDay=earlier.length?one("SELECT max(p.world_day) d FROM play_conversations p WHERE p.character_id=? AND p.rewound_at IS NULL AND p.mode<>'group' AND EXISTS(SELECT 1 FROM active_play_lines l WHERE l.conversation_id=p.id AND l.speaker='palor')",c.id)?.d:null;
+    const unanswered=earlier.filter(m=>!answeredDay||m.world_day>answeredDay).length;
+    // Two unanswered messages: he waits three days before writing again, like a person would.
+    const waiting=unanswered>=2&&earlier[0]&&dayGap(earlier[0].world_day,day)<3;
+    if(earlier.length)prompt.user+='\nKORÁBBI ÜZENETEID PALORNAK (a legutóbbi elöl): '+earlier.map(m=>m.world_day+': '+clip(m.text,160)).join(' | ')+
+      '\nNe ismételd őket se szóban, se tartalomban. Csak akkor írj neki, ha valóban új mondanivalód van; különben hagyd üresen a message_to_palor mezőt.'+
+      (unanswered>=2?' Palor az utóbbi üzeneteidre nem válaszolt.':'');
+    prompt.user+='\n'+wants.agentLine(c.id);
+    // Both message fields are addressed to Palor. The character's private
+    // intention and his relations with other people keep their own wording.
+    const address=basis?palorAddress(c.id,earlier.map(m=>m.text).reverse()):null;
+    if(address)prompt.user+='\n'+address.hint;
+    const toPalor=raw=>clip(address?address.clean(raw.trim()):raw,600);
     const out=await ask(prompt.system,prompt.user,prompt.maxTokens,{purpose:'world'})||{};
     // An empty or broken answer is not retried (it may be billed): he follows his routine.
     if(typeof out.intention!=='string'||!out.intention.trim())out.intention=filled(c.profile,'weekly_routine')?'A szokásos rutinját követi: '+clip(c.profile.values.weekly_routine.value,200):'A szokásos dolgait intézi.';
@@ -398,28 +481,47 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // At most one message to Palor per character per day, and only if he knows Palor. Catch-up
     // rounds for past days send none (2026-11-12): they arrived as a pile of stale messages.
     const wroteToday=!!one(`SELECT 1 FROM world_messages WHERE ${LIVE} AND from_character_id=? AND world_day=? LIMIT 1`,c.id,day);
-    const knowsPalor=messaging&&pid&&!wroteToday&&(levelOf(c.id,pid)!==undefined||relations.some(r=>r.target_id===pid));
-    let message=knowsPalor&&typeof out.message_to_palor==='string'&&out.message_to_palor.trim()?clip(out.message_to_palor,600):null;
+    const knowsPalor=basis&&!waiting&&!wroteToday;
+    let message=knowsPalor&&typeof out.message_to_palor==='string'&&out.message_to_palor.trim()?toPalor(out.message_to_palor):null;
+    if(message&&greetingOnly(message))message=null;
     // Initiative (2026-11-12, plan step 3.3): someone friendly towards Palor may invite him to one
     // of his own places for a coming day part. Palor accepts or declines on the phone.
     let invite=null;const ask_=out.invite_palor;
-    if(knowsPalor&&roundIndex>=0&&canInvite(c.id,pid,day)&&ask_&&typeof ask_==='object'){
+    if(knowsPalor&&mayInvite&&canInvite(c.id,pid,day)&&ask_&&typeof ask_==='object'){
       const at=places.find(p=>p.location_id===ask_.location_id),slotIdx=SLOTS.findIndex(s=>s.id===ask_.slot);
       if(at&&slotIdx>=0){
         const inviteDay=slotIdx>roundIndex?day:addDays(day,1);
+        if(!internals.invitationAvailable||internals.invitationAvailable(c.id,inviteDay,SLOTS[slotIdx].id,at.location_id)){
         invite={location_id:at.location_id,place:at.location_name,slot:SLOTS[slotIdx].id,day:inviteDay};
-        if(!message)message=clip(typeof ask_.text==='string'&&ask_.text.trim()?ask_.text:`Lenne kedved találkozni? ${at.location_name}, ${inviteDay} ${SLOTS[slotIdx].label}.`,600);
+        if(!message)message=typeof ask_.text==='string'&&ask_.text.trim()?toPalor(ask_.text):clip(`Lenne kedved találkozni? ${at.location_name}, ${inviteDay} ${SLOTS[slotIdx].label}.`,600);
+        }else message=null;
       }
     }
-    return {id:c.id,name:c.name,intention:clip(out.intention,400),place:place?{id:place.location_id,name:place.location_name}:null,
+    // Both output fields go through the same checks, including the fallback
+    // invitation text. A rejected candidate never causes another call.
+    if(message&&(greetingOnly(message)||earlier.some(m=>repeatsMessage(m.text,message))))message=invite=null;
+    return {id:c.id,name:c.name,messageBasis:basis?.key,intention:clip(out.intention,400),place:place?{id:place.location_id,name:place.location_name}:null,
       wants_to_meet:(Array.isArray(out.wants_to_meet)?out.wants_to_meet:[]).filter(id=>known.has(id)&&id!==pid).slice(0,3),
-      message,invite};
+      message,invite,new_goal:typeof out.new_goal==='string'?out.new_goal:null};
   }
   // An invitation needs a friendly level (≥ 2) and no other invitation of his still waiting.
   const hasTable=name=>!!one("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",name);
   function canInvite(cid,pid,day){
     if(!pid||(levelOf(cid,pid)??0)<2||!hasTable('play_appointments'))return false;
-    return !one("SELECT 1 FROM play_appointments WHERE character_id=? AND status='invited' AND world_day>=? LIMIT 1",cid,day);
+    let rate='normal';try{rate=JSON.parse(one("SELECT value FROM application_settings WHERE key='play:settings'")?.value||'{}').invitation_rate||'normal';}catch{}
+    const pending=!!one("SELECT 1 FROM play_appointments WHERE character_id=? AND status='invited' AND world_day>=? LIMIT 1",cid,day);
+    let lastDay=one("SELECT max(m.world_day) day FROM play_invitations i JOIN play_appointments a ON a.id=i.appointment_id JOIN world_messages m ON m.id=i.message_id WHERE a.character_id=? AND a.status<>'rewound' AND m.rewound_at IS NULL",cid)?.day;
+    const lastDeclinedDay=one("SELECT max(world_day) day FROM play_appointments WHERE character_id=? AND status='declined_by_palor'",cid)?.day;
+    let todayCount=one("SELECT count(*) n FROM play_invitations i JOIN play_appointments a ON a.id=i.appointment_id JOIN world_messages m ON m.id=i.message_id WHERE m.world_day=? AND a.status<>'rewound' AND m.rewound_at IS NULL",day)?.n||0;
+    if(hasTable('play_initiatives')){
+      const local=one(`SELECT max(CASE WHEN i.actor_id=? THEN i.world_day END) lastDay,
+        count(CASE WHEN i.world_day=? THEN 1 END) todayCount
+        FROM play_initiatives i JOIN play_appointments a ON a.id=i.appointment_id
+        WHERE a.status<>'rewound' AND NOT EXISTS(SELECT 1 FROM play_invitations p WHERE p.appointment_id=i.appointment_id)`,cid,day);
+      if(local.lastDay&&(!lastDay||lastDay<local.lastDay))lastDay=local.lastDay;
+      todayCount+=local.todayCount;
+    }
+    return invitationAllowed({rate,day,level:levelOf(cid,pid)??0,pending,lastDay,lastDeclinedDay,todayCount});
   }
   // Tiers: characters close to Palor act in every day part; the rest every other day part
   // (a fixed alternation per character and day). Lively tempo and catch-up days: everyone.
@@ -430,6 +532,24 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     try{if(one("SELECT 1 FROM play_appointments WHERE character_id=? AND world_day=? AND status='accepted' LIMIT 1",cid,day))return true;}catch{}
     try{if(one('SELECT 1 FROM play_conversations WHERE character_id=? AND world_day>=? AND rewound_at IS NULL LIMIT 1',cid,addDays(day,-3)))return true;}catch{}
     return false;
+  }
+  // Three-tier wants: a finished or abandoned goal becomes a rules event and his own memory.
+  function wantOutcome(cid,name,res,day,slot){
+    const r=outcomeRecord(name,res.goal.text,res.kind),id=randomUUID();
+    run('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,day,'everyday','applied',r.title,r.summary,JSON.stringify({slot,character_ids:[cid],location_id:null,memories:[{character_id:cid,text:r.memory}],level_changes:[],want:res.kind}),'rules',iso());
+    remember(cid,r.memory,id,{importance:3});
+    wants.close(res.goal,res.kind,{day,slot,eventId:id});
+  }
+  // At a Play save point (inside its transaction): days with no world round get one daily roll
+  // each, then a goal he named in the talk starts if he has none running.
+  function wantsAfterTalk(cid,{goal=null,day}={}){
+    if(!day)return;const c=one('SELECT id,name FROM characters WHERE id=?',cid);if(!c)return;
+    const p=profile(cid);
+    for(const d of wants.catchUpDays(cid,day,x=>!!one('SELECT 1 FROM world_runs WHERE world_day=? LIMIT 1',x))){
+      const res=wants.step(cid,{profile:p,day:d,slot:WHOLE_DAY.id,daily:true});
+      if(res&&(res.kind==='done'||res.kind==='dropped')){wantOutcome(cid,c.name,res,d,WHOLE_DAY.id);break;}
+    }
+    if(goal)wants.setGoal(cid,goal,{day,source:'talk'});
   }
   function roundCast(cast,day,slot){
     const idx=SLOTS.findIndex(s=>s.id===slot.id);
@@ -461,7 +581,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // Messages and invitations only from rounds of the current world day (not catch-up days).
     const messaging=day===worldDayAt(now()),roundIndex=SLOTS.findIndex(s=>s.id===slot.id);
     let intentions;
-    try{intentions=await mapLimit(cast,AGENT_PARALLEL,async c=>{const r=await agentTurn(c,{when,byId,cast,pid,day,messaging,roundIndex});progress.agentDone();return r;});}
+    try{intentions=await mapLimit(cast,AGENT_PARALLEL,async c=>{const r=await agentTurn(c,{when,byId,pid,day,messaging,roundIndex});progress.agentDone();return r;});}
     catch(e){progress.failed('agents',e);throw e;}
     progress.step('gm');
     // Game-master turn.
@@ -469,9 +589,11 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     const placeRows=await Promise.all(all(`SELECT DISTINCT l.id,l.name FROM world_places p JOIN locations l ON l.id=p.location_id WHERE p.character_id IN (SELECT value FROM json_each(?))`,JSON.stringify([...castIds])).map(async l=>({id:l.id,name:await placePath(l.id,l.name)})));
     const known=knownPairs(),present=[...new Set([...castIds,...intentions.flatMap(i=>i.wants_to_meet)])];
     const knownList=[];for(const a of present)for(const b of present)if(a<b&&known.has(pairKey(a,b)))knownList.push(`${byId.get(a)?.name} – ${byId.get(b)?.name}`);
-    const prompt=gmPrompt({when,slotLabel:slot.label,pacing:[pacing(day),tempo.hint].filter(Boolean).join(' '),
+    // Story threads (T5): running stages of those acting now.
+    const storyBlock=storyThreads.gmBlock({day,weekday:date.getDay(),slot:slot.id},castIds),storyUsed=new Set();
+    const prompt=gmPrompt({when,slotLabel:slot.label,storyThreads:storyBlock?.text||'',pacing:[pacing(day),tempo.hint].filter(Boolean).join(' '),
       today:all(`SELECT title,summary FROM world_events WHERE ${LIVE} AND world_day=? AND status IN ('applied','accepted') ORDER BY rowid`,day),
-      knownList,intentions,cast,
+      knownList,intentions,cast,knownPairs:known,
       relationshipChanges:present.map(id=>{const p=experiences.pairPrompt(id,present);return p?byId.get(id).name+' saját nézőpontja:\n'+p:'';}).filter(Boolean).join('\n'),
       levels:all('SELECT source_id,target_id,level FROM world_relationship_levels').filter(l=>castIds.has(l.source_id)&&castIds.has(l.target_id)).map(l=>`${byId.get(l.source_id).name} → ${byId.get(l.target_id).name}: ${LEVELS[l.level]}`),
       extras:[...new Set(intentions.flatMap(i=>i.wants_to_meet))].filter(id=>!castIds.has(id)).map(id=>byId.get(id)).filter(Boolean),
@@ -483,36 +605,70 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     // events that arrived complete are kept; only the unfinished last one is dropped.
     if(plan.__truncated){const saved=salvageEvents(plan.raw);console.warn(`World AI: game master cut off; ${saved.length} complete event(s) kept.`);progress.note({truncated:true,salvaged:saved.length});plan={events:saved};}
     progress.step('saving');
-    const events=normalizeEvents(plan,{allowed,knownPairs:known,slotId:slot.id,
+    // A later paid round cannot move a pair out of an already recorded visit.
+    const reserved=all(`SELECT payload_json FROM world_events WHERE ${LIVE} AND world_day=? AND model='private-life-v1' AND status IN ('applied','accepted') AND json_extract(payload_json,'$.location_id') IS NOT NULL AND json_extract(payload_json,'$.slot')=?`,day,slot.id);
+    const visiting=new Set(reserved.flatMap(e=>parse(e.payload_json).character_ids||[]));
+    if(visiting.size&&Array.isArray(plan.events))plan.events=plan.events.filter(e=>!Array.isArray(e?.character_ids)||!e.character_ids.some(id=>visiting.has(id)));
+    const events=normalizeEvents(plan,{allowed,knownPairs:known,slotId:slot.id,profile,
       locationExists:id=>!!one('SELECT 1 FROM locations WHERE id=?',id),
       seriousSoFar:one(`SELECT count(*) n FROM world_events WHERE ${LIVE} AND world_day=? AND kind='serious'`,day).n});
     const model=provider?.('world')?.model||'unknown';let messages=0;
     // Drop repeats of what the same people already did today or yesterday; cap by tempo.
     const lately=all(`SELECT title,payload_json FROM world_events WHERE ${LIVE} AND world_day IN (?,?) AND status IN ('applied','accepted','proposed')`,day,addDays(day,-1)).map(e=>({title:e.title,ids:parse(e.payload_json).character_ids||[]}));
     const fresh=events.filter(e=>!lately.some(l=>similar(l.title,e.title)&&l.ids.some(id=>e.payload.character_ids.includes(id)))).slice(0,tempo.max);
-    // An event without a place happens where its first character meant to be.
-    for(const e of fresh)if(!e.payload.location_id){const i=intentions.find(x=>e.payload.character_ids.includes(x.id)&&x.place);if(i)e.payload.location_id=i.place.id;}
+    // Only legacy solo events inherit their actor's intention. A message can
+    // involve several towns, and an explicit null means to follow the routine.
+    for(const {payload:p} of fresh)if(!p.location_id&&!p.character_locations&&p.character_ids.length===1){
+      p.location_id=intentions.find(x=>x.id===p.character_ids[0])?.place?.id||null;
+    }
     const dropped=events.length-fresh.length;
-    let told=[],offscreen=0;
+    const usePlayPositions=!!internals.prepareOffscreenPositions;
+    const occupied=new Set(usePlayPositions?fresh.filter(e=>!e.serious).flatMap(e=>e.payload.character_ids):[]);
+    const restingCast=fullCast.filter(c=>!castIds.has(c.id)&&c.id!==pid&&!occupied.has(c.id));
+    let resolvePositions;
+    if(usePlayPositions&&restingCast.length>=2&&SLOT_ROLES[slot.id]?.length){
+      try{resolvePositions=await internals.prepareOffscreenPositions({day,slot:slot.id});}
+      catch(e){console.error('Off-screen positions unavailable: '+e.message);}
+    }
+    const privateSlot=slot.id===WHOLE_DAY.id?'este':slot.id;
+    const privatePositions=internals.prepareOffscreenPositions&&privateSlot!=='reggel'
+      ?await internals.prepareOffscreenPositions({day,slot:privateSlot}).catch(()=>null):null;
+    let told=[],offscreen=0,privateEvents=0;
     transaction(()=>{
       const meetings=[];
       for(const e of fresh){
         const id=randomUUID();
         run('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,day,e.kind,e.serious?'proposed':'applied',e.title,e.summary,JSON.stringify(e.payload),model,iso());
-        if(!e.serious){applyEffects(id,e.payload,'world_engine');if((e.payload.character_ids||[]).length>=2)meetings.push({id,character_ids:e.payload.character_ids});}
+        // A thread steps only with an applied event (a serious one may still be refused).
+        if(!e.serious&&storyBlock&&e.payload.thread_step)storyThreads.applyWorld(storyBlock,e.payload.thread_step,{eventId:id,day,slot:slot.id,participants:e.payload.character_ids,used:storyUsed});
+        if(!e.serious){
+          applyEffects(id,e.payload,'world_engine');
+          for(const character_ids of meetingGroups(e.payload))meetings.push({id,character_ids});
+        }
       }
       // E9 (2026-11-21): the ones resting this round still live – rule-based run-ins, no AI call.
-      const restingCast=fullCast.filter(c=>!castIds.has(c.id)&&c.id!==pid);
+      const presence=usePlayPositions?publicPresence(resolvePositions?.(restingCast)||new Map(),slot.id,id=>one('SELECT name FROM locations WHERE id=?',id)?.name):undefined;
       const metToday=new Set(all(`SELECT payload_json FROM world_events WHERE ${LIVE} AND world_day=? AND model='rules'`,day).map(e=>{const ids=parse(e.payload_json).character_ids||[];return ids.length===2?pairKey(ids[0],ids[1]):'';}));
-      for(const m of offscreenPlan({resting:restingCast,day,slot:slot.id,placesOf,levelOf,known,pairKey,metToday})){
+      for(const m of offscreenPlan({resting:restingCast,day,slot:slot.id,placesOf,presence,levelOf,known,pairKey,metToday})){
         const r=offscreenRecord(m,slot.label),id=randomUUID(),payload={slot:slot.id,character_ids:[m.a.id,m.b.id],location_id:m.location_id,memories:r.memories,level_changes:[],offscreen:true};
         run('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,day,'everyday','applied',r.title,r.summary,JSON.stringify(payload),'rules',iso());
         for(const mem of r.memories)remember(mem.character_id,mem.text,id,{importance:2});
         meetings.push({id,character_ids:payload.character_ids});offscreen++;
       }
+      if(privatePositions)privateEvents=internals.advancePrivateLife({day,slot:privateSlot,locate:privatePositions});
+      // Three-tier wants: a goal named in this round, then everyone's heartbeat roll (asleep at night).
+      for(const i of intentions)if(i.new_goal)wants.setGoal(i.id,i.new_goal,{day,source:'agent'});
+      if(slot.id!=='ejszaka')for(const c of fullCast){if(c.id===pid)continue;
+        const res=wants.step(c.id,{profile:c.profile,day,slot:slot.id,daily:slot.id===WHOLE_DAY.id,mood:effectiveIntensity(inner.current(c.id),day,c.profile)});
+        if(res&&(res.kind==='done'||res.kind==='dropped'))wantOutcome(c.id,c.name,res,day,slot.id);}
       // News travels only through these meetings (plan step 2.5).
-      told=social.spread(meetings,day,{palorId:pid,attention:attentionOf,priority:e=>experiences.priority(e.id)});
-      for(const i of intentions)if(i.message){const mid=randomUUID();run('INSERT INTO world_messages(id,from_character_id,text,world_day,event_id,read_at,created_at) VALUES(?,?,?,?,?,?,?)',mid,i.id,i.message,day,null,null,iso());messages++;
+      told=social.spread(meetings,day,{palorId:pid,attention:attentionOf,priority:e=>experiences.priority(e.id),
+        // Leaks (2026-12-02): how likely he passes on a confidence of Palor's, by his nature and his scores toward Palor.
+        leak:(cid,e)=>leakChance({profile:profile(cid),scores:pid?experiences.state(cid,pid).scores:{},reason:parse(e.payload_json).private_reason})});
+      for(const i of intentions)if(i.message){
+        if(!i.messageBasis||messageContext(one,i.id,day,now())?.key!==i.messageBasis)continue;
+        if(i.invite&&(!canInvite(i.id,pid,day)||(internals.invitationAvailable&&!internals.invitationAvailable(i.id,i.invite.day,i.invite.slot,i.invite.location_id))))continue;
+        const mid=randomUUID();run('INSERT INTO world_messages(id,from_character_id,text,world_day,event_id,read_at,created_at) VALUES(?,?,?,?,?,?,?)',mid,i.id,i.message,day,null,null,iso());messages++;
         if(i.invite&&hasTable('play_invitations')){const aid=randomUUID();run("INSERT INTO play_appointments(id,character_id,location_id,world_day,slot,status,created_at) VALUES(?,?,?,?,?,'invited',?)",aid,i.id,i.invite.location_id,i.invite.day,i.invite.slot,iso());run('INSERT INTO play_invitations VALUES(?,?,?)',aid,mid,iso());}}
       run('INSERT INTO world_runs VALUES(?,?,?,?,?,?,?,?)',randomUUID(),day,slot.id,fresh.length,messages,dropped,roundCost(),iso());
     });
@@ -522,7 +678,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     progress.step('reflection',{events:fresh.length,messages});
     try{beliefs=await social.reflect(cast,day,{ask:(s,u,m,o={})=>ask(s,u,m,{...o,purpose:'world'}),model,people:()=>everyone.map(c=>({id:c.id,name:c.name}))});}catch(e){if(e.code!=='CAP_REACHED')console.error('Reflection skipped: '+e.message);}
     progress.done({beliefs:beliefs.length});
-    return {day,slot:slot.id,events:fresh.length,messages,dropped,acting:cast.length,resting,offscreen,morning:morningResult,told:told.length,beliefs:beliefs.length};
+    return {day,slot:slot.id,events:fresh.length,messages,dropped,acting:cast.length,resting,offscreen,privateEvents,morning:morningResult,told:told.length,beliefs:beliefs.length};
   }
 
   // ---- runs ---------------------------------------------------------------------------------
@@ -608,7 +764,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
       usage_history:all('SELECT day,calls,cost_usd,input_tokens,cached_tokens FROM world_usage ORDER BY day DESC LIMIT 7'),
       runs:all('SELECT world_day,slot,events,messages,dropped,cost_usd,created_at FROM world_runs ORDER BY created_at DESC LIMIT 12').map(r=>({...r,slot:slotLabel(r.slot)})),
       round:lastRound(),
-      settings:{tempo:s.tempo||'normal',enabled:s.enabled,daily_cap_usd:s.daily_cap_usd,model:s.model,world_model:s.world_model||DEFAULT_MODEL,world_provider:s.world_provider||'xai',world_provider_status:(()=>{const selected=provider?.('world');return selected?{name:selected.name,model:selected.model,local:!!selected.local}:null;})(),last_day:s.last_day,last_slot:s.last_day?SLOTS[s.last_slot??SLOTS.length-1]?.label??null:null,last_run_at:s.last_run_at,last_error:s.last_error,paused_at:s.enabled?null:s.paused_at||null,resumed:s.resumed||null},
+      settings:{tempo:s.tempo||'normal',enabled:s.enabled,everyday_provider:s.everyday_provider,everyday_model:s.everyday_provider==='openai'?OPENAI_CHAT_MODEL:s.model,daily_cap_usd:s.daily_cap_usd,model:s.model,world_model:s.world_model||DEFAULT_MODEL,world_provider:s.world_provider||'xai',world_provider_status:(()=>{const selected=provider?.('world');return selected?{name:selected.name,model:selected.model,local:!!selected.local}:null;})(),last_day:s.last_day,last_slot:s.last_day?SLOTS[s.last_slot??SLOTS.length-1]?.label??null:null,last_run_at:s.last_run_at,last_error:s.last_error,paused_at:s.enabled?null:s.paused_at||null,resumed:s.resumed||null},
       provider:ai?{name:ai.name,model:ai.model}:null,models:Object.entries(TEXT_MODELS).map(([id,m])=>({id,label:m.label,prices:m.prices})),running,playing:playing(),spent_today_usd:spentToday(),uncertain_today_usd:uncertainToday(),estimate_per_day_usd:Math.round(perDay*1e4)/1e4,
       palor:palor(),
       characters:cast.map(c=>({id:c.id,name:c.name,places:placesOf(c.id)})),
@@ -636,7 +792,7 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
       transaction(()=>setLevel(b.source_id,b.target_id,b.level,{reason:'Kézi beállítás',actor:'creator'}));return {ok:true};},
     'POST /api/world-engine/levels/propose':()=>proposeLevels(),
     // Owner only: characters' beliefs and who heard what from whom.
-    'GET /api/world-engine/social':()=>({...social.overview(),dimensions:experiences.pairs({excludeId:palor()?.id}),dimension_labels:DIMENSIONS})
+    'GET /api/world-engine/social':()=>({...social.overview(),private_life:privateLife.overview(worldDayAt(now())),dimensions:experiences.pairs({excludeId:palor()?.id}),dimension_labels:DIMENSIONS})
   };
   async function handle({p,req,body,json}){
     if(!p.startsWith('/api/world-engine'))return false;
@@ -651,13 +807,20 @@ export function installWorldEngine({db,one,all,run,transaction,fail,ghostProfile
     x=p.match(/^\/api\/world-engine\/events\/([0-9a-f-]{36})$/);if(x&&req.method==='POST'){json(decide(x[1],body.accept));return true;}
     return false;
   }
-  // Shared with Play mode and rewind (same cost cap, same memories and levels).
+  // Shared with Play mode (same cost cap, same memories and levels).
   // N1 (2026-11-22): owner-authored hidden events opened by conditions.
   const hiddenEvents=installHiddenEvents({db,one,all,run,now,slots:SLOTS,levelOf,palorId:()=>palor()?.id,
     dimensionOf:(cid,key,targetId)=>experiences.state(cid,targetId??palor()?.id).scores[key]??null,
-    knows:(cid,eventId)=>{if(!one('SELECT 1 FROM characters WHERE id=?',cid)||!one("SELECT 1 FROM world_events WHERE id=? AND rewound_at IS NULL AND status IN ('applied','accepted')",eventId))return null;return social.knownEvents(cid,worldDayAt(now())).some(e=>e.id===eventId);}});
+    knows:(cid,eventId)=>{if(!one('SELECT 1 FROM characters WHERE id=?',cid)||!one("SELECT 1 FROM world_events WHERE id=? AND rewound_at IS NULL AND status IN ('applied','accepted')",eventId))return null;return social.knownEvents(cid,worldDayAt(now())).some(e=>e.id===eventId);},
+    stageReached:id=>storyThreads.stageReached(id)});
+  // Story threads (NEXT_GEN 3.4, 2026-11-24): written stages, an append-only step log.
+  const storyThreads=installStoryThreads({db,one,all,run,transaction,now,today:()=>worldDayAt(now()),slots:SLOTS,palorId:()=>palor()?.id,conditionHolds:(c,cid,ctx)=>hiddenEvents.holds(c,cid,ctx),
+    // T6: the owner's AI proposal button (world model, under the daily cap).
+    planner:{available:()=>!!provider?.('world'),ask:(s,u,m)=>ask(s,u,m,{purpose:'world'}),cast:ids=>meetable().filter(c=>ids.includes(c.id)),
+      profileText:p=>profileText(p,{use:'agent'}),estimate:(text,out)=>{const s0=settings();return provider?.('world')?.local?0:priceOf({input:estimateTokens(text),output:out},pricesFor(s0.world_model||DEFAULT_MODEL,s0.prices));}}});
   const factGate=installWorldFactGate({db,one,all,run,transaction,remember,setLevel,levelOf,palorId:()=>palor()?.id,experiences,policy:characterPolicy,now});
-  const internals={inner,experiences,factGate,knownPlaces,morning,hiddenEvents,attention:cid=>attentionOf(cid),ask,people,palor,profile,profileText,autonomous,meetable,placesOf,levelOf,setLevel,remember,recentMemories,recallMemories,groupIds,openThreadsFor,addThreads,resolveThreads,noteLapsed,threadsOf,social,beliefsFor:social.beliefsFor};
+  const privateLife=installPrivateLife({one,all,run,transaction,remember,iso,knownPairs,experiences,placesOf,setLevel,levelOf});
+  const internals={canInvite,privateLife,inner,wants,wantsAfterTalk,experiences,factGate,knownPlaces,morning,hiddenEvents,storyThreads,attention:cid=>attentionOf(cid),ask,everydayOpenAI:()=>settings().everyday_provider==='openai',aiName:(purpose='play')=>provider?.(purpose)?.name||null,people,palor,profile,profileText,autonomous,meetable,placesOf,levelOf,setLevel,remember,recentMemories,recallMemories,groupIds,openThreadsFor,addThreads,resolveThreads,noteLapsed,threadsOf,social,beliefsFor:social.beliefsFor};
   // Job ledger (2026-11-13): a round whose status says "running" while no round runs in this
   // process was cut off (crash, restart). It is shown as stuck and can be marked interrupted.
   function roundState(){return {running,last:lastRound(),spent_today:spentToday(),cap:settings().daily_cap_usd};}

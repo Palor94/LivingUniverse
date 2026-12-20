@@ -7,6 +7,7 @@
 //    or the group can be marked "not duplicates". Approved canon references are protected.
 // Nothing here is uploaded, and nothing becomes canon.
 import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {SIGNALS_SQL} from './media-signals.mjs';
 import {playAssetFilter,figureSimilarityFilter} from './media-purpose.mjs';
 import {LEVELS,aiLevelSql} from './content-levels.mjs';
@@ -23,7 +24,7 @@ export function installMediaReview({db,one,all,run,fail,regroupIfStale=()=>{}}){
   const notMoments=()=>all(`SELECT st.id FROM structured_tags st JOIN tag_groups g ON g.id=st.group_id WHERE g.name='Kép típusa' AND st.name IN (${NOT_MOMENTS.map(()=>'?').join(',')})`,...NOT_MOMENTS).map(r=>r.id);
   const lastAi=`(SELECT ${aiLevelSql('s.raw_json')} FROM world_review_sources s WHERE s.media_id=m.id ORDER BY s.rowid DESC LIMIT 1)`;
   const unknownWhere=`NOT EXISTS(SELECT 1 FROM play_content pc WHERE pc.media_id=m.id) AND ${playAssetFilter(one)}
-      AND (m.kind='video' AND NOT EXISTS(SELECT 1 FROM media_video_frames f WHERE f.media_id=m.id AND f.level IS NOT NULL)
+      AND (m.kind='video' AND NOT EXISTS(SELECT 1 FROM media_video_frames f WHERE f.media_id=m.id AND f.level IN (${LEVELS.map(l=>`'${l}'`).join(',')}))
         OR m.kind='image' AND COALESCE(${lastAi},'unclear') NOT IN (${LEVELS.map(l=>`'${l}'`).join(',')}))
       AND NOT EXISTS(SELECT 1 FROM media_tags x WHERE x.media_id=m.id AND x.tag_id IN (SELECT value FROM json_each(?)))`;
 
@@ -41,7 +42,7 @@ export function installMediaReview({db,one,all,run,fail,regroupIfStale=()=>{}}){
   }
 
   // Near-duplicate groups with a suggested keeper: a canon reference, else the largest picture.
-  function duplicateGroups({limit=40}={}){
+  function duplicateGroups({limit=40,offset=0}={}){
     regroupIfStale();
     const canonRefs=new Set();
     for(const c of all('SELECT references_json FROM canon'))try{for(const r of JSON.parse(c.references_json||'[]'))if(r?.media_id)canonRefs.add(r.media_id);}catch{}
@@ -50,7 +51,7 @@ export function installMediaReview({db,one,all,run,fail,regroupIfStale=()=>{}}){
     const eligible=`${figureSimilarityFilter(one)} AND NOT EXISTS(SELECT 1 FROM media_signal_distinct x WHERE x.media_id=s.media_id)`;
     const grouped=`SELECT s.group_id,count(*) n FROM media_signals s JOIN active_media m ON m.id=s.media_id
       WHERE s.group_id IS NOT NULL AND ${eligible} GROUP BY s.group_id HAVING n>1`;
-    const groups=all(`${grouped} ORDER BY n DESC,s.group_id LIMIT ?`,Math.max(1,Math.min(200,Number(limit)||40)));
+    const groups=all(`${grouped} ORDER BY n DESC,s.group_id LIMIT ? OFFSET ?`,Math.max(1,Math.min(200,Math.trunc(Number(limit))||40)),Math.max(0,Math.trunc(Number(offset))||0));
     return {groups:groups.map(g=>{
       const items=all(`SELECT m.id,m.kind,m.relative_path,m.size,s.width,s.height,s.captured_at,(SELECT group_concat(character_id) FROM depictions d WHERE d.media_id=m.id) cast_ids,
           (SELECT level FROM play_content pc WHERE pc.media_id=m.id) owner_level,${lastAi} ai_level
@@ -62,16 +63,22 @@ export function installMediaReview({db,one,all,run,fail,regroupIfStale=()=>{}}){
     }),total:one(`SELECT count(*) n FROM (${grouped})`).n};
   }
   function markDistinct(ids){
-    if(!Array.isArray(ids)||!ids.length||ids.length>50)throw fail('Choose the pictures of one group.');
-    for(const id of ids){if(!one('SELECT 1 FROM media WHERE id=?',String(id)))throw fail('Media not found',404);}
-    for(const id of ids){run('INSERT OR IGNORE INTO media_signal_distinct VALUES(?,?)',id,iso());run('UPDATE media_signals SET group_id=NULL WHERE media_id=?',id);}
+    if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length)throw fail('Choose the pictures of one group.');
+    const decision=randomUUID();
+    db.exec('SAVEPOINT mark_distinct');
+    try{
+      const groups=new Set(ids.map(id=>one('SELECT group_id FROM media_signals WHERE media_id=?',id)?.group_id));
+      if(groups.size!==1||![...groups][0])throw fail('Choose the pictures of one group.');
+      for(const id of ids){run('INSERT INTO media_distinct_sets VALUES(?,?)',id,decision);run('UPDATE media_signals SET group_id=NULL WHERE media_id=?',id);}
+      db.exec('RELEASE mark_distinct');
+    }catch(e){db.exec('ROLLBACK TO mark_distinct; RELEASE mark_distinct');throw e;}
     return {ok:true,marked:ids.length};
   }
 
   async function handle({p,req,url,body,json}){
     const q=url?.searchParams;
     if(p==='/api/review/content'&&req.method==='GET')return json(contentQueue({kind:q?.get('kind')||'all',limit:q?.get('limit'),offset:q?.get('offset')})),true;
-    if(p==='/api/review/duplicates'&&req.method==='GET')return json(duplicateGroups({limit:q?.get('limit')})),true;
+    if(p==='/api/review/duplicates'&&req.method==='GET')return json(duplicateGroups({limit:q?.get('limit'),offset:q?.get('offset')})),true;
     if(p==='/api/review/duplicates/distinct'&&req.method==='POST')return json(markDistinct(body?.media_ids)),true;
     return false;
   }

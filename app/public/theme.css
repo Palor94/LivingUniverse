@@ -123,7 +123,7 @@ nav .nav-badge{background:var(--accent-soft);color:#ffc2d6}
 .separator{color:#5d4d68}
 
 /* ---------- Surfaces ---------- */
-.panel,.home-card,.we-section,.jr-side,.play-region,.play-unplaced,.bulk-toolbar,.iw-banner,.iw-card,.iw-need,.iw-sug,.iw-rcard,.mr-group,.qt-card,.ml-card,.rel-card,.play-message,.jr-event,.lc-layout{
+.panel,.home-card,.we-section,.play-region,.play-unplaced,.bulk-toolbar,.iw-banner,.iw-card,.iw-need,.iw-sug,.iw-rcard,.mr-group,.qt-card,.ml-card,.rel-card,.play-message,.jr-event,.lc-layout{
   background:linear-gradient(180deg,#1e1625,#19121f);
   border-color:var(--line);border-radius:var(--radius);
 }
@@ -257,7 +257,6 @@ dialog::backdrop,.ghost-wizard::backdrop{background:#0b070ed9;backdrop-filter:bl
 .jr-meeting{border-left-color:#8fc4f0}
 .jr-serious{border-left-color:#ff8a80}
 .jr-palor{border-left-color:var(--accent)}
-.jr-rewound{background:var(--accent-soft);border-radius:var(--radius)}
 .rel-card:hover{border-color:var(--line-strong)}
 .rel-photo{border-radius:var(--radius-sm);background:#2e2238}
 .rel-bar,.we-bar{background:#ffffff12}

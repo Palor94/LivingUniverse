@@ -31,6 +31,13 @@ test('story check: shape, reachability, loops, endings, adults only, men only',(
   assert.match(validateStory(young).join(' '),/felnőtt/);
   const woman=story('woman');woman.nodes.s3.text='Egy nő áll a buszmegállóban.';
   assert.match(validateStory(woman).join(' '),/csak férfiak/);
+  // A shared block must not hedge the place; quoted speech and ordinary either-ors are fine.
+  const hedge=story('hedge');hedge.nodes.s4.text='A konyhaasztalra vagy a szénára hajlít.';
+  assert.match(validateStory(hedge).join(' '),/s4: ne írj „X vagy Y” helyszínt/);
+  const named=story('named');named.nodes.s4.text='A kocsi ülésén vagy Krisz ágyán.';
+  assert.match(validateStory(named).join(' '),/helyszínt/);
+  const fine=story('fine');fine.nodes.s4.text="Lassan vagy gyorsan, felnevet vagy felnyög. 'Itt vagy a kocsiban?'";
+  assert.deepEqual(validateStory(fine),[]);
   const keys=story('keys');keys.nodes.s1.choices[1].key='C';
   assert.match(validateStory(keys).join(' '),/A, B, C, D/);
   assert.match(validateStory({...story('bad-setting'),setting:'mars'}).join(' '),/setting/);
@@ -45,7 +52,7 @@ test('travel minutes: stepping out onto the town street is short',()=>{
 test('play stories: load, road story between towns, town story inside Budapest, town plan',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-stories-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>0});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:createMockProvider(()=>({reply:'Szia!'})),worldClock:()=>new Date('2026-11-13T10:00:00'),playRandom:()=>0});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -111,7 +118,7 @@ test('play stories: load, road story between towns, town story inside Budapest, 
   assert.equal((await call('/api/play/wait',{until:'minutes',minutes:7})).status,400);
 
   // Town plan: pin positions of the town's own places only.
-  assert.deepEqual((await call('/api/play/town-layout/'+encodeURIComponent('proposal:bp'))).data,{positions:{},image:null,height:720});
+  assert.deepEqual((await call('/api/play/town-layout/'+encodeURIComponent('proposal:bp'))).data,{positions:{},image:null,night_image:null,height:720});
   assert.deepEqual((await call('/api/play/town-layout/'+encodeURIComponent('proposal:bp'),{positions:{'n-cafe':[300,200]}})).data.positions,{'n-cafe':[300,200]});
   // A pin of a place that is not on this map (moved elsewhere) is dropped quietly (2026-11-14).
   assert.deepEqual((await call('/api/play/town-layout/'+encodeURIComponent('proposal:bp'),{positions:{'n-cafe':[300,200],'n-shop':[1,1]}})).data.positions,{'n-cafe':[300,200]});
@@ -128,7 +135,7 @@ test('play stories: Grok saves its stories through the connector (trusted mode o
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-stories-mcp-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});await fs.mkdir(dataDir,{recursive:true});
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -172,7 +179,7 @@ test('play stories: Grok saves its stories through the connector (trusted mode o
 test('room exits: neighbours of a room, door places saved as fractions, only real neighbours',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-doors-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});await fs.mkdir(dataDir,{recursive:true});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -183,12 +190,14 @@ test('room exits: neighbours of a room, door places saved as fractions, only rea
   await fs.writeFile(path.join(dataDir,'location-canvas.json'),JSON.stringify({schema:1,head:'r1',approved_head:'r1',revisions:[{id:'r1',parent_id:null,kind:'approved',state:{schema:1,types:[],nodes:[
     n('t','Káloz',null,null),n('h','Ház','t',house),n('k','Konyha','h',kitchen),n('b','Fürdő','h',bath),n('p','Kocsma','t',pub)]}}]}));
   const v=(await call('/api/play/room-exits/k')).data;
-  assert.deepEqual(v.neighbours.map(x=>[x.id,x.relation]),[['b','next'],['h','back']],'the bathroom next door and back to the house; the street only through the house (2026-11-14)');
+  assert.deepEqual(v.neighbours.map(x=>[x.id,x.relation]),[['h','back']],'sharing a parent does not prove a direct bathroom door');
   const saved=(await call('/api/play/room-exits/k',{exits:{b:{x:0.7,y:0.45},h:{dir:'back'},p:{x:0.1,y:0.1}}})).data.saved;
   assert.deepEqual(saved,{b:{x:0.7,y:0.45},h:{dir:'back'}},'the pub is not a neighbour of the kitchen');
+  assert.ok((await call('/api/play/place/b')).data.physical_exits.some(e=>e.id==='k'),'a specifically marked sibling door works both ways');
   assert.deepEqual((await call('/api/play/place/k')).data.room_exits,saved);
   assert.equal((await call('/api/play/room-exits/k',{exits:{b:{x:2,y:0}}})).status,400);
   assert.deepEqual((await call('/api/play/room-exits/k',{exits:{},replace:true})).data.saved,{},'back to arrows');
+  assert.ok(!(await call('/api/play/place/b')).data.physical_exits.some(e=>e.id==='k'));
 });
 
 test('story pictures: saved through the connector or dropped in the folder, shown beside the text, heated only for adults',async t=>{
@@ -199,7 +208,7 @@ test('story pictures: saved through the connector or dropped in the folder, show
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-story-pics-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});await fs.mkdir(dataDir,{recursive:true});
   const config={enabled:true,approval_mode:'trusted',token:randomBytes(32).toString('hex'),origin:'https://fixture.example.ts.net',login:'creator@example.test',database_id:databaseIdentity(path.join(dataDir,'universe.sqlite'))};
-  const app=await createApp({root,dataDir,mcpWrites:config,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:null,playRandom:()=>0});
+  const app=await createApp({root,dataDir,mcpWrites:config,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:null,playRandom:()=>0});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;

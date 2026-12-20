@@ -6,7 +6,7 @@
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 
-export const LEAVES=['day_gte','day_lte','weekday_in','slot_in','level','thread','revealed','with','dimension','knowledge'];
+export const LEAVES=['day_gte','day_lte','weekday_in','slot_in','level','thread','revealed','with','dimension','knowledge','stage'];
 const dayNo=d=>Math.round(Date.parse(d+'T00:00:00Z')/864e5);
 
 // Validates the tree's shape; returns a Hungarian problem or null.
@@ -46,12 +46,16 @@ export function evaluate(node,state,issues=[]){
     if(typeof n.revealed==='string'){const r=state.revealed(n.revealed);if(!r)return false;
       const since=(dayNo(state.day)-dayNo(r.day))*state.slots.length+(state.slotIndex-r.slotIndex);
       return !(Number.isInteger(n.slots_since_gte)&&since<n.slots_since_gte);}
+    // Story threads (3.4, 2026-11-24): a stage reached on the live timeline (+ day parts since).
+    if(typeof n.stage==='string'){const r=state.stageReached?.(n.stage);if(r===undefined){issues.push('ismeretlen fokozat: '+n.stage);return null;}if(!r)return false;
+      if(!Number.isInteger(n.slots_since_gte))return true;
+      return (dayNo(state.day)-dayNo(r.day))*state.slots.length+(state.slotIndex-r.slotIndex)>=n.slots_since_gte;}
     issues.push('ismeretlen feltétellevél');return null;
   };
   return visit(node);
 }
 
-export function installHiddenEvents({db,one,all,run,now=()=>new Date(),slots,levelOf,palorId,dimensionOf=null,knows=null}){
+export function installHiddenEvents({db,one,all,run,now=()=>new Date(),slots,levelOf,palorId,dimensionOf=null,knows=null,stageReached=null}){
   db.exec(readFileSync(new URL('./migrations/037-hidden-events.up.sql',import.meta.url),'utf8'));
   if(!all('PRAGMA table_info(hidden_events)').some(c=>c.name==='private'))db.exec('ALTER TABLE hidden_events ADD COLUMN private INTEGER NOT NULL DEFAULT 0');
   const iso=()=>now().toISOString();
@@ -81,12 +85,15 @@ export function installHiddenEvents({db,one,all,run,now=()=>new Date(),slots,lev
     run('UPDATE hidden_events SET status=?,updated_at=? WHERE id=?',status,iso(),id);return shape(one('SELECT * FROM hidden_events WHERE id=?',id));
   }
   const revealedRec=id=>{const r=one('SELECT world_day,slot FROM hidden_event_reveals WHERE event_id=? AND rewound_at IS NULL ORDER BY created_at LIMIT 1',id);return r?{day:r.world_day,slotIndex:slotIndex(r.slot)}:null;};
+  const stateFor=(cid,{day,weekday,slot})=>({day,weekday,slot,slotIndex:slotIndex(slot),slots,partner:cid,dimensionOf,knows,stageReached,levelOf:id=>one('SELECT 1 FROM characters WHERE id=?',id)?(levelOf(id,palorId?.())??0):null,
+    threadStatus:id=>one('SELECT status FROM world_threads WHERE id=? AND rewound_at IS NULL',id)?.status||null,revealed:revealedRec});
+  // Story threads (T3) judge a stage condition with exactly the same state (true only when decided).
+  const holds=(condition,cid,ctx)=>!condition||evaluate(condition,stateFor(cid,ctx))===true;
   // The event open for this character in this day part; opens one when none opened yet this part.
   function openFor(cid,{day,weekday,slot},{open=true}={}){
     const current=one('SELECT r.*,e.title,e.brief,e.character_ids_json FROM hidden_event_reveals r JOIN hidden_events e ON e.id=r.event_id WHERE r.world_day=? AND r.slot=? AND r.rewound_at IS NULL ORDER BY r.created_at LIMIT 1',day,slot);
     if(current)return current.character_id===cid?{id:current.event_id,title:current.title,brief:current.brief,private:!!one('SELECT private FROM hidden_events WHERE id=?',current.event_id)?.private}:null;
-    const state={day,weekday,slot,slotIndex:slotIndex(slot),slots,partner:cid,dimensionOf,knows,levelOf:id=>one('SELECT 1 FROM characters WHERE id=?',id)?(levelOf(id,palorId?.())??0):null,
-      threadStatus:id=>one('SELECT status FROM world_threads WHERE id=? AND rewound_at IS NULL',id)?.status||null,revealed:revealedRec};
+    const state=stateFor(cid,{day,weekday,slot});
     const candidates=all("SELECT * FROM hidden_events WHERE status='approved' ORDER BY priority DESC,id")
       .filter(e=>!revealedRec(e.id)).filter(e=>{const ids=parse(e.character_ids_json,[]);return !ids.length||ids.includes(cid);})
       .filter(e=>evaluate(parse(e.condition_json,{}),state)===true);
@@ -97,8 +104,5 @@ export function installHiddenEvents({db,one,all,run,now=()=>new Date(),slots,lev
   // Already open for him in this day part (the narrator uses this; it never opens one).
   function currentFor(cid,{day,slot}){const r=one('SELECT e.id,e.title,e.brief,e.private FROM hidden_event_reveals r JOIN hidden_events e ON e.id=r.event_id WHERE r.world_day=? AND r.slot=? AND r.character_id=? AND r.rewound_at IS NULL LIMIT 1',day,slot,cid);return r||null;}
   function promptLine(ev){return ev?'MOST TÖRTÉNIK VELED (rejtett fordulat, csak vázlat: a saját szavaiddal, a természeted szerint hozd elő ebben a beszélgetésben, fokozatosan, ne egyszerre mindent; ne mondd, hogy ez egy esemény):\n'+ev.brief:'';}
-  function rewindAfter(time,at){const ids=all('SELECT id FROM hidden_event_reveals WHERE rewound_at IS NULL AND created_at>?',time).map(r=>r.id);
-    for(const id of ids)run('UPDATE hidden_event_reveals SET rewound_at=? WHERE id=?',at,id);return ids;}
-  function undoRewind(ids=[]){for(const id of ids)run('UPDATE hidden_event_reveals SET rewound_at=NULL WHERE id=?',id);}
-  return {list,create,setStatus,openFor,currentFor,promptLine,rewindAfter,undoRewind,evaluate};
+  return {list,create,setStatus,openFor,currentFor,promptLine,evaluate,holds};
 }

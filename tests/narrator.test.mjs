@@ -8,14 +8,71 @@ import os from 'node:os';
 import path from 'node:path';
 import {createApp} from '../app/server.mjs';
 import {createMockProvider} from '../app/world-ai.mjs';
+import {livingWorld} from './helpers/living-world.mjs';
+import {narratorInput} from '../app/public/narrator-input.js';
 
 const entry=value=>({value,interpretation:'',kind:'hypothesis',source:'teszt',visibility:'creator'});
+
+test('Hungarian description requests keep the subject open and preserve Palor’s ordinary speech and actions',()=>{
+  for(const text of ['adj leírást arról hogy milyen az ösvény','adj részletes leírást ahogy Soma közelebb lép',
+    'Kérlek, írd le a helyszínt!','Kérek egy leírást a hangokról.','Részletes leírást szeretnék róla.',
+    'Le tudnád írni, mi látszik?', 'IRJ RESZLETES LEIRAST errol','Mit látok a vízen?']){
+    assert.deepEqual(narratorInput('Várj! *megállok* * '+text+' *'),{requests:[{kind:'description',question:text}],rest:'Várj! *megállok*'});
+  }
+  for(const text of ['Adj részletes leírást a szobáról!','*körülnézek*','*leírom a címet*','*átadok neki egy leírást*','*szemügyre veszem a rendszert*']){
+    assert.deepEqual(narratorInput(text),{requests:[],rest:text});
+  }
+});
+
+test('descriptions stay out of the transcript and the following turn; explicit direction reaches the next turn even at the same clock time', async t=>{
+  const w=await livingWorld(t);
+  const chat=await w.start('in_person');
+  const stamp=w.app.db.prepare('SELECT count(*) n FROM active_play_lines WHERE conversation_id=?');
+  const before=stamp.get(chat.id).n;
+  w.control.narrator={answer:'A nád hosszú, zöld levelei látszanak.',proposed_facts:[{type:'world_event',title:'Fordulat',summary:'Felmerült egy esemény.',character_ids:[w.a.id]}]};
+  let r=await w.turn(chat,'* Adj leírást arról hogy milyen a nád. *');
+  assert.equal(r.narration.kind,'description');
+  assert.equal(r.narration_only,true);
+  assert.equal(stamp.get(chat.id).n,before);
+  assert.deepEqual((await w.call('/api/play/facts')).proposals,[]);
+  let n=w.requests.length;
+  r=await w.turn(chat,'Figyelj! *megállok* *adj részletes leírást ahogy a levelek mozognak*');
+  assert.equal(r.lines.filter(l=>l.speaker==='palor').at(-1).text,'Figyelj! *megállok*');
+  assert.equal(w.requests.length-n,2);
+  assert.match(w.requests[n].user,/Figyelj! \*megállok\*/);
+  assert.doesNotMatch(w.requests[n+1].user,/ahogy a levelek mozognak|hosszú, zöld levelei/);
+  w.control.narrator={answer:'Az ösvényen kialszik a lámpa.'};
+  await w.turn(chat,'*Rendszer! Aludjon ki a lámpa.*');
+  await w.turn(chat,'*Írd le a fényeket!*');
+  assert.ok(w.requests.at(-1).user.includes(w.control.narrator.answer));
+  await w.turn(chat,'Maradj itt!');
+  assert.ok(w.requests.at(-1).user.includes(w.control.narrator.answer));
+  await w.turn(chat,'Hallod?');
+  assert.ok(!w.requests.at(-1).user.includes(w.control.narrator.answer));
+});
+
+test('groups and phone messages use the same narrator shortcut',async t=>{
+  const w=await livingWorld(t);
+  const group=await w.call('/api/play/group-talk',{opener:true,character_ids:[w.a.id,w.b.id]});
+  const result=await w.turn(group,'*Adj leírást a társaságról.*');
+  assert.equal(result.narration.kind,'description');
+  assert.deepEqual(result.lines,group.lines);
+  assert.match(w.requests.at(-1).user,/JELEN LÉVŐ SZEREPLŐK: Teszt Aladár, Teszt Béla/);
+  w.control.narrator={answer:'A kapu kinyílik.'};
+  const mixed=await w.turn(group,'*Rendszer! Nyíljon ki a kapu.* *Írd le a kaput.* Látjátok?');
+  assert.deepEqual(mixed.narrations.map(n=>n.kind),['system','description']);
+  assert.equal(mixed.lines.filter(l=>l.speaker==='palor').at(-1).text,'Látjátok?');
+  assert.ok(w.requests.at(-1).user.includes(w.control.narrator.answer));
+  const phone=await w.start('phone','*Kérek leírást a helyszínről.*');
+  assert.equal(phone.narration_only,true);
+  assert.doesNotMatch(w.requests.at(-1).user,/ALADAR-EXPLICIT/);
+});
 
 test('narrator: answers *Rendszer!* orders from the data, explicit details in person, never on the phone',async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-narrator-')),root=path.join(base,'media'),dataDir=path.join(base,'data');
   await fs.mkdir(root,{recursive:true});
   const requests=[];
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldClock:()=>new Date('2026-11-10T19:00:00'),
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldClock:()=>new Date('2026-11-10T19:00:00'),
     worldProvider:createMockProvider(req=>{requests.push(req);return req.system.includes('Rendszere')?{answer:'Narrátori válasz.'}:{reply:'Szia.'};})});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));

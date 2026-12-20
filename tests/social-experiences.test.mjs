@@ -52,7 +52,7 @@ test('the same praise, criticism, rejection and help get different personal inte
   assert.ok(!Object.hasOwn(experienceDeltas('praise',sensitive),'attraction'));
 });
 
-test('save point persists directed dimensions and provenance, repeats once, rewind/undo and export retain evidence',async t=>{
+test('save point persists directed dimensions and provenance, repeats once, export retains evidence',async t=>{
   const w=await livingWorld(t),x=w.app.worldEngine.internals.experiences;
   w.control.reply={...w.control.reply,reply:'Vonzódom hozzád.'};
   let conv=await w.start('in_person','*Segítek elpakolni.*');
@@ -68,9 +68,7 @@ test('save point persists directed dimensions and provenance, repeats once, rewi
   assert.match(w.requests.at(-1).user,/vonzalom ≠ bizalom vagy beleegyezés/);
   const detail=await w.call('/api/play/relationship/'+w.a.id);assert.deepEqual(detail.dimensions.scores,before.scores);
   const backup=await w.call('/api/export');assert.equal(backup.social_experiences.length,3);
-  w.setNow('2026-11-12T10:20:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:05:00').toISOString()});
-  assert.deepEqual(x.state(w.a.id,w.palor.id).scores,{});
-  await w.call('/api/play/rewind/undo',{});assert.deepEqual(x.state(w.a.id,w.palor.id).scores,before.scores);
+  assert.deepEqual(x.state(w.a.id,w.palor.id).scores,before.scores);
 });
 
 test('group save point attributes a directed action only to the named recipient',async t=>{

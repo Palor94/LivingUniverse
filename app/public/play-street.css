@@ -1,0 +1,348 @@
+/* Hallmark review · Original Living Universe maps and location photography */
+/* Keep the landscape visible while the camera moves. */
+:root{--door-light:#ffd68626;--cloud-shadow:#14263730;--cloud-sun:#ffe6b412;--photo-paper:#fff7e9;--photo-shade:#080b0cf5;--photo-glass:#191a1ce8;--photo-line:#ffffff42;--photo-focus:#f4ce86;--photo-dark:#231e17;--photo-shadow:#0006;--walk-dusk:#13244485;--walk-night:#12234036}
+.map-terrain-motion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.map-terrain-motion+svg{position:relative}
+.map-photo-open,.map-photo-layer,.map-photo-zoom{position:absolute;display:flex;gap:8px;align-items:center}
+.map-photo-open{z-index:7;bottom:16px;left:50%;transform:translateX(-50%);max-width:calc(100% - 152px)}
+.map-photo-open button,.map-photo-layer button{background:var(--photo-glass);color:var(--photo-paper);border:1px solid var(--photo-line);border-radius:12px;box-shadow:0 4px 16px var(--photo-shadow)}
+.map-photo-open button,.map-photo-layer button{min-height:44px;padding:8px 16px;cursor:pointer}
+.map-photo-open button{display:flex;gap:8px;align-items:center;white-space:nowrap;min-width:0}
+.map-photo-open button[hidden],.map-photo-layer button[hidden]{display:none}
+.map-photo-open strong{overflow:hidden;text-overflow:ellipsis}
+.map-photo-open [data-nearest] span{color:var(--photo-focus)}
+:is(.map-photo-open,.map-photo-layer) button:is(:hover,:active){border-color:var(--photo-focus)}
+:is(.map-photo-open,.map-photo-layer) button:focus-visible{outline:3px solid var(--photo-focus);outline-offset:2px}
+.map-photo-layer{inset:0;z-index:20;overflow:hidden;touch-action:none;outline:none;background:var(--photo-shadow);isolation:isolate}
+.map-photo-layer.has-photo{background:var(--photo-dark);cursor:grab}
+.map-photo-layer.has-photo:active{cursor:grabbing}
+.map-photo-plane{position:absolute;left:0;top:0;pointer-events:none;transform-origin:center;will-change:transform}
+.map-photo-plane img{display:block;width:100%;height:100%;user-select:none}
+.map-photo-zoom{right:12px;top:12px}
+.map-photo-zoom button{width:44px;padding:0;font-size:22px}
+.map-photo-face{display:grid;place-items:center;width:32px;height:32px;object-fit:cover;object-position:top;border-radius:50%}
+.map-looking>svg,.map-looking .atlas-preview{pointer-events:none}
+@media(max-width:650px){
+  .map-photo-open{left:72px;right:8px;max-width:none;transform:none;justify-content:flex-end;align-items:end;flex-direction:column}
+  .map-photo-open button{max-width:100%}
+}
+.map-eye-slash{display:none}
+.map-landscape .map-eye-slash{display:block}
+.map-landscape :is([data-town-pin],[data-play-town],[data-play-region],.map-presence-layer,.lm-terrain-name,.lm-landmark,.atlas-preview,[data-map-people]){visibility:hidden!important;pointer-events:none}
+.map-photo-plane{container-type:size}
+.map-photo-plane>img{max-width:none}
+.map-photo-layer:not(.has-photo) .map-photo-zoom{display:none}
+.map-photo-open .walk-launch{background:var(--photo-focus);color:var(--photo-dark);font-weight:650}
+.walk-scene{background:var(--photo-dark)}
+.walk-nav,.walk-foot,.walk-bar,.walk-people,.walk-list,.walk-row,.walk-face{display:flex;align-items:center;gap:8px}
+.walk-nav,.walk-foot,.walk-list{position:absolute;z-index:2}
+.walk-nav{top:12px;left:12px}
+.walk-foot{bottom:16px;left:50%;transform:translateX(-50%);flex-direction:column;width:max-content;max-width:96%;pointer-events:none}
+.walk-foot button,.walk-people{pointer-events:auto}
+.walk-bar{justify-content:center;flex-wrap:wrap;background:var(--photo-glass);color:var(--photo-paper);padding:4px 8px;border-radius:12px}
+.walk-bar strong{max-width:min(44vw,400px);padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.walk-people{max-width:100%;overflow:auto}
+.walk-face{white-space:nowrap}
+.walk-list{inset:68px 0 92px;margin:auto;width:min(95%,520px);flex-direction:column;overflow:auto;padding:4px}
+.walk-list .walk-row{width:100%;text-align:left;gap:16px}
+.walk-row small{display:block;margin-top:4px;color:var(--photo-focus)}
+.walk-scene .walk-door,.walk-scene .walk-figure{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border:0;background:transparent;box-shadow:none}
+.walk-scene .walk-door{width:15%;height:19%;min-width:48px}
+.walk-scene .walk-door:is(:hover,:focus-visible){outline:2px solid var(--photo-focus);background:radial-gradient(var(--door-light),transparent)}
+.walk-scene .walk-figure{transform:translate(calc(-50% + var(--walk-parallax,0px) * var(--walk-depth,1)),-100%);padding:0;width:auto;min-height:0}
+.walk-figure img{height:100%;width:auto;max-width:none;filter:drop-shadow(3px 4px 4px var(--photo-shadow))}
+.walk-figure:before{content:"";position:absolute;bottom:-1%;left:12%;width:76%;height:5%;background:radial-gradient(ellipse,var(--photo-shadow),transparent 69%)}
+.walk-scene .map-photo-plane:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 35% 55%,var(--cloud-shadow),transparent 46%),radial-gradient(ellipse at 80% 20%,var(--cloud-sun),transparent 38%);background-size:160% 150%}
+@media(prefers-reduced-motion:no-preference){
+  .walk-scene .map-photo-plane:after{animation:walk-light 24s ease-in-out infinite alternate}
+  @keyframes walk-light{from{background-position:0 0}to{background-position:100% 85%}}
+}
+@media(max-width:520px){
+  .walk-nav,.walk-scene .map-photo-zoom{gap:4px}
+  .walk-nav button,.walk-bar button{padding:4px 8px}
+  .walk-bar{gap:4px}
+  .walk-bar strong{max-width:85vw}
+  .walk-scene .map-photo-zoom{flex-direction:column}
+}
+.walk-scene .walk-nearby{position:absolute;left:12px;top:68px;display:flex;align-items:center;gap:8px;max-width:26%;text-align:left}
+.walk-nearby span:last-child{min-width:0}
+.walk-nearby :is(small,strong){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.walk-nearby small{color:var(--photo-focus)}
+.walk-nearby .map-photo-face{flex:none}
+@media(max-width:1000px){
+  .walk-scene .walk-nearby{top:68px;bottom:auto;max-width:65%}
+}
+.walk-activity{display:block;color:var(--photo-focus);max-width:235px;overflow:hidden;text-overflow:ellipsis}
+.walk-greet{text-align:left}
+.walk-scene .walk-road{width:28%}
+.walk-figure img{filter:brightness(.94) sepia(.07) drop-shadow(2px 2px 2px var(--photo-shadow))}
+.walk-figure:before{width:95%;left:4%;height:7%;bottom:-2%;transform:skewX(-24deg)}
+@media(max-width:600px){
+  .walk-scene .walk-greet{padding:8px;min-width:0;flex:1}
+  .walk-greet .map-photo-face{display:none}
+  .walk-greet span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .walk-foot:has(.walk-greet){width:96%}
+  .walk-foot:has(.walk-greet) .walk-bar>strong{display:none}
+}
+.play:has(.walk-scene) #play-talk .play-talk{position:fixed;z-index:35;bottom:12px;right:16px;width:min(420px,calc(100% - 32px));max-height:56vh;overflow:auto}
+.play:has(.walk-scene) #play-talk .play-log{max-height:22vh}
+.play:has(.walk-scene) #play-talk .play-talk:has(.reply-panel:not([hidden])){max-height:calc(100vh - 106px);width:min(490px,calc(100% - 32px))}
+.play:has(.walk-scene) #play-talk .reply-panel:not([hidden]){flex-direction:column;gap:3px}
+.play:has(.walk-scene) #play-talk .reply-grid{grid-auto-flow:row;grid-template-columns:1fr;gap:4px}
+.play:has(.walk-scene) #play-talk .reply-grid .vn-choice{min-height:34px;padding:6px 9px}
+.play:has(.walk-scene) #play-talk .reply-tools{display:flex;flex-direction:row;justify-content:space-between}
+.play:has(.walk-scene) #play-talk .play-form textarea{min-width:140px;min-height:48px}
+
+
+/* The camera dissolves into the photo. Keep the source map visible
+   until the destination photograph is decoded. */
+.walk-scene.walk-loading{background:transparent}
+.walk-loading>button{position:absolute;top:12px;left:12px}
+@media(prefers-reduced-motion:no-preference){
+  .walk-arrive{animation:walk-arrive .53s cubic-bezier(.22,.7,.2,1)}
+  @keyframes walk-arrive{
+    from{scale:.94;opacity:0}
+    to{scale:1;opacity:1}
+  }
+}
+.walk-night .map-photo-plane>img{filter:brightness(.53) saturate(.55) contrast(1.05)}
+.walk-night .map-photo-plane:after{background:linear-gradient(var(--walk-dusk),var(--walk-night))}
+.walk-night .walk-figure img{filter:brightness(.67) saturate(.8) drop-shadow(3px 4px 4px var(--photo-shadow))}
+.walk-figure{isolation:isolate}
+.walk-places[hidden],.walk-bar:empty{display:none}
+.walk-bar{pointer-events:auto}
+.walk-foot{bottom:112px;max-height:32%;max-width:94%}
+.walk-scene:not(:has(.walk-places)) .walk-foot{bottom:12px}
+.walk-people{flex-shrink:0}
+.walk-scene,.walk-foot,.walk-people,.walk-list{touch-action:pan-x pan-y}
+.walk-scene.has-photo{touch-action:none}
+
+.play:has(.walk-scene) .play-talk-pill{top:88px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);max-width:45vw}
+@media(max-width:900px){
+  .play:has(.walk-scene) .play-talk-pill{top:4px;left:auto;right:8px;transform:none;max-width:48vw;padding:2px}
+  .play:has(.walk-scene) .play-talk-pill :is(span,img,canvas){display:none}
+  .play:has(.walk-scene) #play-talk-back{font-size:.8em;padding:4px 8px}
+}
+
+/* One caption per exit. The photo strip stays outside the actors' floor. */
+.walk-scene .walk-nav{
+  top:16px;left:16px;max-width:calc(100% - 92px);gap:12px;padding:4px 12px 4px 4px;
+  background:var(--photo-glass);color:var(--photo-paper);border-radius:14px;cursor:auto
+}
+.walk-scene .walk-back{padding:0;width:44px;flex:none;border:none;background:transparent;box-shadow:none;font-size:24px}
+.walk-heading{display:grid;min-width:0;gap:2px;line-height:1.2}
+.walk-heading small{font-size:13px;color:var(--photo-paper)}
+.walk-heading strong{font-size:19px;overflow-wrap:anywhere}
+.walk-scene .walk-nav:has(.walk-enter){padding-right:4px}
+.walk-scene .walk-enter{max-width:40vw;white-space:normal;box-shadow:none;font-weight:600}
+.walk-tools{position:absolute;right:16px;top:16px;z-index:6;color:var(--photo-paper);cursor:auto}
+.walk-tools summary{
+  display:grid;place-items:center;width:44px;height:44px;margin-left:auto;border-radius:50%;
+  background:var(--photo-glass);cursor:pointer;list-style:none;letter-spacing:2px
+}
+.walk-tools summary::-webkit-details-marker{display:none}
+.walk-menu{display:grid;gap:4px;margin-top:8px;padding:8px;max-height:60vh;overflow:auto;background:var(--photo-glass);border-radius:12px}
+.walk-menu button{border:none;box-shadow:none;text-align:left}
+.walk-menu .map-photo-zoom{position:static;flex-direction:row;justify-content:space-around}
+.walk-menu .map-photo-zoom button{text-align:center;flex:1}
+:is(.walk-scene,.vn-photo-routes,.world-places) .walk-places{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:3;
+  display:flex;align-items:stretch;gap:8px;width:max-content;max-width:calc(100% - 32px);
+  overflow-x:auto;scroll-snap-type:x proximity;touch-action:pan-x;overscroll-behavior:contain;
+  padding:4px;scrollbar-width:thin;scrollbar-color:var(--photo-paper) var(--photo-shadow)
+}
+:is(.walk-scene,.vn-photo-routes,.world-places) .walk-tile{
+  position:relative;flex:none;isolation:isolate;display:flex;align-items:flex-end;
+  width:clamp(156px,15vw,212px);min-height:76px;overflow:hidden;border-radius:10px;
+  padding:8px 12px;text-align:left;scroll-snap-align:start;background:var(--photo-dark)
+}
+.walk-tile img,.walk-tile:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.walk-tile:after{content:"";z-index:-1;background:linear-gradient(transparent 8%,var(--photo-shade))}
+.walk-caption{display:grid;gap:2px;line-height:1.2;text-shadow:0 1px 4px var(--photo-dark);overflow-wrap:anywhere}
+.walk-caption strong{font-size:15px}
+.walk-caption small{font-size:12px}
+:is(.walk-scene,.vn-photo-routes,.world-places) .walk-places.walk-expanded{
+  flex-wrap:wrap;justify-content:center;max-height:65%;overflow-y:auto;scroll-snap-type:none;
+  background:var(--photo-glass);border-radius:14px;padding:8px;touch-action:pan-y
+}
+.walk-scene .walk-mark{opacity:0;z-index:0;pointer-events:none}
+.walk-scene .walk-mark:is(:hover,.walk-show-mark){opacity:1}
+.walk-scene .walk-mark{width:44px;height:44px;min-width:44px;z-index:1001;padding:0}
+.walk-scene .walk-door:before{content:"";position:absolute;top:50%;left:50%;width:11px;height:11px;transform:translate(-50%,-50%);border:2px solid var(--photo-paper);border-radius:50%;background:var(--photo-focus);box-shadow:0 0 0 5px var(--photo-shadow),0 2px 8px var(--photo-dark)}
+.walk-name{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:min(210px,48vw);padding:4px 8px;border:1px solid var(--photo-line);border-radius:8px;color:var(--photo-paper);background:var(--photo-glass);box-shadow:0 2px 8px var(--photo-shadow);font-size:14px;font-weight:600;line-height:1.25;text-align:center}
+.walk-door .walk-name{bottom:calc(50% + 14px)}
+.walk-figure .walk-name{bottom:calc(100% + 4px);border-color:var(--photo-focus)}
+.walk-scene button:is(:hover,:focus-visible)>.walk-name{color:var(--photo-dark);background:var(--photo-focus)}
+.walk-scene[aria-busy=true]:after{content:"Betöltés…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--photo-glass);color:var(--photo-paper);padding:8px 16px;border-radius:10px;pointer-events:none;animation:walk-wait .28s step-end}
+@keyframes walk-wait{from{opacity:0}to{opacity:1}}
+@media(max-width:650px){
+  .walk-scene .walk-nav{top:8px;left:8px;max-width:calc(100% - 68px);gap:4px}
+  .walk-tools{top:8px;right:8px}
+  .walk-heading small{font-size:11px}
+  .walk-heading strong{font-size:15px}
+  .walk-scene .walk-enter{max-width:34vw;font-size:12px;padding:4px 8px}
+  :is(.walk-scene,.vn-photo-routes,.world-places) .walk-places{bottom:4px;max-width:calc(100% - 8px);gap:4px}
+  :is(.walk-scene,.vn-photo-routes,.world-places) .walk-tile{width:clamp(100px,30vw,148px);min-height:64px;padding:4px 8px}
+  .walk-caption strong,.walk-name{font-size:13px}
+  .walk-foot{bottom:88px}
+}
+.walk-note{padding:8px 12px;background:var(--photo-glass);color:var(--photo-paper);border-radius:10px;max-width:min(540px,90vw)}
+.walk-scene.walk-outgoing[aria-busy=true]:after{display:none}
+.walk-outgoing>:not(.map-photo-plane),.walk-outgoing .walk-door,.walk-outgoing .walk-name{visibility:hidden}
+
+.walk-context .map-photo-plane>img{filter:blur(12px) brightness(.55);scale:1.06}
+
+/* Actor layout. The portrait remains the action when the cutout is absent
+   or has moved out of the visible part of the photograph. */
+.walk-scene .walk-face[hidden],.walk-people:not(:has(.walk-face:not([hidden]),button:not(.walk-face))){display:none}
+.walk-scene .walk-figure{min-width:0;max-width:none}
+.walk-scene .walk-figure>.walk-name{pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.walk-scene .walk-people .walk-face:not([hidden]){flex:none}
+@media(max-width:650px){
+  .walk-scene .walk-people .walk-face .map-photo-face{display:grid}
+  .walk-scene .walk-figure>.walk-name{max-width:min(112px,31vw)}
+}
+
+.walk-scene>.walk-people{position:absolute;z-index:2;top:72px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x}
+.walk-scene>.walk-people .walk-face{min-height:44px;padding:4px 12px}
+
+@media(min-width:900px){
+  .lu-map-wrap>.map-photo-open{display:none}
+}
+
+/* 2026-12-07: Keep the ground clear until the player asks for other routes. */
+.walk-scene.walk-direct .walk-places[hidden]{display:none}
+.walk-scene.walk-direct .walk-toggle,.walk-scene .walk-retrace{
+  position:absolute;right:16px;bottom:16px;z-index:5;padding:8px 16px
+}
+.walk-scene .walk-retrace{right:auto;left:16px}
+.walk-scene.walk-direct .walk-places.walk-expanded{
+  bottom:72px;width:min(760px,90%);display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(164px,1fr));overflow-x:hidden
+}
+.walk-scene.walk-direct .walk-places .walk-tile{width:100%;min-height:88px}
+.walk-scene .walk-mark.walk-visible{
+  opacity:1;pointer-events:auto;width:44px;height:44px;z-index:1001
+}
+.walk-scene .walk-step{z-index:1001;width:14%;height:17%}
+.walk-scene .walk-step:before{
+  width:16px;height:16px;border:solid var(--photo-paper);border-width:4px 4px 0 0;
+  border-radius:2px;background:transparent;box-shadow:none;filter:drop-shadow(0 2px 3px var(--photo-dark));
+  transform:translate(-50%,-24%) rotate(-45deg)
+}
+.walk-scene .walk-step .walk-name{bottom:calc(50% + 16px)}
+.walk-scene.walk-direct .walk-foot{bottom:12px}
+@media(max-width:899px){
+  .walk-scene:has(.walk-places) .walk-retrace{bottom:104px}
+}
+
+/* 2026-12-07: Map bearings sit at the edge, separate from doors in the photograph. */
+.walk-side{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:4;display:grid;gap:8px;
+  grid-template-columns:minmax(0,1fr);width:min(20%,240px);max-height:55%;overflow:auto;scrollbar-width:thin;
+  pointer-events:none;overscroll-behavior:contain
+}
+@media(min-width:900px){
+  .walk-interior .walk-side{top:auto;bottom:12%;transform:none;max-height:32%}
+}
+.walk-side.west{left:12px;justify-items:start}
+.walk-side.east{right:12px;justify-items:end}
+.walk-side .walk-edge{
+  display:flex;align-items:center;gap:8px;width:fit-content;min-width:0;max-width:100%;box-sizing:border-box;padding:4px 8px;
+  text-align:left;font-size:14px;line-height:1.2;pointer-events:auto
+}
+.walk-side.east .walk-edge{flex-direction:row-reverse;text-align:right}
+.walk-edge b{font-size:20px;color:var(--photo-focus)}
+.walk-edge img{width:48px;height:36px;object-fit:cover;border-radius:6px}
+.walk-scene .walk-edge span{font:inherit;width:auto;min-width:0;overflow-wrap:break-word;white-space:normal;color:var(--photo-paper)}
+.walk-outside{
+  position:absolute;bottom:16px;left:16px;z-index:5;color:var(--photo-paper);
+  background:var(--photo-glass);border-radius:12px;cursor:pointer
+}
+.walk-outside summary{padding:12px 16px;list-style:none}
+.walk-outside button{display:block;width:100%;text-align:left}
+.walk-scene .walk-entrance{width:12%;height:18%}
+.walk-glide{position:absolute;inset:0;overflow:hidden;z-index:24;pointer-events:auto}
+.walk-glide img{display:block;max-width:none;transform-origin:0 0;will-change:transform}
+.walk-outgoing .walk-side,.walk-outgoing .walk-outside{visibility:hidden}
+@media(max-width:899px){
+  .walk-side{width:30%;max-width:30%}
+  .walk-side img{display:none}
+  .walk-side .walk-edge{width:100%;font-size:12px;padding:4px;gap:4px}
+  .walk-outside{bottom:104px}
+}
+
+.walk-depth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.walk-night .walk-depth{filter:brightness(.53) sepia(.07) saturate(.55)}
+.walk-edge small{display:block;font-size:12px;color:var(--photo-focus)}
+/* 2026-12-07: The street fills the same viewport as the original photographs. */
+.roam-view{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline:none}
+.roam-view:active{cursor:grabbing}
+.roam-scene .roam-guide,.roam-scene .roam-pin,.roam-hint{position:absolute;z-index:1}
+.roam-scene .roam-guide{bottom:22px;left:50%;transform:translateX(-50%);padding:12px 20px}
+.roam-scene .roam-pin{
+  transform:translate(-50%,-100%);min-height:32px;padding:4px 12px;
+  font-size:14px;line-height:1.3;border-radius:9px;color:var(--photo-paper);
+  background:var(--photo-glass);border:1px solid var(--photo-line)
+}
+.roam-scene .roam-pin:not(.roam-person)::after{
+  content:"";position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);
+  width:9px;height:9px;border-radius:50%;background:var(--photo-focus);border:2px solid var(--photo-paper);
+  box-shadow:0 1px 4px var(--photo-dark)
+}
+.roam-scene .roam-pin:hover,.roam-scene .roam-pin:focus-visible{color:var(--photo-dark);background:var(--photo-focus)}
+.roam-hint{bottom:86px;left:50%;transform:translateX(-50%);font-size:14px;background:var(--photo-glass);color:var(--photo-paper);padding:8px 12px;border-radius:8px;pointer-events:none}
+.roam-help .walk-menu{width:min(300px,65vw);line-height:1.5}
+.roam-help p{margin:4px 8px}
+.walk-visitors{display:grid;gap:4px;max-height:30vh;overflow-y:auto}
+.walk-visitors button{white-space:normal;text-align:left}
+.roam-scene [hidden],.world-local .world-stroll[hidden]{display:none}
+
+.walk-loading>.roam-loading-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.84;pointer-events:none}
+
+/* Laptop only. A preview can be closed from any depth. Keep the warm
+   primary action for an actual trip, including the first leg of a route. */
+.walk-neighborhood{container:street-photo / inline-size}
+.walk-neighborhood .walk-nav{gap:8px;padding-right:4px;box-sizing:border-box}
+.walk-neighborhood .walk-back{
+  width:auto;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap;
+  border:1px solid var(--photo-line);border-radius:10px
+}
+.walk-neighborhood .walk-heading{padding:0 6px}
+.walk-neighborhood .walk-heading strong{font-size:17px}
+.walk-neighborhood .walk-heading :is(small,strong),.walk-neighborhood .walk-enter{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.walk-neighborhood .walk-enter{min-width:88px;box-sizing:border-box;font-size:14px}
+.walk-neighborhood .walk-enter[data-intent=travel]{
+  color:var(--photo-dark);background:var(--photo-focus)
+}
+.walk-neighborhood :is(.walk-door,.walk-edge)[data-intent] span::before{
+  display:block;font-size:11px;line-height:1.3;font-weight:500;content:"Előnézet"
+}
+.walk-neighborhood :is(.walk-door,.walk-edge)[data-intent=travel] span::before{content:"Indulás"}
+.walk-neighborhood :is(.walk-door,.walk-edge)[data-intent=resume] span::before{content:"Itt vagy"}
+.walk-neighborhood :is(.walk-door,.walk-edge)[data-intent=travel] span,
+.walk-neighborhood .walk-tile[data-trip]{border-color:var(--photo-focus)}
+.walk-neighborhood .walk-tile[data-trip] .walk-caption::before{content:"Indulás";font-size:12px;color:var(--photo-focus)}
+@container street-photo (max-width:760px){
+  .walk-neighborhood .walk-nav{gap:4px}
+  .walk-neighborhood .walk-nav button{padding-inline:8px;font-size:13px}
+  .walk-neighborhood .walk-enter{min-width:68px}
+}
+/* Keep bearings below the pictured entrances and above the two route menus.
+   The remaining photo width changes when the neighborhood panel opens. */
+.play.has-neighborhood .walk-neighborhood .walk-side{
+  top:auto;bottom:72px;transform:none;max-height:30%;width:min(24%,220px)
+}
+.play.has-neighborhood .walk-neighborhood .walk-edge img{display:none}
+.walk-neighborhood .walk-edge span{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+@container street-photo (max-width:980px){
+  .walk-neighborhood .walk-side{
+    top:auto;bottom:72px;transform:none;max-height:30%;width:clamp(128px,24%,200px)
+  }
+  .walk-neighborhood .walk-edge img{display:none}
+}
+.walk-neighborhood:has(.walk-expanded,.walk-outside[open]) .walk-side{visibility:hidden}

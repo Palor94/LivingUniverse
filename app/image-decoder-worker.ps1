@@ -3,7 +3,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Drawing
 function Convert-LuImage($request) {
-    $bytes = if ($request.src) { [IO.File]::ReadAllBytes($request.src) } else { [Convert]::FromBase64String($request.data) }
+    # Assign inside the branch. Returning a byte array through the PowerShell
+    # pipeline boxes each byte before MemoryStream converts it back.
+    if ($request.src) { $bytes = [IO.File]::ReadAllBytes($request.src) }
+    else { $bytes = [Convert]::FromBase64String($request.data) }
     $stream = [IO.MemoryStream]::new($bytes, $false)
     $image = [Drawing.Image]::FromStream($stream, $false, $true)
     try {

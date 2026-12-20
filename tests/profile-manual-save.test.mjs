@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createApp} from '../app/server.mjs';
 
 test('A15 manual profile save is atomic with legacy mirrors, preserves hypothesis/canon and rejects stale edits',async t=>{
-  const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-manual-profile-')),app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),mobile:null,mcpWrites:null,grokConfig:null});
+  const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-manual-profile-')),app=await createApp({root:path.join(base,'media'),dataDir:path.join(base,'data'),privateAccess:null,mcpWrites:null,grokConfig:null});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
   const c=(await call('/api/characters',{name:'Teszt Ádám',gender:'férfi'})).data,route='/api/characters/'+c.id+'/ghost';

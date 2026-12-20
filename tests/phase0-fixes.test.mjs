@@ -18,7 +18,7 @@ async function world({respond,clock}){
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'lu-phase0-')),root=path.join(base,'media'),dataDir=path.join(base,'data');await fs.mkdir(root,{recursive:true});
   // The provider can be swapped per test step (mock, slow, cut short, timed out).
   const provider={name:'mock',model:'mock',impl:createMockProvider(respond),complete(r){return this.impl.complete(r);}};
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:clock});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:clock});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
   const call=async(route,body)=>{const r=await fetch(origin+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json().catch(()=>null)};};
@@ -84,8 +84,12 @@ test('an answer cut at the token limit keeps its reply; a timed-out call counts 
   const w=await world({respond:()=>reply,clock:()=>new Date('2026-11-11T10:00:00')});
   try{
     w.provider.name='test';
-    w.provider.impl={complete:async r=>{assert.equal(r.maxTokens,700);return {text:'{"reply":"Szia, Palor, rég lát','usage':{input:100,cached:0,output:700},finish:'length'};}};
+    const calls=[];
+    w.provider.impl={complete:async r=>{calls.push(r);return {text:'{"reply":"Szia, Palor, rég lát','usage':{input:100,cached:0,output:r.maxTokens},finish:'length'};}};
     const cut=await w.call('/api/play/talk',{character_id:w.a.id,channel:'in_person',text:'Szia!'});
+    // 2026-12-07: Check the ordinary reply and the separate suggestions call independently.
+    assert.deepEqual(calls.map(r=>r.maxTokens),[860,420]);
+    assert.doesNotMatch(calls[0].system+calls[0].user,/"intimacy_arc"/);
     assert.equal(cut.status,200);assert.equal(cut.data.lines.at(-1).text,'Szia, Palor, rég lát');assert.deepEqual(cut.data.choices,[]);
     const before=w.app.db.prepare('SELECT cost_usd FROM world_usage').get().cost_usd;
     w.provider.impl={complete:async()=>{throw Object.assign(new Error('timeout'),{code:'AI_UNCERTAIN'});}};
@@ -148,4 +152,16 @@ test('without an explicit folder the live desktop catalogue is chosen over the o
   assert.equal(resolveDataDir({LIVING_UNIVERSE_DATA:'D:\\data'},()=>true),'D:\\data');
   assert.equal(resolveDataDir({LOCALAPPDATA:base},f=>f===path.join(base,'LivingUniverse','desktop-catalogue','universe.sqlite')),path.join(base,'LivingUniverse','desktop-catalogue'));
   assert.equal(resolveDataDir({LOCALAPPDATA:base},()=>false),path.join(base,'LivingUniverse'),'a fresh install keeps the old default');
+});
+
+// 2026-12-07: Keep the extra reply budget when the prompt includes the tracker.
+test('a tracked conversation reserves space for the requested scene state',async()=>{
+  const calls=[];
+  const w=await world({respond:r=>{calls.push(r);return reply;},clock:()=>new Date('2026-11-11T10:00:00')});
+  try{
+    const turn=await w.call('/api/play/talk',{character_id:w.a.id,channel:'in_person',text:'Szia!',intimate:true});
+    assert.equal(turn.status,200);
+    assert.match(calls[0].system+calls[0].user,/"intimacy_arc"/);
+    assert.equal(calls[0].maxTokens,1160);
+  }finally{await w.close();}
 });

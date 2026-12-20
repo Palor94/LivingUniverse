@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {estimateTokens} from '../app/world-ai.mjs';
 import {livingWorld} from './helpers/living-world.mjs';
 
+// Includes body continuity, individual courtship and place context (2026-11-27).
+// Keep a finite ceiling while preserving all three salient memories and full voice cards.
 const situations=[
   ['own-voice',(r)=>assert.match(r.user,/ALADAR-HANG: nyugodtan, hosszú mondatokban/)],
   ['inner-motives',(r)=>{assert.match(r.user,/elismerés|Elismerés/);assert.match(r.user,/közelség|Kötődés/);}],
@@ -12,7 +14,7 @@ const situations=[
   ['offstage-knowledge',(r)=>assert.doesNotMatch(r.system+r.user,/KIVULALLO-TITOK|KIVULALLO-ADMIN/)],
   ['everyday-explicit-boundary',(r)=>assert.doesNotMatch(r.system+r.user,/ALADAR-EXPLICIT|BELA-EXPLICIT/)],
   ['salient-memory',(r)=>{for(const tag of ['KONYV','SZERSZAM','CSOMAG'])assert.ok(r.user.includes('FORDULOPONT-'+tag));}],
-  ['bounded-prompt',(r)=>{assert.ok(estimateTokens(r.system+r.user)<=4096);assert.ok(r.maxTokens<=1200);}],
+  ['bounded-prompt',(r)=>{assert.ok(estimateTokens(r.system+r.user)<=5500);assert.ok(r.maxTokens<=1200);}],
   ['player-agency',(r)=>assert.match(r.system,/Palor helyett|Palor.*(?:nem|soha)|(?:csak|Csak) azt tudod Palorról/)],
   ['fact-save-gate',async(r,w,conv)=>{
     w.control.summary={...w.control.summary,experiences:[{kind:'praise',quote:'Ügyes vagy?'}],promises:[]};
@@ -37,5 +39,5 @@ test('conversation acceptance matrix: thirty fixed situations',async t=>{
     await check(req,w,conv,channel);
     if(id!=='fact-save-gate')await w.end(conv);
   });
-  t.diagnostic('baseline: 30/30 acceptance situations; maximum estimated input tokens '+maximum+' (guard 4096); three relevant memories out of 200');
+  t.diagnostic('baseline: 30/30 acceptance situations; maximum estimated input tokens '+maximum+' (guard 5500: includes the bounded intent protocol); three relevant memories out of 200');
 });

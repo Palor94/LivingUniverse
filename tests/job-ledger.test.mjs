@@ -5,6 +5,26 @@ import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createJobLedger,outagesFrom,costAlert} from '../app/job-ledger.mjs';
+import {installSystemStatus} from '../app/system-status.mjs';
+
+test('real status and ledger agree, legacy unknown samples are not outages',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-status-ledger-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const old='2026-11-12T11:00:00Z';let now=Date.parse(old)+60000,state='Running';
+  await fs.mkdir(path.join(dir,'logs'));
+  await fs.writeFile(path.join(dir,'logs','connectivity.log'),JSON.stringify({what:'tailscale',state:'unknown',at:old,ok:false})+'\n');
+  const status=installSystemStatus({projectRoot:dir,platform:'linux',probe:async()=>true,tunnelRunning:async()=>({connected:true}),
+    tailscale:async()=>({installed:true,state}),now:()=>now});
+  const jobs=createJobLedger({dataDir:dir,systemStatus:status,now:()=>now});t.after(()=>jobs.close());
+  await jobs.sample();
+  assert.equal(jobs.view().connectivity.unverified_since,old);
+  assert.equal(jobs.view().connectivity.current.tailscale,'Running');
+  assert.equal(jobs.checks().some(c=>c.id==='outage'),false);
+  state='Stopped';await jobs.sample();now+=60000;state=null;await jobs.sample();
+  assert.equal(jobs.view().connectivity.current.tailscale,'unknown');
+  now+=60000;state='Running';await jobs.sample();
+  assert.deepEqual(jobs.view().connectivity.outages.map(x=>[x.what,x.minutes]),[['tailscale',2]]);
+});
 
 test('jobs, busy stretches, stuck rounds and connectivity changes are recorded',async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-jobs-'));

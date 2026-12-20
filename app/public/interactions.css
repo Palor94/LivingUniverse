@@ -9,3 +9,46 @@
 .lu-notification.error{border-color:var(--danger,#e9afa4)}.lu-notification>span{flex:1;white-space:pre-wrap}.lu-notification .toast-close{flex:0 0 auto;color:inherit}
 @media(max-width:600px){.lu-notification{flex-wrap:wrap}.lu-notification>span{flex-basis:200px}.lu-modal{padding:20px}}
 .asset-generation-dialog{width:min(920px,calc(100vw - 28px))}.asset-generation-dialog .form-grid{display:grid;gap:16px}.asset-generation-dialog .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.asset-variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.asset-variants article{display:grid;gap:10px}.asset-variants img{width:100%;max-height:350px;object-fit:contain}.asset-generation-dialog .generation-ack{display:flex;gap:12px;align-items:center;margin:16px 0}.asset-generation-dialog .generation-ack input{flex:0 0 20px}.asset-generation-dialog [data-asset-history]{display:grid;gap:8px;margin-top:20px}
+/* Keep the order status away from the editor and its send button. */
+[data-picture-tray]{
+  position:fixed;inset:88px 16px auto auto;z-index:9800;display:grid;gap:8px;
+  width:min(278px,calc(100vw - 32px));max-height:32dvh;overflow:auto;
+  overscroll-behavior:contain;pointer-events:none;filter:drop-shadow(0 6px 12px #0006)
+}
+.picture-mini{
+  display:flex;align-items:center;min-width:0;pointer-events:auto;
+  background:var(--panel,#211828);border:1px solid var(--line,#49364f);
+  color:var(--text,#eeeae4);border-radius:14px
+}
+.picture-mini button{font:inherit;background:transparent;color:inherit;cursor:pointer;padding:12px;border:0;border-radius:12px}
+.picture-mini button:hover{background:#ffffff0b}
+.picture-mini button:focus-visible{outline:2px solid var(--accent,#d2b183);outline-offset:-3px}
+.picture-mini .picture-mini-open{min-width:0;flex:1;display:grid;gap:4px;text-align:left;font-size:13px;line-height:1.35}
+.picture-mini-open span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#b4a3ba)}
+.picture-mini-open progress{width:100%;height:6px;accent-color:var(--accent,#d2b183)}
+.picture-mini [hidden],.asset-generation-dialog [data-mini][hidden]{display:none}
+.picture-frame{max-width:100%;max-height:32vh}.picture-video{max-width:100%}
+.asset-generation-dialog .picture-compare>div{min-width:0;padding:9px;border-radius:12px;border:1px solid var(--line,#49364f);background:var(--panel,#211828)}
+.asset-generation-dialog .picture-compare .generation-pick img{display:block;height:clamp(128px,28vh,295px);border-radius:8px}
+.asset-generation-dialog .picture-compare .picture-face-best{border-color:var(--accent,#d2b183);box-shadow:inset 0 0 0 1px var(--accent,#d2b183)}
+/* Keep the third variant next to the other faces at laptop width. */
+@media (min-width:1000px){
+  .asset-generation-dialog:has(.picture-compare>div:nth-child(3):last-child){width:min(1210px,calc(100vw - 44px))}
+  .asset-generation-dialog .picture-compare:has(>div:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.asset-generation-dialog .picture-compare>div{display:flex;flex-direction:column}
+.asset-generation-dialog .picture-compare .picture-faces{flex:1;align-content:start}
+.asset-generation-dialog .picture-compare button.primary{align-self:start;max-width:100%;white-space:normal}
+.picture-face-help{font-size:14px;color:var(--muted,#b4a3ba);margin:10px 0}
+.picture-faces{display:grid;gap:4px;padding:8px 0 10px;text-align:left;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.picture-face-title,.picture-face-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px}
+.picture-face-title{font-size:14px;margin-bottom:3px}
+.picture-face-title span{color:var(--accent,#d2b183);font-weight:600}
+.picture-face-row span{color:var(--muted,#b4a3ba)}
+.picture-face-row[data-face=likely] span{color:#8fd9b6}
+.picture-face-row[data-face=unlikely] span{color:#ffb29c}
+.picture-compare button:focus-visible{outline:2px solid var(--accent,#d2b183);outline-offset:2px}
+.picture-face-guidance{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;font-size:14px;line-height:1.45;color:var(--muted,#b4a3ba)}
+.picture-face-guidance b{color:var(--text,#eeeae4)}
+.picture-face-guidance span+span{flex-basis:100%}
+section:has([data-alternative]:checked)>.picture-face-guidance{display:none}

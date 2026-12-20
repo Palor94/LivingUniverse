@@ -33,14 +33,11 @@ test('uncertain narrative call cannot be retried or resumed with another key',as
   assert.equal(n.view(s.run_id).turns[0].status,'uncertain');
 });
 
-test('narrative rewind restores an earlier version and undo restores the finished scene',async t=>{
+test('finished narrative keeps both turns',async t=>{
   const w=await livingWorld(t);await w.call('/api/play/settings',{story_mode:'narrative'});await w.call('/api/play/stories/import',{stories:[source('rewind-story')]});const s=await w.call('/api/play/stories/rewind-story/play',{}),n=w.app.worldEngine.internals.narrative;
   w.control.narrative={narration:'Első lépés.',options:[]};w.setNow('2026-11-12T10:10:00');await n.turn(s.run_id,{text:'Első.',expected_version:1,request_key:'rewind-first'});
   w.setNow('2026-11-12T10:20:00');await n.turn(s.run_id,{text:'Második.',expected_version:2,request_key:'rewind-second'});n.finish(s.run_id,3);
-  w.setNow('2026-11-12T11:00:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});
-  assert.equal(n.view(s.run_id).version,2);assert.equal(n.view(s.run_id).status,'open');assert.equal(n.view(s.run_id).turns.length,1);
-  assert.ok(!(await w.call('/api/play/story-runs')).runs.some(r=>r.id===s.run_id));
-  await w.call('/api/play/rewind/undo',{});assert.equal(n.view(s.run_id).version,4);assert.equal(n.view(s.run_id).status,'finished');assert.equal(n.view(s.run_id).turns.length,2);
+  assert.equal(n.view(s.run_id).version,4);assert.equal(n.view(s.run_id).status,'finished');assert.equal(n.view(s.run_id).turns.length,2);
 });
 
 test('written A–D story by default; a free answer continues it as a free-text scene (owner, 2026-11-22)',async t=>{

@@ -20,8 +20,9 @@ export const videoFrameLevelSql=mediaId=>`(SELECT CASE max(CASE f.level ${LEVELS
 // evidence names a bare chest or bare torso counts as shirtless. Only upward: a nude or explicit
 // result stays nude or explicit. The stored analysis is not rewritten; the owner's own label wins.
 const BARE=['bare chest','bare-chest','bare torso','bare-torso'];
-export const isBareTorso=evidence=>{const e=String(evidence||'').toLowerCase();return BARE.some(w=>e.includes(w));};
+const NEGATED_BARE=BARE.flatMap(w=>['no '+w,'not a '+w,'without a '+w,w+' is not visible',w+' is not shown']);
+export const isBareTorso=evidence=>{const e=String(evidence||'').toLowerCase();return BARE.some(w=>e.includes(w))&&!NEGATED_BARE.some(w=>e.includes(w));};
 export const aiLevelOf=content=>content?.level==='non_intimate'&&isBareTorso(content.evidence)?'shirtless':content?.level;
 // The same rule in SQL, for a raw_json column (e.g. aiLevelSql('s.raw_json')).
 export const aiLevelSql=raw=>{const lvl=`json_extract(${raw},'$.world_details.content.level')`,ev=`lower(coalesce(json_extract(${raw},'$.world_details.content.evidence'),''))`;
-  return `(CASE WHEN ${lvl}='non_intimate' AND (${BARE.map(w=>`${ev} LIKE '%${w}%'`).join(' OR ')}) THEN 'shirtless' ELSE ${lvl} END)`;};
+  return `(CASE WHEN ${lvl}='non_intimate' AND (${BARE.map(w=>`${ev} LIKE '%${w}%'`).join(' OR ')}) AND NOT (${NEGATED_BARE.map(w=>`${ev} LIKE '%${w}%'`).join(' OR ')}) THEN 'shirtless' ELSE ${lvl} END)`;};

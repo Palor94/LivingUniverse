@@ -19,12 +19,12 @@ function box(type,data){const b=Buffer.alloc(data.length+12);b.writeUInt32BE(dat
 function png(w,h){const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8;header[9]=6;const pixels=randomBytes((w*4+1)*h);for(let y=0;y<h;y++)pixels[y*(w*4+1)]=0;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),box('IHDR',header),box('IDAT',deflateSync(pixels,{level:0})),box('IEND',Buffer.alloc(0))]);}
 async function fixture(){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-originals-')),root=path.join(dir,'media'),dataDir=path.join(dir,'data');await fs.mkdir(root);
- const mobile={enabled:true,origin:'https://fixture.example.ts.net',login:'fixture@example.test'};
- const app=await createApp({root,dataDir,mobile,mobileAvailability:async()=> 'local'});await new Promise(r=>app.mobileServer.listen(0,'127.0.0.1',r));
+ const privateAccess={enabled:true,origin:'https://fixture.example.ts.net',login:'fixture@example.test'};
+ const app=await createApp({root,dataDir,privateAccess,previewAvailability:async()=> 'local'});await new Promise(r=>app.privateServer.listen(0,'127.0.0.1',r));
  const database=path.join(dataDir,'universe.sqlite'),reader=await createCatalogue({database,mediaRoot:root,availability:async()=> 'local'}),cid=randomUUID(),other=randomUUID();
  for(const id of [cid,other])app.db.prepare('INSERT INTO characters(id,name,created_at) VALUES(?,?,?)').run(id,'Disposable original-image fixture','2026-10-29');
  async function add(bytes,name){const id=randomUUID();await fs.writeFile(path.join(root,name),bytes);const s=await fs.stat(path.join(root,name));app.db.prepare('INSERT INTO media VALUES(?,?,?,?,?,?,?)').run(id,name,'','image',s.size,s.mtime.toISOString(),'2026-10-29');return id;}
- return {dir,root,dataDir,app,reader,cid,other,add,mobile,base:'http://127.0.0.1:'+app.mobileServer.address().port,close:async()=>{reader.close();await app.close();assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));await fs.rm(dir,{recursive:true,force:true});}};
+ return {dir,root,dataDir,app,reader,cid,other,add,privateAccess,base:'http://127.0.0.1:'+app.privateServer.address().port,close:async()=>{reader.close();await app.close();assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));await fs.rm(dir,{recursive:true,force:true});}};
 }
 
 test('PNG and JPEG originals survive stdio and OAuth HTTP byte-for-byte, without duplicate widget pixels',async()=>{
@@ -38,13 +38,13 @@ test('PNG and JPEG originals survive stdio and OAuth HTTP byte-for-byte, without
   const running=serve({catalogue:f.reader,input,output});input.end(JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{}})+'\n'+JSON.stringify(request)+'\n');await running;
   const response=JSON.parse(wire.trim().split('\n')[1]);assert.equal(response.result.isError,false);assert.deepEqual(Buffer.from(response.result.content[1].data,'base64'),bytes);assert.equal(response.result.content[1].mimeType,'image/png');assert.equal(response.result._meta.referencePreview.data,undefined);assert(wire.length<MAX_MCP_RESPONSE_BYTES);assert(wire.length>2*1024*1024);
   assert.deepEqual(response.result.structuredContent.image_info,{representation:'original',mime_type:'image/png',width:1024,height:1024,size_bytes:bytes.length,sha256:sha,delivery:'inline',approved_original_fingerprint_verified:true});
-  const config={public_origin:'https://gateway.example',private_origin:f.mobile.origin,control_token:randomBytes(32).toString('hex'),state_file:path.join(f.dir,'oauth.json')};
+  const config={public_origin:'https://gateway.example',private_origin:f.privateAccess.origin,control_token:randomBytes(32).toString('hex'),state_file:path.join(f.dir,'oauth.json')};
   const dispatcher=createDispatcher({catalogue:f.reader});gateway=createGateway({config,dispatch:dispatcher});await new Promise(r=>gateway.server.listen(0,'127.0.0.1',r));
   // A genuine OAuth-issued token; full private browser approval is covered by
   // grok-gateway.test. This independently tests large authenticated HTTP output.
   const auth=gateway.authorization,client=auth.register({redirect_uris:['https://grok.com/original-test']});const verifier=randomBytes(32).toString('base64url');
   const {createHash}=await import('node:crypto');const challenge=createHash('sha256').update(verifier).digest('base64url');
-  const begun=auth.authorize({client_id:client.client_id,redirect_uri:client.redirect_uris[0],response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state:'fixture-original-state'}),id=begun.location.split('/').at(-1);auth.decide(id,'approve',f.mobile.login);const back=auth.continueFlow(id,begun.cookie.split(';')[0]);const code=new URL(back.location).searchParams.get('code');const token=auth.token({grant_type:'authorization_code',client_id:client.client_id,redirect_uri:client.redirect_uris[0],code_verifier:verifier,code});
+  const begun=auth.authorize({client_id:client.client_id,redirect_uri:client.redirect_uris[0],response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state:'fixture-original-state'}),id=begun.location.split('/').at(-1);auth.decide(id,'approve',f.privateAccess.login);const back=auth.continueFlow(id,begun.cookie.split(';')[0]);const code=new URL(back.location).searchParams.get('code');const token=auth.token({grant_type:'authorization_code',client_id:client.client_id,redirect_uri:client.redirect_uris[0],code_verifier:verifier,code});
   const base='http://127.0.0.1:'+gateway.server.address().port;
   assert.equal((await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)})).status,401);
   const raw=await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token.access_token},body:JSON.stringify(request)});assert.equal(raw.status,200);const http=await raw.json();assert.deepEqual(Buffer.from(http.result.content[1].data,'base64'),bytes);assert.equal(http.result.structuredContent.image_info.sha256,sha);
@@ -74,7 +74,7 @@ test('large original uses resumable verified read chunks; changed, hidden, inval
 test('private image downloads deliver full originals with exact MIME and require the existing identity',async()=>{
  const f=await fixture();try{
   const bytes=png(1300,1300),mid=await f.add(bytes,'download.png'),sha=digest(bytes);assert(bytes.length>MAX_INLINE_IMAGE_BYTES);const revision=randomUUID();f.app.db.prepare('INSERT INTO canon VALUES(?,?,?,?,?,?,?)').run(revision,f.cid,null,'',JSON.stringify([{media_id:mid,role:'general',sha256:sha}]),'Fixture','2026-10-29');
-  const headers={'Tailscale-User-Login':f.mobile.login};
+  const headers={'Tailscale-User-Login':f.privateAccess.login};
   for(const route of ['/media-original/'+mid,'/approved-preview/'+f.cid+'/'+mid]){
    assert.equal((await fetch(f.base+route)).status,403);
    assert.equal((await fetch(f.base+route,{headers:{...headers,Origin:'https://evil.example'}})).status,403);

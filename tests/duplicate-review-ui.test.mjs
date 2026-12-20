@@ -51,11 +51,9 @@ test('duplicate comparison wires one-click file removal and leaves the remaining
   assert.equal(group.items.find(m=>m.id==='spare').categorization_complete,true);
   await $('trash:spare').onclick();
   assert.equal(refreshes,1);assert.equal(requests.filter(r=>r.route.endsWith('/remove')).length,1);
-  assert.deepEqual(group.items.map(m=>m.id),['keep']);assert.equal($('trash:keep').disabled,true);
-  assert.equal($('#duplicate-group-next').disabled,false);
-  $('#duplicate-group-next').onclick();
+  assert.deepEqual(group.items.map(m=>m.id),['keep']);
   assert.equal(typeof $('trash:other').onclick,'function');
-  $('#duplicate-group-prev').onclick();
-  assert.equal($('trash:keep').disabled,true);
+  assert.equal($('#duplicate-group-next').disabled,true);
+  assert.equal($('#duplicate-group-prev').disabled,true);
   assert.match(messages.at(-1)[0],/visszaállítható lomtárba/);
 });

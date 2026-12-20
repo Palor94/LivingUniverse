@@ -11,7 +11,7 @@ import {tools} from '../mcp/server.mjs';
 
 async function fixture(t){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'lu-events-')),root=path.join(dir,'media'),dataDir=path.join(dir,'data');await fs.mkdir(root);
-  const app=await createApp({root,dataDir,mobile:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+  const app=await createApp({root,dataDir,privateAccess:{enabled:false},mcpWrites:null});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const cleanups=[];let closed=false;const originalClose=app.close;app.close=async()=>{if(!closed){closed=true;await originalClose();}};
   const base='http://127.0.0.1:'+app.server.address().port;
   async function req(route,body,method=body?'POST':'GET',headers={}){const r=await fetch(base+route,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};}
@@ -39,7 +39,7 @@ test('shared events persist across dossiers, approval/edit history and export/re
   assert.equal((await req(route,{expected_version:e.version,event:payload},'PUT')).status,409);assert.equal((await call(route+'/revisions/2')).event.details,'Original narrative.');
   assert.equal((await call(route+'/history')).items.length,3);
   const after=await call('/api/export');for(const table of ['characters','relationships','canon','media','depictions','reviews'])assert.deepEqual(after[table],before[table],table+' preserved');assert.equal(after.canon[0].id,identity.id);assert.equal(after.story_events.length,1);
-  const restored=await createApp({root:f.root,dataDir:path.join(f.dir,'restored'),mobile:{enabled:false},mcpWrites:null});f.cleanups.push(()=>restored.close());await new Promise(r=>restored.server.listen(0,'127.0.0.1',r));
+  const restored=await createApp({root:f.root,dataDir:path.join(f.dir,'restored'),privateAccess:{enabled:false},mcpWrites:null});f.cleanups.push(()=>restored.close());await new Promise(r=>restored.server.listen(0,'127.0.0.1',r));
   const restore=body=>fetch('http://127.0.0.1:'+restored.server.address().port+'/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const broken=structuredClone(after);broken.story_event_participants=[];const invalid=await restore(broken);assert.equal(invalid.status,400,await invalid.text());assert.equal(restored.db.prepare('SELECT COUNT(*) n FROM characters').get().n,0);assert.equal(restored.db.prepare('SELECT COUNT(*) n FROM story_events').get().n,0);
   const r=await restore(after);assert.equal(r.status,200,await r.text());assert.equal(restored.db.prepare('SELECT COUNT(*) n FROM story_event_revisions').get().n,3);assert.equal(restored.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(restored.db.prepare('PRAGMA foreign_key_check').all(),[]);
@@ -88,11 +88,11 @@ test('migration backs up an existing catalogue before changes, survives restart 
   const f=await fixture(t);await f.app.close();
   // Build a real pre-upgrade fixture, including WAL-backed edits.
   const file=path.join(f.dataDir,'universe.sqlite'),db=new DatabaseSync(file);db.exec(readFileSync(new URL('../app/migrations/017-story-events.down.sql',import.meta.url),'utf8'));db.exec("UPDATE characters SET biography='Retain this history'");db.close();
-  const upgraded=await createApp({root:f.root,dataDir:f.dataDir,mobile:{enabled:false},mcpWrites:null});
+  const upgraded=await createApp({root:f.root,dataDir:f.dataDir,privateAccess:{enabled:false},mcpWrites:null});
   try{assert(upgraded.storyMigrationBackup);const snapshot=new DatabaseSync(upgraded.storyMigrationBackup,{readOnly:true});try{assert.equal(snapshot.prepare('SELECT biography FROM characters LIMIT 1').get().biography,'Retain this history');assert.equal(snapshot.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='story_events'").get().n,0);assert.equal(snapshot.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{snapshot.close();}
     assert.equal(upgraded.db.prepare('SELECT COUNT(*) n FROM characters').get().n,3);
   }finally{await upgraded.close();}
-  const restarted=await createApp({root:f.root,dataDir:f.dataDir,mobile:{enabled:false},mcpWrites:null});try{assert.equal(restarted.storyMigrationBackup,null);restarted.db.exec(readFileSync(new URL('../app/migrations/017-story-events.down.sql',import.meta.url),'utf8'));assert.equal(restarted.db.prepare('SELECT biography FROM characters LIMIT 1').get().biography,'Retain this history');}finally{await restarted.close();}
+  const restarted=await createApp({root:f.root,dataDir:f.dataDir,privateAccess:{enabled:false},mcpWrites:null});try{assert.equal(restarted.storyMigrationBackup,null);restarted.db.exec(readFileSync(new URL('../app/migrations/017-story-events.down.sql',import.meta.url),'utf8'));assert.equal(restarted.db.prepare('SELECT biography FROM characters LIMIT 1').get().biography,'Retain this history');}finally{await restarted.close();}
 });
 
 test('every imported source identity remains unique across edits; historical participants cannot be deleted',async t=>{

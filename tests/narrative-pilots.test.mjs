@@ -15,7 +15,8 @@ for(const pilot of narrativePilots)for(const choice of pilot.choices)test(pilot.
   w.control.reply={...w.control.reply,choices:pilot.choices.map(c=>c.text)};
   const conv=await w.start('in_person',choice.text);
   assert.ok(w.requests.at(-1).user.includes(pilot.brief));
-  assert.equal(conv.choices.length,3,'normal free-text talk has three suggestions, no forced A/B route');
+  // Free-text talk keeps ordinary suggestions (no forced A/B route); the line Palor just said is not suggested again (2026-11-24).
+  assert.deepEqual([...conv.choices].sort(),pilot.choices.map(c=>c.text).filter(t=>t!==choice.text).sort(),'normal free-text talk has its suggestions, no forced A/B route');
   w.control.summary={...w.control.summary,title:pilot.title,summary:choice.text,experiences:[{kind:choice.kind,quote:choice.text}]};
   w.setNow('2026-11-12T10:20:00');await w.end(conv);
   const source=w.event(conv);assert.equal(!!JSON.parse(source.payload_json).private,pilot.private,'owner privacy survives an omitted model flag');
@@ -36,14 +37,26 @@ for(const pilot of narrativePilots)for(const choice of pilot.choices)test(pilot.
     await w.start('phone','Szia!',w.b.id);assert.ok(!w.requests.at(-1).user.includes(pilot.brief));
   }
   w.setNow('2026-11-13T12:00:00');
-  await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:05:00').toISOString()});
-  assert.deepEqual(x.state(w.a.id,w.palor.id).scores,{});
-  assert.ok((await w.call('/api/play/hidden-events')).events.every(e=>!e.revealed));
-  await w.call('/api/play/rewind/undo',{});
   assert.ok(x.state(w.a.id,w.palor.id).scores[choice.dimension]>=choice.gte);
 });
 
-test('full consequence chain: witnessed deed -> world meeting -> relay -> personal reaction -> later scene -> rewind',async t=>{
+test('Play context requires actual transmission of news, even between close friends',async t=>{
+  const w=await livingWorld(t),day='2026-11-12';
+  await w.call('/api/world-engine/levels',{source_id:w.b.id,target_id:w.a.id,level:3});
+  const insert=w.app.db.prepare("INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,'everyday','applied',?,?,?,'mock',?)");
+  const event=(id,title,ids,extra={})=>insert.run(id,day,title,title,JSON.stringify({character_ids:ids,...extra}),`${day}T09:00:00.000Z`);
+  event('public-news','NYILVÁNOS PRÓBAHÍR',[w.a.id]);
+  event('private-news','BIZALMAS PRÓBAHÍR',[w.a.id],{private:true});
+  const conv=await w.start('phone','Szia!',w.b.id);
+  assert.doesNotMatch(w.requests.at(-1).user,/PRÓBAHÍR/u);
+  event('relay','Beszélgetés',[w.a.id,w.b.id]);
+  w.app.worldEngine.internals.social.spread([{id:'relay',character_ids:[w.a.id,w.b.id]}],day);
+  await w.turn(conv,'Mi újság?');
+  assert.match(w.requests.at(-1).user,/Teszt Aladár mesélte.*NYILVÁNOS PRÓBAHÍR/u);
+  assert.doesNotMatch(w.requests.at(-1).user,/BIZALMAS PRÓBAHÍR/u);
+});
+
+test('full consequence chain: witnessed deed -> world meeting -> relay -> personal reaction -> later scene',async t=>{
   const w=await livingWorld(t),engine=w.app.worldEngine,x=engine.internals.experiences;
   // A knows the deed firsthand; B and C have not heard it.
   const conv=await w.start('in_person','*Segítek elpakolni.*');
@@ -69,10 +82,7 @@ test('full consequence chain: witnessed deed -> world meeting -> relay -> person
   await w.start('in_person','Szia!',w.c.id);
   const prompt=w.requests.at(-1).user;assert.match(prompt,/hallottad Teszt Béla elbeszéléséből, nem saját élmény/);assert.match(prompt,/HIR-KOVETKEZMENY/);
   assert.ok((await w.call('/api/play/hidden-events')).events.find(e=>e.id===callback.id).revealed);
-  w.setNow('2026-11-13T12:00:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:15:00').toISOString()});
-  assert.equal(w.app.db.prepare('SELECT count(*) n FROM world_knowledge WHERE event_id=? AND rewound_at IS NULL').get(source.id).n,0);
-  assert.equal(x.prompt(w.c.id),'');assert.equal(x.state(w.a.id,w.palor.id).scores.trust,2,'the earlier firsthand event survives');
-  await w.call('/api/play/rewind/undo',{});assert.match(x.prompt(w.c.id),/hallottad Teszt Béla/);
+  assert.match(x.prompt(w.c.id),/hallottad Teszt Béla/);
   const snapshot=await w.call('/api/export');
   const fresh=await createApp({...w.opts,dataDir:path.join(w.dataDir,'restore-check')});
   try{

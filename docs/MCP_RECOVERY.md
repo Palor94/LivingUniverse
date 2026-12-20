@@ -9,15 +9,14 @@ Ellenőrzés dátuma: 2026. október 26.
 3. A **Living Universe Private MCP Tunnel** Windows-feladat bejelentkezéskor automatikusan elindítja a ChatGPT-kapcsolatot. Normál esetben nincs külön teendő. Indulás után hagyj neki rövid időt.
 4. ChatGPT-ben használd a **Living Universe** bővítményt. Próba: „Kérdezd le a karakterlistát, legfeljebb három karakterrel.”
 
-Az alkalmazás és az alagút technikailag egymástól függetlenül indulhat. A fenti sorrend azért praktikus, mert a mobilos szerkesztéshez és a jóváhagyáshoz az alkalmazásnak is futnia kell. Az MCP olvasó része önállóan, csak olvasásra nyitja meg a meglévő katalógust.
+Az alkalmazás és az alagút technikailag egymástól függetlenül indulhat. A fenti sorrend azért praktikus, mert a privát jóváhagyáshoz az alkalmazásnak is futnia kell. Az MCP olvasó része önállóan, csak olvasásra nyitja meg a meglévő katalógust.
 
 Az **Eszközök frissítése** nem napi indítási lépés. Akkor szükséges, ha a bővítmény eszközei változtak.
 
-## Telefon és iPad
+## Kapcsolat a laptopon
 
-- A privát mobilos szerkesztőhöz a telefonon/tableten is legyen csatlakoztatva a Tailscale. Safari-cím: https://laptop.taild897f8.ts.net .
-- A ChatGPT alkalmazás Living Universe bővítménye a külön OpenAI-alagutat használja. Ehhez ugyanaz a ChatGPT-fiók és az elérhető bővítmény szükséges; a telefon Tailscale-kapcsolata a privát szerkesztő/jóváhagyó oldalhoz kell.
-- A laptop maradjon bekapcsolva, ébren és interneten. Kikapcsolt vagy alvó laptopot ez a megoldás nem helyettesít. A konkrét iOS-eszközös próba még szükséges.
+- A játékot és a szerkesztőt a laptopon indítsd. A [privát jóváhagyásokhoz](PRIVATE_ACCESS.md) a munkafolyamatban kapott egyedi hivatkozást használd.
+- A ChatGPT Living Universe bővítménye a külön OpenAI-alagutat használja. Ehhez ugyanaz a ChatGPT-fiók és az elérhető bővítmény szükséges. A laptop maradjon bekapcsolva, ébren és interneten.
 
 ## Ha megszakad a kapcsolat
 
@@ -33,7 +32,7 @@ Rövid helyi diagnosztika: `%LOCALAPPDATA%\LivingUniverse\mcp-runtime\startup-ta
 
 ## Mit javítottunk
 
-- A 4317-es port a helyi webalkalmazás; a 4318-as port az identitásellenőrzött, korlátozott mobilos szerkesztő. **A 4318 nem a ChatGPT MCP-végpontja.**
+- A helyi asztali alkalmazás a 4317-es porton működik. A 4318-as port a hitelesített jóváhagyási oldalakat szolgálja ki. **A 4318 nem a ChatGPT MCP-végpontja.**
 - A Tailscale Serve kizárólag a privát hálózatban továbbít HTTPS-ről a 4318-as portra. A Funnel nincs bekapcsolva. Ezt nem kell minden Windows-induláskor újra létrehozni.
 - A ChatGPT-kapcsolat a meglévő, hitelesített **Secure MCP Tunnel** szolgáltatáson és egy stdio MCP-adapteren halad. A kapcsolat hibáját a nem futó alagútkliens okozta.
 - A Windows-feladat kezdetben nem látta a Codex környezetéből elérhető helyi MCP-telepítést, bár a meglévő katalógust látta. Külön jóváhagyással csak a kliens, a profil, a konfiguráció és a Windows-titkosított kulcs került át a tényleges Windows-környezetbe, ellenőrzőösszeggel és eltérő fájlok felülírása nélkül. Adatbázist nem másoltunk. Az átmeneti kulcsmásolatot töröltük.
@@ -57,7 +56,7 @@ A feladat letiltható a Feladatütemezőben. A **Leállítás** megszakítja az 
 - A ChatGPT webes **Eszközök frissítése** próbája alatt az MCP-felderítési kérések eljutottak a helyi adapterhez; a gomb a feldolgozás után ismét használható lett, látható hibaüzenet nélkül. Külön pozitív sikerüzenetet nem sikerült rögzíteni, ezért ezt nem tekintjük önmagában bizonyítéknak; a tényleges karakterlista-hívás a kapcsolati bizonyíték.
 - Teljes Windows-újraindítást és fizikai telefonos próbát nem végeztünk. A bejelentkezési trigger konfigurációját, a feladatból való indítást és a klienshiba utáni automatikus helyreállást ellenőriztük.
 
-Források: [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), valamint a projekt `docs/MCP_INTEGRATION.md` és `docs/MOBILE_ACCESS.md` dokumentumai.
+Források: [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), valamint a projekt `docs/MCP_INTEGRATION.md` és `docs/PRIVATE_ACCESS.md` dokumentumai.
 
 ## 2026-10-27: late desktop startup and hotspot recovery
 The MCP adapter revalidates the existing write client on initialize, tools/list and write-tool calls. Starting the desktop app after the tunnel no longer permanently latches that adapter into read-only mode. Failed authentication or changed catalogue configuration fails closed; local trusted/review policy is preserved. Tests cover recovery and loss of authorization without touching the live catalogue. A real host-context status check confirmed the existing trusted write service is available. ChatGPT tool refresh was run; this turn's cached toolset still exposes only reads, so a fresh conversation is the remaining client-side acceptance check. No live character write was made. Network logs independently showed hotspot loss and recovery.

@@ -49,9 +49,8 @@ try{
   if(process.argv.includes('--references')&&!referenceIds.length)throw Error('No approved cropped reference was found for the screenshot check.');
   const systemCharacters=state?(requestedReferences.length?state.characters.filter(c=>requestedReferences.includes(c.id)):state.characters.slice(0,2)):[];
   const systemErrorFixtures=systemCharacters.flatMap((c,index)=>Array.from({length:2},(_,i)=>({at:'2026-11-16T12:00:00Z',source:'server',method:'GET',route:`/api/characters/${c.id}/references/${index&&i?'33333333-3333-4333-8333-333333333333':'22222222-2222-4222-8222-222222222222'}/image`,message:'Thumbnail conversion unavailable.'})));
-  const mobileHtml=process.argv.includes('--mobile')?await readFile(new URL('../app/public/play-mobile.html',import.meta.url),'utf8'):null;
-  const mobileScript=mobileHtml?await readFile(new URL('../app/public/play-mobile.js',import.meta.url),'utf8'):null;
-  for(const [width,height] of [[1366,800],[375,812]]){
+  const viewports=[[1366,800],[899,800]]; // Laptop window and the same window resized just below the panel breakpoint.
+  for(const [width,height] of viewports){
     const page=await browser.newPage({viewport:{width,height}});
     const figureFixture=process.argv.includes('--figures');
     const fixturePng=figureFixture?Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=280;const x=c.getContext('2d');x.fillStyle='#00ff00';x.fillRect(0,0,160,280);x.fillStyle='#c4a88e';x.beginPath();x.arc(80,40,26,0,Math.PI*2);x.fill();x.fillStyle='#eeeeee';x.fillRect(35,75,90,115);x.fillStyle='#26364b';x.fillRect(42,190,30,80);x.fillRect(88,190,30,80);return c.toDataURL('image/png').split(',')[1];}),'base64'):null;
@@ -96,9 +95,6 @@ try{
       }
       if(process.argv.includes('--system-errors')&&url.pathname==='/api/system/status')return route.fulfill({json:{ok:false,gateway:true,tunnel:true,tailscale:'Running',startup:[],errors:systemErrorFixtures}});
       if(process.argv.includes('--reference-failure')&&/^\/api\/characters\/[^/]+\/references\/[^/]+\/image$/.test(url.pathname))return route.fulfill({status:500,json:{error:'Synthetic reference decoding failure'}});
-      if(mobileHtml&&url.pathname==='/play'&&r.method()==='GET')return route.fulfill({contentType:'text/html',body:mobileHtml,headers:{'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"}});
-      if(mobileHtml&&url.pathname==='/play-mobile.js'&&r.method()==='GET')return route.fulfill({contentType:'text/javascript',body:mobileScript});
-      if(mobileHtml&&url.pathname==='/api/session'&&r.method()==='GET')return route.fulfill({json:{csrf:'shots-read-only'}});
       if(fixturePng&&url.pathname.startsWith('/api/sprites/fixture-'))return route.fulfill({contentType:'image/png',body:fixturePng});
       if(process.argv.includes('--scene-transitions')&&url.pathname.startsWith('/thumb/fixture-bg-'))return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="${url.pathname.endsWith('b')?'#2d4050':'#593c32'}"/><rect x="100" y="100" width="600" height="550" fill="#917e64"/><rect x="1050" y="200" width="300" height="650" fill="#2c2729"/></svg>`});
       if(url.pathname==='/api/state'&&r.method()==='GET'&&simulatedFailure)return simulatedFailure==='html'?route.fulfill({status:502,contentType:'text/html',body:'<html>synthetic gateway error</html>'}):route.abort('connectionrefused');
@@ -238,31 +234,45 @@ try{
         const state=await page.evaluate(()=>({broken:[...document.querySelectorAll('.canon-ref img')].filter(im=>!im.naturalWidth).length,loaded:[...document.querySelectorAll('.canon-ref img')].filter(im=>im.naturalWidth>0).length,placeholders:document.querySelectorAll('.reference-unavailable').length}));
         report.push({name:'references-check',id,width,height,...state,passed:state.broken===0&&(process.argv.includes('--reference-failure')?state.placeholders>0:state.placeholders===0&&state.loaded>0)});
       }
-    }else if(mobileHtml){
-      await page.evaluate(()=>localStorage.setItem('lu-play-tour-v1','done'));await page.goto(origin+'/play');await page.locator('.play-top').waitFor();await shot('play-mobile');
-      await page.locator('.play-wait-menu>summary').click();await shot('play-mobile-menu');
-      const sleep=await page.locator('.play-wait-menu [data-play-wait="morning"]').isVisible();report.push({name:'mobile-check',width,height,sleep,passed:sleep});
     }else if(process.argv.includes('--dialog')){
       let dialogActions=0;page.on('request',r=>{if(r.method()==='POST'&&/\/api\/play\/(?:talk|group-talk|travel|wait)(?:\?|$)/.test(r.url()))dialogActions++;});
-      await page.evaluate(async dialog2=>{
+      await page.evaluate(async fixture=>{
+        const {dialog2,groupDialog}=fixture;
         localStorage.setItem('lu-play-tour-v1','done');
         const person={id:'fixture-man',name:'Teszt Ádám',activity:'Olvas.',location_id:'fixture-location',level:1,stage:'none',sprites:[]};
+        const joined={...person,id:'fixture-joined',name:'Teszt Béla',activity:'Bekapcsolódott.'};
+        const bystander={...person,id:'fixture-bystander',name:'Teszt Csaba',activity:'A szobában van.'};
+        const people=[person,...(groupDialog?[joined]:[]),bystander],participants=groupDialog?[person,joined]:null;
         const town={id:'fixture-town',name:'Tesztváros',kind:'town'},room={id:'fixture-room',name:'Teszt nappali',parent_id:town.id,location_id:person.location_id};
-        const talk={...(dialog2?{last_turn:{reply_id:'fixture-reply',can_regenerate:true}}:{}),id:'fixture-talk',status:'open',channel:'in_person',character:person,lines:[{speaker:'palor',text:'Hogy vagy?'},{speaker:'character',text:'Örülök, hogy találkozunk.',beat:'talk'}],choices:['Mesélj a napodról.','Mit olvasol?']};
-        const overview={node_id:room.id,nodes:[town,room],people:[person],items:[],open_conversation:{id:talk.id,character_id:person.id},clock:{day:'2026-11-16',weekday:'hétfő',slot:'délelőtt',slot_index:1,time:'10:00'}};
+        const talk={...(dialog2?{last_turn:{reply_id:'fixture-reply',can_regenerate:true}}:{}),...(groupDialog?{mode:'group',participants}:{}),id:'fixture-talk',status:'open',channel:'in_person',character:person,lines:[{speaker:'palor',text:'Hogy vagytok?'},{speaker:'character',speaker_id:groupDialog?joined.id:person.id,text:'Örülök, hogy találkozunk.',beat:'talk'}],choices:['Meséljetek a napotokról.','Mit olvastok?']};
+        const overview={node_id:room.id,nodes:[town,room],people,items:[{id:'fixture-car',kind:'vehicle',name:'Teszt autó',here:true}],unread_messages:12,open_conversation:{id:talk.id,character_id:person.id},clock:{day:'2026-11-16',weekday:'hétfő',slot:'délelőtt',slot_index:1,time:'10:00'}};
         window.__shotWrites=[];
-        const {installPlayUI}=await import('/play.js');const ui=installPlayUI({$:s=>document.querySelector(s),$$:s=>[...document.querySelectorAll(s)],esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),phone:innerWidth<500,toast(){},exit(){},api:async(route,body)=>{
+        const {installPlayUI}=await import('/play.js');const ui=installPlayUI({$:s=>document.querySelector(s),$$:s=>[...document.querySelectorAll(s)],esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),toast(){},exit(){},api:async(route,body)=>{
           if(body){window.__shotWrites.push(route);throw Error('T0 write blocked');}
           if(route==='/api/play')return overview;
-          if(route.startsWith('/api/play/place/'))return {node:room,people:[person],room_exits:{},today:[],children:[],level_labels:['idegen','ismerős']};
+          if(route.startsWith('/api/play/place/'))return {node:room,people,room_exits:{},today:[],children:[],level_labels:['idegen','ismerős']};
           if(route.startsWith('/api/play/conversations/'))return talk;
           if(route.startsWith('/api/play/known-character/'))return {person:{...person,their_level:1,palor_level:1,can_talk:true},labels:['idegen','ismerős'],talks:[{world_day:'2026-11-15',title:'A könyvről',summary:'Az olvasmányukról beszéltek.'}],threads:[{status:'open',text:'Elhozza a könyvet.'}],appointments:[]};
           if(route.startsWith('/api/play/eta'))return {minutes:{}};
-          if(route==='/api/play/settings')return {auto_scene:false,text_speed:'instant',talk_view:dialog2?'chat':'vn'};
+          if(route==='/api/play/settings')return {auto_scene:false,text_speed:'instant',talk_view:'chat'};
           return {};
         }});await ui.render(document.querySelector('#content'));
-      },process.argv.includes('--dialog2'));
-      await page.locator('#play-input').waitFor();await shot(process.argv.includes('--dialog2')?'dialog2-chat':'dialog-initial');if(process.argv.includes('--dialog2')){const chat=await page.locator('.vn-chat-feed p').count(),undo=await page.locator('#vn-undo-turn').count();report.push({name:'dialog2-check',width,height,chat,undo,passed:chat===2&&undo===1});}
+      },{dialog2:process.argv.includes('--dialog2'),groupDialog:process.argv.includes('--dialog-group')});
+      await page.locator('#play-input').waitFor();
+      const groupDialog=process.argv.includes('--dialog-group'),shotName=groupDialog?'dialog-group-chat':process.argv.includes('--dialog2')?'dialog2-chat':'dialog-initial';
+      await shot(shotName);
+      const cast=await page.locator('.vn-stage [data-play-talk]').evaluateAll(nodes=>nodes.map(node=>node.dataset.playTalk));
+      report.push({name:'dialog-cast-check',width,height,cast,passed:cast.length===(groupDialog?2:1)&&!cast.includes('fixture-bystander')});
+      const narrowLayout=await page.evaluate(()=>{
+        const actions=document.querySelector('.play-top>.play-top-actions'),rows=[...document.querySelectorAll('.play-top>.play-clock,.play-top>.play-crumbs,.play-top>.play-top-actions')].map(node=>{const r=node.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};});
+        const overlaps=rows.reduce((count,row,index)=>count+rows.slice(index+1).filter(other=>row.top<other.bottom-.5&&row.bottom>other.top+.5&&row.left<other.right-.5&&row.right>other.left+.5).length,0);
+        const before=actions.scrollLeft;actions.scrollLeft=actions.scrollWidth;const after=actions.scrollLeft;
+        return {documentOverflow:document.documentElement.scrollWidth-innerWidth,toolbarClient:actions.clientWidth,toolbarScroll:actions.scrollWidth,toolbarMoved:after>before,overlaps};
+      });
+      report.push({name:'dialog-narrow-layout-check',width,height,...narrowLayout,passed:narrowLayout.documentOverflow<=1&&narrowLayout.overlaps===0&&(width>1100||narrowLayout.toolbarScroll===narrowLayout.toolbarClient||narrowLayout.toolbarMoved)});
+      const dialogGeometry=await page.evaluate(()=>Object.fromEntries(['.vn','.vn-dialog','.vn-box','.vn-text','.vn-form','#play-input','.vn-buttons'].map(selector=>{const node=document.querySelector(selector),r=node?.getBoundingClientRect();return [selector,r?{x:r.x,y:r.y,width:r.width,height:r.height,display:getComputedStyle(node).display,gridArea:getComputedStyle(node).gridArea}:null];})));
+      report.push({name:'dialog-geometry',width,height,geometry:dialogGeometry});
+      if(process.argv.includes('--dialog2')){const chat=await page.locator('.vn-chat-feed p').count(),undo=await page.locator('#vn-undo-turn').count(),group=process.argv.includes('--dialog-group');report.push({name:'dialog2-check',width,height,chat,undo,group,passed:chat===2&&undo===(group?0:1)});}
       const multiline=await page.locator('#play-input').evaluate(input=>input.tagName==='TEXTAREA');
       const draft=multiline?'Egy hosszabb mondat.\nEgy második sor.':'Egy hosszabb mondat.';
       await page.locator('#play-input').fill(draft);await page.locator('#vn-history').click();await page.locator('#vn-history').click();await shot('dialog-draft');
@@ -281,7 +291,7 @@ try{
         const rooms=['a','b'].map(id=>({id:'fixture-room-'+id,name:'Teszt szoba '+id.toUpperCase(),parent_id:town.id,location_id:'fixture-location-'+id,kind:'place'}));
         let selected=0;const overview={node_id:rooms[0].id,nodes:[town,...rooms],people:[],items:[],clock:{day:'2026-11-16',weekday:'hétfő',slot:'délelőtt',slot_index:1,time:'10:00'}};
         const {installPlayUI}=await import('/play.js');
-        const ui=installPlayUI({$:s=>document.querySelector(s),$$:s=>[...document.querySelectorAll(s)],esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),phone:innerWidth<500,toast(){},exit(){},api:async route=>{
+        const ui=installPlayUI({$:s=>document.querySelector(s),$$:s=>[...document.querySelectorAll(s)],esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),toast(){},exit(){},api:async route=>{
           if(route==='/api/play')return overview;
           if(route.startsWith('/api/play/place/'))return {node:rooms[selected],people:figures?['Ádám','Béla'].map((name,i)=>({id:'fixture-man-'+i,name:'Teszt '+name,activity:'Itt van.',sprites:[{id:'fixture-sprite-'+i,expression:'alap'}]})):[],image_id:'fixture-bg-'+(selected?'b':'a'),room_exits:{},today:[],children:[]};
           if(route.startsWith('/api/play/eta'))return {minutes:{}};
@@ -513,7 +523,6 @@ try{
   if(process.argv.includes('--verify-daypart')&&report.some(r=>r.name==='daypart-check'&&!r.passed))throw Error('Day-part verification failed; see report.json.');
   if(process.argv.includes('--dialog2')&&report.some(row=>row.name==='dialog2-check'&&!row.passed))throw Error('Dialogue II verification failed; see report.json.');
   if(process.argv.includes('--verify-dialog')&&report.some(r=>r.name==='dialog-check'&&!r.passed))throw Error('Dialogue verification failed; see report.json.');
-  if(process.argv.includes('--verify-mobile')&&report.some(r=>r.name==='mobile-check'&&!r.passed))throw Error('Mobile Play verification failed; see report.json.');
   if(process.argv.includes('--verify-map-layout')&&report.some(r=>r.name==='map-layout-check'&&!r.passed))throw Error('Map layout verification failed; see report.json.');
   if(process.argv.includes('--verify-travel-choice')&&report.some(r=>r.name==='travel-choice-check'&&!r.passed))throw Error('Travel choice verification failed; see report.json.');
   if(process.argv.includes('--verify-references')&&report.some(r=>r.name==='references-check'&&!r.passed))throw Error('Reference fallback verification failed; see report.json.');

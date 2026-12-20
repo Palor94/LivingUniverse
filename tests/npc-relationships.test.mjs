@@ -63,12 +63,13 @@ test('unclear acts, absent/forged attribution, nonparticipants, Palor and arbitr
   w.app.worldEngine.internals.factGate.commitSimulation(id,'world_engine');assert.deepEqual(x.state(w.a.id,w.palor.id).scores,{});
 });
 
-test('NPC evidence survives export/restore and rewind/undo; heard news never changes the listener’s dimensions',async t=>{
+test('NPC evidence survives export/restore; heard news never changes the listener’s dimensions',async t=>{
   const w=await livingWorld(t);await prepare(w);const x=w.app.worldEngine.internals.experiences;
   await round(w,[event(w,[interaction(w.b,w.a,'help','*Segítek elpakolni.*')])]);
   const original=x.state(w.a.id,w.b.id),source=original.evidence[0].event_id;
   await w.call('/api/world-engine/levels',{source_id:w.a.id,target_id:w.c.id,level:1});
-  w.control.worldEvents=[{kind:'meeting',title:'Másnapi kávészünet',summary:'Aladár és Csaba beszélgettek.',character_ids:[w.a.id,w.c.id]}];
+  // 2026-12-07: Sharing news requires evidence of a shared physical location.
+  w.control.worldEvents=[{kind:'meeting',title:'Másnapi kávészünet',summary:'Aladár és Csaba beszélgettek.',character_ids:[w.a.id,w.c.id],character_locations:{[w.a.id]:w.cafe.id,[w.c.id]:w.cafe.id}}];
   w.setNow('2026-11-13T10:00:00');await w.app.worldEngine.simulateDay('2026-11-13',SLOTS[0]);
   assert.ok(w.app.db.prepare('SELECT 1 FROM world_knowledge WHERE event_id=? AND character_id=?').get(source,w.c.id));
   assert.deepEqual(x.state(w.c.id,w.b.id).scores,{});
@@ -77,8 +78,7 @@ test('NPC evidence survives export/restore and rewind/undo; heard news never cha
   assert.equal(evaluate({not:{dimension:'trust',character_id:w.c.id,target_id:w.b.id,gte:1}},s),null);
   const snapshot=await w.call('/api/export'),restored=await createApp({...w.opts,dataDir:path.join(w.dataDir,'npc-restore')});
   try{await new Promise(r=>restored.server.listen(0,'127.0.0.1',r));const response=await fetch('http://127.0.0.1:'+restored.server.address().port+'/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)});assert.equal(response.status,200,await response.text());assert.deepEqual(restored.worldEngine.internals.experiences.state(w.a.id,w.b.id),original);assert.deepEqual(restored.db.prepare('PRAGMA foreign_key_check').all(),[]);}finally{await restored.close();}
-  w.setNow('2026-11-13T11:00:00');await w.call('/api/play/rewind',{time:new Date('2026-11-12T10:05:00').toISOString()});assert.deepEqual(x.state(w.a.id,w.b.id).scores,{});
-  await w.call('/api/play/rewind/undo',{});assert.deepEqual(x.state(w.a.id,w.b.id),original);
+  assert.deepEqual(x.state(w.a.id,w.b.id),original);
 });
 
 test('a failed NPC projection rolls back memories, dimensions and commit receipt together',async t=>{

@@ -90,15 +90,11 @@ export function installWorldFactGate({db,one,all,run,transaction,remember,setLev
     run('INSERT INTO world_events(id,world_day,kind,status,title,summary,payload_json,model,created_at) VALUES(?,?,?,?,?,?,?,?,?)',eventId,s.day,'everyday','accepted',f.title||'Jóváhagyott narrátori javaslat',f.summary||f.text||f.reason,JSON.stringify(payload),'creator-approved-proposal',iso());
     commitSimulation(eventId,'local-creator');run("UPDATE world_fact_proposals SET status='approved',actor='local-creator',decided_at=? WHERE id=?",iso(),id);return {id,event_id:eventId,canon_changed:false};
   });}
-  function rewindAfter(time,at){const result={commits:[],proposals:[],decisions:all('SELECT id,status,actor,decided_at FROM world_fact_proposals WHERE rewound_at IS NULL AND created_at<=? AND decided_at>?',time,time)};
-    for(const p of result.decisions)run("UPDATE world_fact_proposals SET status='proposed',actor='machine-proposal',decided_at=NULL WHERE id=?",p.id);
-    for(const [key,table] of [['commits','world_fact_commits'],['proposals','world_fact_proposals']]){result[key]=all(`SELECT id FROM ${table} WHERE rewound_at IS NULL AND created_at>?`,time).map(r=>r.id);for(const id of result[key])run(`UPDATE ${table} SET rewound_at=? WHERE id=?`,at,id);}return result;}
-  function undoRewind(p){for(const [key,table] of [['commits','world_fact_commits'],['proposals','world_fact_proposals']])for(const id of p[key]||[])run(`UPDATE ${table} SET rewound_at=NULL WHERE id=?`,id);for(const d of p.decisions||[])run('UPDATE world_fact_proposals SET status=?,actor=?,decided_at=? WHERE id=?',d.status,d.actor,d.decided_at,d.id);}
   const list=()=>all("SELECT * FROM world_fact_proposals WHERE rewound_at IS NULL AND status='proposed' ORDER BY created_at DESC LIMIT 40").map(({fact_json,...p})=>{
     const fact=JSON.parse(fact_json),name=id=>one('SELECT name FROM characters WHERE id=?',id)?.name||'';let stale=false;try{stale=source(p.source_type,p.source_id).hash!==p.source_hash;}catch{stale=true;}
     return {...p,fact,stale,people:[fact.character_id,fact.source_id,fact.target_id,...(fact.character_ids||[])].filter(Boolean).map(name).join(' → ')};
   });
   function reject(id,expectedHash){const p=one("SELECT * FROM world_fact_proposals WHERE id=? AND rewound_at IS NULL AND status='proposed'",id);if(!p||p.source_hash!==expectedHash)issue('A javaslat megváltozott.');run("UPDATE world_fact_proposals SET status='rejected',actor='local-creator',decided_at=? WHERE id=?",iso(),id);return {id,rejected:true};}
   async function handle({p,req,body,json}){if(p==='/api/play/facts'&&req.method==='GET'){json({proposals:list()});return true;}const x=p.match(/^\/api\/play\/facts\/([a-f0-9-]{36})\/(approve|reject)$/);if(x&&req.method==='POST'){json(x[2]==='approve'?approve(x[1],body.source_hash):reject(x[1],body.source_hash));return true;}return false;}
-  return {commitSimulation,commitConversation,stage,approve,list,handle,rewindAfter,undoRewind,commitNarrative:scene=>stage('narrative',scene.id,scene.state.proposed_facts)};
+  return {commitSimulation,commitConversation,stage,approve,list,handle,commitNarrative:scene=>stage('narrative',scene.id,scene.state.proposed_facts)};
 }

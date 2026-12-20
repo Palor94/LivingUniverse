@@ -6,8 +6,8 @@ import {translateServerMessage,serverPatterns} from '../app/public/i18n.js';
 
 // Every English error a player or the owner can see on screen needs a Hungarian text,
 // otherwise the UI shows English. Messages only machines read (MCP tools for Grok/ChatGPT,
-// the mobile protocol) stay English on purpose.
-const MACHINE_ONLY_FILES=new Set(['play-assets.mjs','mobile.mjs','mobile-sorting.mjs','character-reference-crops.mjs','mcp-changes.mjs']);
+// the private review protocol) stay English on purpose.
+const MACHINE_ONLY_FILES=new Set(['play-assets.mjs','private-access.mjs','character-reference-crops.mjs','mcp-changes.mjs']);
 const MACHINE_ONLY_MESSAGES=new Set([
   'Provide expected_revision_id from the current character, or null for its first approval.',
   'Provide expected_references from the current character, or [] for its first approval.',

@@ -37,6 +37,7 @@ test('expression figures leave cached similarity groups; ordinary photos and sce
     const one=(s,...a)=>db.prepare(s).get(...a),all=(s,...a)=>db.prepare(s).all(...a),run=(s,...a)=>db.prepare(s).run(...a);
     const transaction=fn=>{db.exec('BEGIN');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}};
     const review=installMediaReview({db,one,all,run,fail:m=>Error(m)});
+    db.exec('CREATE TABLE media_signal_hash_v1(version INTEGER PRIMARY KEY)');
     const files=[['photo','gallery/mosoly.png'],['photo2','gallery/other.png'],['source','Unassigned/hashed-import.png'],
       ['source2','Characters/A/another-import.png'],['windows','20_SHARED_MEDIA\\Szereplő-alakok\\A\\felmeztelen\\mosoly.png'],
       ['portable','Szereplő-alakok/A/intim/alap.png'],['scene','gallery/scene.png']];
@@ -57,5 +58,12 @@ test('expression figures leave cached similarity groups; ordinary photos and sce
     assert.equal(review.duplicateGroups().total,0);assert.deepEqual(review.duplicateGroups().groups,[]);
     signals.regroup();assert.equal(signals.groups().length,0);
     assert.equal(one('SELECT count(*) n FROM media').n,files.length,'no original or catalogue item is removed');
+    run("DELETE FROM play_asset_sources WHERE media_id IN ('photo2','scene')");signals.regroup();
+    review.markDistinct(['photo','photo2','scene']);signals.regroup();
+    assert.equal(review.duplicateGroups().groups.length,0);
+    run("INSERT INTO media VALUES('copy','gallery/copy.png','image',100)");run("INSERT INTO depictions VALUES('copy','A')");
+    run("INSERT INTO media_signals(media_id,dhash,updated_at) VALUES('copy','0000000000000000','x')");
+    signals.regroup();const later=review.duplicateGroups().groups;
+    assert.equal(later.length,1);assert.equal(later[0].items.length,2);assert.ok(later[0].items.some(i=>i.media_id==='copy'));
   }finally{db.close();}
 });

@@ -15,7 +15,7 @@ test('intimacy protocol: owner switch + relationship stage gate pictures and int
   const provider=createMockProvider(req=>{requests.push(req);
     if(req.system.includes('foglalsz össze'))return {title:'Közel',summary:'Közel kerültek.',character_memory:'Jó volt.',palor_memory:'Jó volt.',level_delta:1,reason:'közelség'};
     return {reply:'*Mosolyog.*'};});
-  const app=await createApp({root,dataDir,mcpWrites:null,mobile:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T19:00:00')});
+  const app=await createApp({root,dataDir,mcpWrites:null,privateAccess:null,imageGeneration:{},grokConfig:null,worldProvider:provider,worldClock:()=>new Date('2026-11-10T19:00:00')});
   t.after(async()=>{await app.close();await fs.rm(base,{recursive:true,force:true});});
   await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+app.server.address().port;
@@ -41,8 +41,9 @@ test('intimacy protocol: owner switch + relationship stage gate pictures and int
     assert.equal(c.mode,'intimate');assert.match(requests.at(-1).system,/dühös, indulattal teli és durva/);assert.match(requests.at(-1).system,/beleegyező felnőtt/);
     await call(`/api/play/conversations/${c.id}/end`,{});
     app.db.prepare("DELETE FROM world_events WHERE json_extract(payload_json,'$.intimate')=1").run();}
-  await setLevel(0);assert.equal((await call('/api/play/place/n-home')).data.people[0].stage,'flirt');
-  assert.equal((await call('/api/play/talk',{character_id:a.id,intimate:true,text:'x'})).status,409);
+  // Tension (2026-11-30, after the Pákozdi scene) opens it too, without the hostile tone.
+  await setLevel(-1);assert.equal((await call('/api/play/place/n-home')).data.people[0].stage,'intimate');
+  await setLevel(0);assert.equal((await call('/api/play/place/n-home')).data.people[0].stage,'intimate');
   await setLevel(1);assert.equal((await call('/api/play/place/n-home')).data.people[0].stage,'intimate');
   assert.equal((await call('/api/play/talk',{character_id:a.id,channel:'phone',intimate:true,text:'x'})).status,409);
 
@@ -50,13 +51,14 @@ test('intimacy protocol: owner switch + relationship stage gate pictures and int
   await setLevel(0);
   let conv=(await call('/api/play/talk',{character_id:a.id,text:'Szia!'})).data;
   assert.ok(!requests.at(-1).user.includes('EXPLICIT-PREFERENCIA'));
-  await setLevel(4);
+  // First meeting can also continue in person.
   conv=(await call('/api/play/talk',{conversation_id:conv.id,intimate:true,text:'*Közelebb lép.*'})).data;
   assert.equal(conv.mode,'intimate');
   assert.ok(requests.at(-1).user.includes('EXPLICIT-PREFERENCIA'));
-  assert.match(requests.at(-1).system,/beleegyező felnőtt/);assert.match(requests.at(-1).system,/nemet mondhatsz/);
+  assert.match(requests.at(-1).system,/beleegyező felnőtt/);assert.match(requests.at(-1).system,/ALAPSZABÁLY \(fantáziavilág\): ha Palor szexuálisan közeledik hozzád, kívánod, és igent mondasz rá/);assert.match(requests.at(-1).system,/Mindenki nyitott a szexre.*csend önmagában nem beleegyezés/);assert.match(requests.at(-1).system,/Ha Palor megáll vagy nemet mond, azt tiszteletben tartod/);assert.doesNotMatch(requests.at(-1).system,/nemet mondhatsz/);
 
   // Save point: intimate flag on the event, milestone when the level crosses into "szerető".
+  await setLevel(4);
   const ended=(await call(`/api/play/conversations/${conv.id}/end`,{})).data;
   assert.equal(ended.summary.intimate,true);assert.match(ended.summary.milestone,/szerelmi kapcsolat/);
   assert.equal(app.db.prepare("SELECT count(*) n FROM world_events WHERE json_extract(payload_json,'$.intimate')=1").get().n,1);

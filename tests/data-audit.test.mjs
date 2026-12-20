@@ -10,7 +10,7 @@ import {createApp} from '../app/server.mjs';
 test('the audit finds orphans and contradictions, and repairs only with confirmation',async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lu-audit-'));let app;
   try{
-    app=await createApp({root:temp,dataDir:path.join(temp,'data'),mobile:{enabled:false},mcpWrites:null,imageGeneration:{}});
+    app=await createApp({root:temp,dataDir:path.join(temp,'data'),privateAccess:{enabled:false},mcpWrites:null,imageGeneration:{}});
     await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
     const origin='http://127.0.0.1:'+app.server.address().port;
     const post=(p,b)=>fetch(origin+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});

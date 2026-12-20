@@ -6,6 +6,7 @@ import {cloudAvailability} from './duplicates.mjs';
 import {describeMediaPurpose} from './media-purpose.mjs';
 import {reviewDigest as digest,reviewError as error,reviewRaw,reviewFields,defaultReview,validateReviewDocument,effectiveReviewFields,factText,cameraOptions} from './world-review-fields.mjs';
 import {sceneRoles} from './analysis-scene.mjs';
+import {CAPTION_SQL,CAPTION_COLUMNS} from './scene-caption-store.mjs';
 import {retrieveReviewedWorldMedia} from './world-review-retrieval.mjs';
 
 export const worldReviewTables={
@@ -14,7 +15,8 @@ export const worldReviewTables={
  world_review_documents:['source_id','version','document_json','updated_at'],
  world_review_changes:['id','source_id','version','request_key','request_hash','operation','before_json','after_json','created_at'],
  world_review_tombstones:['media_id','reason','created_at'],
- world_review_trial:['media_id','ordinal']
+ world_review_trial:['media_id','ordinal'],
+ media_scene_captions:CAPTION_COLUMNS
 };
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const key=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_-]{8,100}$/u.test(v))throw error('INVALID_REVIEW','Hiányzó vagy érvénytelen mentési azonosító.');return v;};
@@ -28,7 +30,7 @@ export async function backupBeforeWorldReview(db,dataDir){
 export function installWorldReview({db,root,isBusy=()=>false,availability=cloudAvailability}){
  const one=(sql,...p)=>db.prepare(sql).get(...p),all=(sql,...p)=>db.prepare(sql).all(...p),run=(sql,...p)=>db.prepare(sql).run(...p);
  function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const out=fn();db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}
- transaction(()=>{db.exec(readFileSync(new URL('./migrations/024-world-review.up.sql',import.meta.url),'utf8'));if(one('SELECT version FROM world_review_schema WHERE id=1')?.version!==1)throw error('SCHEMA_UNSUPPORTED','Ismeretlen ellenőrzési adatséma.',409);});
+ transaction(()=>{db.exec(readFileSync(new URL('./migrations/024-world-review.up.sql',import.meta.url),'utf8'));db.exec(CAPTION_SQL);if(one('SELECT version FROM world_review_schema WHERE id=1')?.version!==1)throw error('SCHEMA_UNSUPPORTED','Ismeretlen ellenőrzési adatséma.',409);});
  const csrf=randomBytes(32).toString('hex');
  const characterExists=id=>!!one('SELECT 1 FROM characters c LEFT JOIN character_ui u ON u.character_id=c.id WHERE c.id=? AND u.merged_into IS NULL',id);
  const active=id=>one("SELECT * FROM active_media WHERE id=? AND kind='image'",id);
@@ -56,6 +58,7 @@ export function installWorldReview({db,root,isBusy=()=>false,availability=cloudA
  }
  function rebuild(){transaction(()=>{run('DELETE FROM world_review_facts');for(const row of all('SELECT * FROM world_review_sources'))project(row,document(row));});}
  function validateRestored(){
+  for(const row of all('SELECT * FROM media_scene_captions')){if(!sha(row.id)||!sha(row.source_sha256)||!one('SELECT 1 FROM media WHERE id=?',row.media_id))throw error('INVALID_BACKUP','Érvénytelen képleírás.');reviewRaw(parse(row.raw_json));parse(row.provenance_json);}
   for(const manifest of all('SELECT * FROM world_review_manifests'))if(!sha(manifest.id)||digest(parse(manifest.manifest_json))!==manifest.id)throw error('INVALID_BACKUP','Érvénytelen elemzési futásleírás.');
   for(const row of all('SELECT * FROM world_review_sources')){
    if(!sha(row.id)||!sha(row.source_sha256)||!sha(row.result_hash)||digest(parse(row.raw_json))!==row.result_hash||path.isAbsolute(row.source_path)||path.win32.isAbsolute(row.source_path)||row.source_path.split(/[\\/]/u).some(p=>!p||p==='.'||p==='..')||!parse(row.provenance_json)||!parse(row.source_json))throw error('INVALID_BACKUP','Érvénytelen elemzési eredet a mentésben.');
@@ -67,10 +70,10 @@ export function installWorldReview({db,root,isBusy=()=>false,availability=cloudA
  function exportData(){return Object.fromEntries(Object.keys(worldReviewTables).map(t=>[t,all('SELECT * FROM '+t)]));}
  function restore(body){
   const tables=Object.keys(worldReviewTables),present=tables.some(t=>body[t]!==undefined);if(!present)return;
-  if(body.world_review_schema_version!==1||tables.some(t=>!Array.isArray(body[t])))throw error('INVALID_BACKUP','Hiányos ellenőrzési mentés.');
+  if(body.world_review_schema_version!==1||tables.some(t=>!(t==='media_scene_captions'&&body[t]===undefined)&&!Array.isArray(body[t])))throw error('INVALID_BACKUP','Hiányos ellenőrzési mentés.');
   // Called inside the owning catalogue restore transaction.
   for(const t of [...tables].reverse())run('DELETE FROM '+t);run('DELETE FROM world_review_facts');
-  for(const [table,columns]of Object.entries(worldReviewTables))for(const row of body[table])run(`INSERT INTO ${table}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`,...columns.map(c=>row[c]??null));
+  for(const [table,columns]of Object.entries(worldReviewTables))for(const row of body[table]||[])run(`INSERT INTO ${table}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`,...columns.map(c=>row[c]??null));
   validateRestored();for(const row of all('SELECT * FROM world_review_sources'))project(row,document(row));
  }
  async function view(id){
@@ -149,6 +152,17 @@ export function installWorldReview({db,root,isBusy=()=>false,availability=cloudA
    const row=source(entry.id),doc=defaultReview(raw);run('INSERT INTO world_review_documents VALUES(?,0,?,?)',entry.id,JSON.stringify(doc),at);project(row,doc);
   }});return preview;
  }
+ async function importCaptions(records,previewHash){
+  if(isBusy())throw error('BUSY','Más katalógusművelet fut.',409);
+  const preview=await previewImport(records);if(preview.preview_hash!==previewHash)throw error('STALE_PREVIEW','Az import előnézete megváltozott.',409);
+  // A caption is an observation overlay. It never resets a reviewed document,
+  // participant IDs, accepted roles, human edits or canonical references.
+  transaction(()=>{for(const entry of preview.entries){
+   if(entry.code!=='eligible')continue;
+   const record=records.find(r=>r.media_id===entry.media_id),m=active(record.media_id);if(!m||tombstoned(m.id))throw error('STALE_PREVIEW','A kép már nem aktív.',409);
+   run('INSERT OR IGNORE INTO media_scene_captions VALUES(?,?,?,?,?,?,?,?)',entry.id,m.id,record.source_sha256,m.size??null,m.modified_at??null,JSON.stringify(reviewRaw(record.raw)),JSON.stringify(record.provenance||{}),now());
+  }});return preview;
+ }
  function prepareTrial(ids){if(!Array.isArray(ids)||ids.length<1||ids.length>20||new Set(ids).size!==ids.length||ids.some(id=>!active(id)||tombstoned(id)||!one('SELECT 1 FROM world_review_sources WHERE media_id=?',id)))throw error('INVALID_TRIAL','Válassz 1–20 aktív, elemzett képet.');transaction(()=>{run('DELETE FROM world_review_trial');ids.forEach((id,i)=>run('INSERT INTO world_review_trial VALUES(?,?)',id,i));});return {count:ids.length};}
  function guard(req){const candidate=req.headers['x-world-review-csrf'];if(req.headers['content-type']?.split(';')[0]!=='application/json'||typeof candidate!=='string'||candidate.length!==csrf.length||!timingSafeEqual(Buffer.from(candidate),Buffer.from(csrf)))throw error('FORBIDDEN','A mentés csak a helyi ellenőrzőfelületről engedélyezett.',403);}
  async function search(criteria){const result=retrieveReviewedWorldMedia(db,{...criteria,limit:50}),items=[];for(const item of result.items)try{await proof(item.media_id,item.source_sha256);items.push(item);}catch{}return {...result,total:items.length,items:items.slice(0,Math.min(criteria.limit||5,50)),reason:items.length?'MATCHES':result.items.length?'NO_VERIFIED_MATCH':result.reason};}
@@ -171,5 +185,5 @@ export function installWorldReview({db,root,isBusy=()=>false,availability=cloudA
    throw error('NOT_FOUND','Az ellenőrzési művelet nem található.',404);
   }catch(e){json({code:e.code||'WORLD_REVIEW_FAILED',error:e.status?e.message:'Az ellenőrzési művelet sikertelen. Az eredeti képet nem módosítottuk.'},e.status||500);return true;}
  }
- return {handle,list,view,save,proof,search,previewImport,importRecords,registerManifest,prepareTrial,exportData,restore,validateRestored,rebuild,csrf};
+ return {handle,list,view,save,proof,search,previewImport,importRecords,importCaptions,registerManifest,prepareTrial,exportData,restore,validateRestored,rebuild,csrf};
 }

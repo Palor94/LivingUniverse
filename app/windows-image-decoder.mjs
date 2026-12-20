@@ -3,11 +3,12 @@ import {readFile} from 'node:fs/promises';
 
 // One bounded NDJSON worker pool for file thumbnails and in-memory reference crops.
 // The PS decoder reads originals only; destinations are supplied by the thumbnail cache.
-export function imageDecoderPool({workers=2,idle=1000,timeout=30000}={}){
+export function imageDecoderPool({workers=2,idle=1000,timeout=30000,unrefIdle=false,
+  workerScript=new URL('./image-decoder-worker.ps1',import.meta.url)}={}){
   const pool=[],queue=[],stats={starts:0};let script,starting=0,seq=0,closed=false;
   const ascii=value=>JSON.stringify(value).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
   async function start(){
-    script??=await readFile(new URL('./image-decoder-worker.ps1',import.meta.url),'utf8');
+    script??=await readFile(workerScript,'utf8');
     if(closed)return;
     const worker={job:null,buffer:'',stderr:'',idle:null};stats.starts++;
     const child=worker.child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{windowsHide:true,stdio:['pipe','pipe','pipe']});
@@ -28,7 +29,16 @@ export function imageDecoderPool({workers=2,idle=1000,timeout=30000}={}){
     if(closed)return;
     for(const worker of pool){
       if(worker.job)continue;clearTimeout(worker.idle);
-      const job=queue.shift();if(!job){worker.idle=setTimeout(()=>{const index=pool.indexOf(worker);if(index>=0)pool.splice(index,1);worker.child.kill();pump();},idle);continue;}
+      const job=queue.shift();
+      if(unrefIdle){
+        // The helper exits on stdin EOF. An active check must still keep Node alive.
+        for(const handle of [worker.child,...worker.child.stdio])job?handle.ref():handle.unref();
+      }
+      if(!job){
+        worker.idle=setTimeout(()=>{const index=pool.indexOf(worker);if(index>=0)pool.splice(index,1);worker.child.kill();pump();},idle);
+        if(unrefIdle)worker.idle.unref();
+        continue;
+      }
       worker.stderr='';worker.job=job;job.timer=setTimeout(()=>{worker.stderr='Image decoder timed out.';worker.child.kill();},timeout);
       worker.child.stdin.write(ascii({id:job.id,...job.request})+'\n');
     }
